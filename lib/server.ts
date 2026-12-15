@@ -1,5 +1,6 @@
+import { gateway } from "../scripts/bridge.mjs";
 import { createClient } from "@supabase/supabase-js";
-import { get, put } from "@vercel/blob";
+
 import { cookies } from "next/headers";
 import {
   createHmac,
@@ -21,24 +22,20 @@ import {
 const env = process.env;
 export const hosted = !!env.SUPABASE_URL;
 export const local = env.ACADEMY_LOCAL === "1" && !env.VERCEL;
-export const preview = !hosted && (local || env.VERCEL_ENV === "preview");
+export const preview = !hosted && local;
 const privateKey = () => {
   let key = env.ACADEMY_SESSION_SECRET;
   check(key && key.length > 40, "Server configuration required", 503);
   return key;
 };
-const db = (jwt?: string) =>
-  createClient(
-    env.SUPABASE_URL!,
-    jwt ? env.SUPABASE_PUBLISHABLE_KEY! : env.SUPABASE_SECRET_KEY!,
-    {
-      auth: { autoRefreshToken: false, persistSession: false },
-      global: jwt ? { headers: { Authorization: "Bearer " + jwt } } : {},
-    },
-  );
-const path = "academy/state-v1.json";
-const localPath = ".test-state.json";
-type Snapshot = { state: State; tag?: string };
+const db = (jwt: string) =>
+  createClient(env.SUPABASE_URL!, env.SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: jwt ? { headers: { Authorization: "Bearer " + jwt } } : {},
+  });
+
+const localPath = ".test-state-" + (env.ACADEMY_RUN || "local") + ".json";
+type Snapshot = { state: State };
 function demo(): State {
   check(preview, "Database configuration required", 503);
   return {
@@ -56,8 +53,8 @@ function demo(): State {
 }
 export async function load(): Promise<Snapshot> {
   if (hosted) {
-    const { data, error } = await db().rpc("academy_snapshot");
-    check(data && !error, "Database unavailable", 503);
+    const data = await gateway("snapshot");
+    check(data, "Database unavailable", 503);
     return { state: data };
   }
   check(preview, "Supabase is not configured", 503);
@@ -69,17 +66,12 @@ export async function load(): Promise<Snapshot> {
       return { state: demo() };
     }
   }
-  const f = await get(path, { access: "private", useCache: false });
-  if (!f) return { state: demo() };
-  check(f.statusCode === 200, "Preview storage error", 503);
-  return { state: await new Response(f.stream).json(), tag: f.blob.etag };
+  throw new Failure("Supabase is not configured", 503);
 }
-export async function save({ state, tag }: Snapshot) {
+export async function save({ state }: Snapshot) {
   if (hosted) {
-    const { data, error } = await db().rpc("academy_commit", {
-      payload: state,
-    });
-    check(data && !error, "Concurrent change. Reload and retry.", 409);
+    const data = await gateway("commit", state);
+    check(data, "Concurrent change. Reload and retry.", 409);
     state.version++;
     return;
   }
@@ -89,20 +81,7 @@ export async function save({ state, tag }: Snapshot) {
     await writeFile(localPath, JSON.stringify(state), { mode: 0o600 });
     return;
   }
-  try {
-    await put(path, JSON.stringify(state), {
-      access: "private",
-      contentType: "application/json",
-      addRandomSuffix: false,
-      allowOverwrite: !!tag,
-      ifMatch: tag,
-      cacheControlMaxAge: 60,
-    });
-  } catch (e: any) {
-    if (/Precondition|AlreadyExists|Conflict/.test(e.name + e.message))
-      throw new Failure("A newer edit exists. Reload and retry.", 409);
-    throw e;
-  }
+  throw new Failure("Supabase is not configured", 503);
 }
 function sign(value: string) {
   return createHmac("sha256", privateKey()).update(value).digest("base64url");
@@ -197,13 +176,7 @@ export async function createUser(s: State, p: any) {
   );
   let id: string, hash: string | undefined;
   if (hosted) {
-    const { data, error } = await db().auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-    });
-    check(!error && data.user, "Could not create account", 409);
-    id = data.user.id;
+    id = (await gateway("create", { email, password })).id;
   } else {
     check(preview);
     id = crypto.randomUUID();
@@ -214,31 +187,16 @@ export async function createUser(s: State, p: any) {
 }
 export async function storeFile(id: string, bytes: Buffer, mime: string) {
   if (hosted) {
-    const { error } = await db()
-      .storage.from("academy")
-      .upload(id, bytes, { contentType: mime });
-    check(!error, "Upload failed", 503);
+    await gateway("upload", { id, file: bytes.toString("base64"), mime });
   } else if (local) await writeFile(".test-state-" + id, bytes);
-  else {
-    check(preview);
-    await put("academy/files/" + id, bytes, {
-      access: "private",
-      addRandomSuffix: false,
-      contentType: mime,
-    });
-  }
+  else throw new Failure("Storage unavailable", 503);
 }
 export async function fetchFile(id: string) {
   if (hosted) {
-    let { data } = await db().storage.from("academy").download(id);
-    check(data, "File unavailable", 404);
-    return data;
+    return await gateway("download", { id });
   }
   if (local) return new Uint8Array(await readFile(".test-state-" + id));
-  check(preview);
-  let f = await get("academy/files/" + id, { access: "private" });
-  check(f && f.statusCode === 200, "File unavailable", 404);
-  return f.stream;
+  throw new Failure("Storage unavailable", 503);
 }
 export function errorResponse(e: unknown) {
   if (!(e instanceof Failure))

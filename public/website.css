@@ -126,3 +126,24 @@ html[dir="rtl"] input[type="email"] {
     grid-template-columns: 1fr !important;
   }
 }
+html[dir="rtl"] .ala-hero-art:after {
+  transform: scaleX(-1);
+}
+html[dir="rtl"] .ala-hero-grid {
+  padding-inline: 40px 0;
+}
+html[dir="rtl"] .ala-hero-grid > div:first-child {
+  padding-inline: 0 20px;
+}
+@media (max-width: 650px) {
+  html[dir="rtl"] .ala-hero-grid {
+    padding-inline: 20px;
+  }
+  html[dir="rtl"] .ala-hero-grid > div:first-child {
+    padding-inline: 0;
+  }
+  .ala-hero-art img {
+    inset: 0;
+    border-radius: 16px;
+  }
+}

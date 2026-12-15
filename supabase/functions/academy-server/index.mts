@@ -1,0 +1,38 @@
+// This endpoint only accepts requests signed by the academy server.
+// The verify key is public. The private signing key lives on Vercel Preview.
+import {createClient} from 'npm:@supabase/supabase-js@2.120.1'
+const bytes=(v:string)=>Uint8Array.from(atob(v),c=>c.charCodeAt(0))
+const key=await crypto.subtle.importKey('spki',bytes('MCowBQYDK2VwAyEAMDuvHXP2D00Z09mRmmiXtIjInGpfpm6wnOJARXHOIaU='),{name:'Ed25519'},false,['verify'])
+const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}})
+const deny=(status=403)=>new Response(null,{status})
+Deno.serve(async req=>{
+ try{
+  if(req.method!=='POST')return deny(405)
+  const auth=req.headers.get('x-academy-signature'),at=req.headers.get('x-academy-time')
+  if(!auth||!at||!Number.isSafeInteger(Number(at))||Math.abs(Date.now()-Number(at))>45000)return deny()
+  const raw=await req.text()
+  if(raw.length>6500000||!await crypto.subtle.verify({name:'Ed25519'},key,bytes(auth),new TextEncoder().encode('academy-server\n'+at+'\n'+raw)))return deny()
+  const {action,payload}=JSON.parse(raw)
+  if(action==='snapshot'||action==='commit'){
+   const {data,error}=action==='snapshot'?await db.rpc('academy_snapshot'):await db.rpc('academy_commit',{payload})
+   if(error)return deny(502)
+   return Response.json(data,{headers:{'cache-control':'no-store'}})
+  }
+  if(action==='create'){
+   const {data,error}=await db.auth.admin.createUser({email:payload.email,password:payload.password,email_confirm:true})
+   if(error)return deny(409)
+   return Response.json({id:data.user.id})
+  }
+  if(action==='upload'||action==='download'){
+   if(!/^[0-9a-f-]{36}$/i.test(payload.id))return deny(400)
+   const bucket=db.storage.from('academy')
+   if(action==='upload'){
+    const {error}=await bucket.upload(payload.id,bytes(payload.file),{contentType:payload.mime,upsert:false})
+    return error?deny(409):Response.json(true)
+   }
+   const {data,error}=await bucket.download(payload.id)
+   return error?deny(404):new Response(data,{headers:{'cache-control':'no-store'}})
+  }
+  return deny(400)
+ }catch{return deny(400)}
+})

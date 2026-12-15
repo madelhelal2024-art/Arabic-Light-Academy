@@ -205,6 +205,7 @@ const descriptors: Record<string, string> = {
   note: "title body",
   goal: "title body",
   reschedule: "start end",
+  edit: "title body?",
 };
 const labels: Record<string, string> = {
   title: "Title",
@@ -348,7 +349,9 @@ function Form({
           if (body[k]) body[k] = new Date(body[k]).toISOString();
         await send({
           ...body,
-          action: ["account", "grade", "reschedule", "status"].includes(action)
+          action: ["account", "grade", "reschedule", "status", "edit"].includes(
+            action,
+          )
             ? action
             : "create",
           kind: action,
@@ -361,7 +364,17 @@ function Form({
       {action === "submission" && <p dir="auto">{r?.body}</p>}
       {fields.split(" ").map((field, i) => {
         const k = field.replace("?", ""),
-          required = !field.endsWith("?");
+          required =
+            !field.endsWith("?") ||
+            (action === "edit" &&
+              k === "body" &&
+              [
+                "lesson",
+                "assignment",
+                "quiz",
+                "resource",
+                "announcement",
+              ].includes(r?.kind || ""));
         const title =
           k === "ref"
             ? action === "message"
@@ -414,7 +427,9 @@ function Form({
                 dir="auto"
                 rows={4}
                 required={required}
-                defaultValue={k === "level" ? r?.level : ""}
+                defaultValue={
+                  k === "level" ? r?.level : action === "edit" ? r?.body : ""
+                }
               />
             ) : k === "file" ? (
               <input
@@ -461,7 +476,13 @@ function Form({
                 minLength={k === "password" ? 12 : undefined}
                 min="0"
                 max={k === "score" ? 100 : undefined}
-                defaultValue={k === "score" ? r?.score : undefined}
+                defaultValue={
+                  k === "score"
+                    ? r?.score
+                    : action === "edit" && k === "title"
+                      ? r?.title
+                      : undefined
+                }
               />
             )}
           </label>
@@ -631,7 +652,10 @@ export default function Portal({ initial }: { initial: Data }) {
   useEffect(() => {
     mount(true);
     function route() {
-      let label = decodeURIComponent(location.hash.slice(1));
+      let label = "";
+      try {
+        label = decodeURIComponent(location.hash.slice(1));
+      } catch {}
       let g = sections.find((a) => a[2].includes(label));
       setPage(g ? label : "Dashboard");
       group(g?.[0] || "");
@@ -745,6 +769,18 @@ export default function Portal({ initial }: { initial: Data }) {
             >
               Open file
             </a>
+          )}
+          {((admin && ["course", "book"].includes(r.kind)) ||
+            (!student &&
+              [
+                "lesson",
+                "assignment",
+                "quiz",
+                "resource",
+                "announcement",
+                "session",
+              ].includes(r.kind))) && (
+            <button onClick={() => show("edit", r)}>Edit details</button>
           )}
           {admin && statuses[r.kind] && (
             <button onClick={() => show("status", r)}>Update status</button>

@@ -336,6 +336,26 @@ export function operate(s: State, u: User, p: any) {
     check(item.author === u.id || admin);
     return item.id;
   };
+  if (p.action === "edit") {
+    const r = find(p.id);
+    const learning = [
+      "lesson",
+      "assignment",
+      "quiz",
+      "resource",
+      "announcement",
+    ];
+    check(
+      (admin && ["course", "book"].includes(r.kind)) ||
+        ((learning.includes(r.kind) || r.kind === "session") &&
+          (admin || (teacher && active(s, u, r.course)))),
+    );
+    patch(r, {
+      title: title(),
+      body: str(p.body, 8000, learning.includes(r.kind)),
+    });
+    return;
+  }
   if (p.action === "toggle") {
     check(admin && p.id !== u.id);
     let x = s.users.find((x) => x.id === p.id);

@@ -102,6 +102,7 @@ export default function Builder({ rows, update, posts }: Props) {
   function open(k: string, newPage?: Page) {
     let row = latest(k);
     set(newPage || row?.page || initialPage(k));
+    if (innerWidth < 760) resize(390);
     select(0);
     version(row?.id || "");
     past([]);
@@ -131,7 +132,16 @@ export default function Builder({ rows, update, posts }: Props) {
     if (b) change({ style: { ...b.style, ...o } });
   }
   function move(i: number, j: number) {
-    if (!p || j < 0 || j >= p.blocks.length) return;
+    if (
+      !p ||
+      !Number.isInteger(i) ||
+      i < 0 ||
+      i >= p.blocks.length ||
+      j < 0 ||
+      j >= p.blocks.length ||
+      i === j
+    )
+      return;
     let blocks = [...p.blocks];
     blocks.splice(j, 0, blocks.splice(i, 1)[0]);
     edit({ ...p, blocks });
@@ -233,6 +243,8 @@ export default function Builder({ rows, update, posts }: Props) {
               <option>All</option>
               <option>Published</option>
               <option>Draft</option>
+              <option>Unpublished changes</option>
+              <option>Archived</option>
             </select>
           </div>
           <div className="scroll">
@@ -253,7 +265,17 @@ export default function Builder({ rows, update, posts }: Props) {
                       k === "layout"
                         ? "Header, footer & menus"
                         : r?.title || initialPage(k).title,
-                    status = r?.kind === "draft" ? "Draft" : "Published";
+                    status =
+                      r?.kind === "removed"
+                        ? "Archived"
+                        : r?.kind === "draft"
+                          ? Object.hasOwn(builtins, k) ||
+                            docs.some(
+                              (x) => x.slug === k && x.kind === "publication",
+                            )
+                            ? "Unpublished changes"
+                            : "Draft"
+                          : "Published";
                   return (filter === "All" || filter === status) &&
                     (title + k).toLowerCase().includes(query.toLowerCase()) ? (
                     <tr key={k}>
@@ -369,17 +391,23 @@ export default function Builder({ rows, update, posts }: Props) {
         <button title="Canvas only" onClick={() => expand(!full)}>
           <ChevronsLeftRight />
         </button>
-        {!isLayout && (
-          <a
-            className="button"
-            target="_blank"
-            rel="noreferrer"
-            title="View published page"
-            href={(lang === "ar" ? "/ar" : "") + "/" + p.slug}
-          >
-            <ExternalLink />
-          </a>
-        )}
+        {!isLayout &&
+          (Object.hasOwn(builtins, p.slug) ||
+            history.some((x) => x.kind === "publication")) && (
+            <a
+              className="button"
+              target="_blank"
+              rel="noreferrer"
+              title="View published page"
+              href={
+                (lang === "ar" ? "/ar" : "") +
+                "/" +
+                (p.slug === "home" ? "" : p.slug)
+              }
+            >
+              <ExternalLink />
+            </a>
+          )}
         <button disabled={busy} onClick={() => save("draft")}>
           <Save /> Save draft
         </button>
@@ -400,7 +428,7 @@ export default function Builder({ rows, update, posts }: Props) {
         {!full && (
           <div className="inspector left">
             <div className="tabs">
-              {["Layers", ...(isLayout ? ["Menu"] : ["Add"]), "SEO"].map(
+              {["Layers", ...(isLayout ? ["Menu"] : ["Add", "SEO"])].map(
                 (t) => (
                   <button
                     key={t}
@@ -453,6 +481,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     ))}
                     <div className="row">
                       <button
+                        title="Move link up"
                         disabled={!i}
                         onClick={() => {
                           let menu = p.menu.slice();
@@ -463,6 +492,7 @@ export default function Builder({ rows, update, posts }: Props) {
                         <ArrowUp />
                       </button>
                       <button
+                        title="Remove link"
                         onClick={() =>
                           edit({ ...p, menu: p.menu.filter((x, j) => i !== j) })
                         }
@@ -473,6 +503,7 @@ export default function Builder({ rows, update, posts }: Props) {
                   </div>
                 ))}
                 <button
+                  disabled={p.menu.length >= 17}
                   onClick={() =>
                     edit({
                       ...p,
@@ -516,16 +547,19 @@ export default function Builder({ rows, update, posts }: Props) {
                   </label>
                 ))}
                 <small>Preview indexing is always disabled.</small>
-                {!builtins[p.slug] && base && (
-                  <button
-                    onClick={() =>
-                      confirm("Delete this page and its revisions?") &&
-                      save("remove")
-                    }
-                  >
-                    Delete page
-                  </button>
-                )}
+                {!builtins[p.slug] &&
+                  base &&
+                  latest(p.slug)?.kind !== "removed" && (
+                    <button
+                      onClick={() =>
+                        confirm(
+                          "Remove this page from the website? Its saved versions will stay in the archive.",
+                        ) && save("remove")
+                      }
+                    >
+                      Archive page
+                    </button>
+                  )}
               </div>
             ) : (
               <div className="tools">
@@ -619,6 +653,9 @@ export default function Builder({ rows, update, posts }: Props) {
           <iframe
             ref={iframe}
             title="Page preview"
+            onLoad={() =>
+              iframe.current?.contentWindow?.postMessage({ focus: index }, "*")
+            }
             sandbox="allow-scripts"
             srcDoc={render(p, layout, lang, false, true)}
             style={{
@@ -799,7 +836,22 @@ export default function Builder({ rows, update, posts }: Props) {
                     ))}
                   {b[lang].map((value, i) => (
                     <label key={i}>
-                      Text {i + 1}
+                      {b.type === "home-0"
+                        ? [
+                            "Home link",
+                            "Breadcrumb",
+                            "Eyebrow",
+                            "Headline",
+                            "Headline accent",
+                            "Introduction",
+                            "Main button",
+                            "Second button",
+                          ][i]
+                        : b.type === "header"
+                          ? ["Login label", "Placement button"][i]
+                          : b.type === "text"
+                            ? ["Heading", "Body"][i]
+                            : "Text " + (i + 1)}
                       <textarea
                         dir={lang === "ar" ? "rtl" : "ltr"}
                         rows={value.length > 90 ? 5 : 2}

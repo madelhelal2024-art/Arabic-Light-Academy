@@ -68,6 +68,17 @@ export const extras: Record<string, string> = {
   faq: "FAQ",
   picture: "Image",
   cards: "Feature cards",
+  "home-0": "V18 · Welcome",
+  "home-1": "V18 · About",
+  "home-2": "V18 · Programs",
+  "home-4": "V18 · Learning options",
+  "home-5": "V18 · Steps",
+  "home-6": "V18 · Banner",
+  "pricing-3": "Price calculator",
+  "pricing-5": "Plan comparison",
+  "arabic-1": "Skills grid",
+  "about-3": "Academy values",
+  "methodology-2": "Learning cycle",
 };
 const dict: Record<string, string> = dictionary;
 const initialMenu = [
@@ -82,6 +93,8 @@ export function block(type: string, key: string = crypto.randomUUID()): Block {
   let t = templates[type],
     en = t?.texts || ["Section title", "Write your content here."],
     ar = en.map((x) => dict[x] || x);
+  if (type === "home-0") ar[4] = "والدراسات الإسلامية";
+
   let imgs: string[] = [],
     links: string[] = [];
   if (!t) {
@@ -93,6 +106,10 @@ export function block(type: string, key: string = crypto.randomUUID()): Block {
     }
     if (["hero", "split", "picture"].includes(type)) imgs = ["/v18/1.webp"];
     if (type === "video") links = [""];
+    if (type === "picture") {
+      en = [];
+      ar = [];
+    }
     if (type === "cards") {
       en = [
         "Benefits",
@@ -135,7 +152,21 @@ export function initialPage(slug: string, post = false): Page {
     slug,
     post,
     title,
-    arTitle: dict[title] || title,
+    arTitle:
+      (
+        {
+          "quranic-arabic": "عربية القرآن",
+          islamic: "الدراسات الإسلامية",
+          placement: "تحديد المستوى",
+          bookstore: "متجر الكتب",
+          blog: "المدونة",
+          "quran-tajweed": "القرآن والتجويد",
+          arabic: "اللغة العربية",
+          home: "أكاديمية نور العربية",
+        } as Record<string, string>
+      )[slug] ||
+      dict[title] ||
+      title,
     description: "",
     arDescription: "",
     canonical: "",
@@ -178,6 +209,11 @@ export function slugify(val: unknown) {
   return v;
 }
 export function validatePage(p: Page) {
+  check(
+    p && typeof p.slug === "string" && p.slug === p.slug.trim(),
+    "Check the page address",
+    400,
+  );
   slugify(p.slug);
   str(p.title, 120, true);
   str(p.arTitle, 120);
@@ -210,6 +246,18 @@ export function validatePage(p: Page) {
     400,
   );
   const keys = new Set<string>();
+  check(
+    Array.isArray(p.blocks) &&
+      p.blocks.every(
+        (b) =>
+          typeof b.key === "string" &&
+          typeof b.type === "string" &&
+          b.style &&
+          (!b.style.hide || Array.isArray(b.style.hide)),
+      ),
+    "Check layers",
+    400,
+  );
   for (let b of p.blocks) {
     check(
       (Object.hasOwn(templates, b.type) || Object.hasOwn(extras, b.type)) &&
@@ -227,17 +275,33 @@ export function validatePage(p: Page) {
       check(Array.isArray(a));
       a.forEach((t) => safeUrl(t));
     }
+    if (b.type === "header" || b.type === "footer")
+      check(p.slug === "layout", "Use the layout editor", 400);
     const z = b.style;
+    if (z.hide)
+      for (let target of z.hide)
+        choice(target, ["mobile", "tablet", "desktop", "en", "ar"]);
     if (z.audience) choice(z.audience, ["Everyone", "Visitors", "Members"]);
     if (z.font)
       choice(z.font, ["Arial", "Georgia", "Tahoma", "Verdana", "system-ui"]);
     if (z.align) choice(z.align, ["start", "center", "end", "justify"]);
     for (let c of [z.color, z.bg])
-      if (c) check(/^#[0-9a-f]{6}$/i.test(c), "Invalid color", 400);
+      if (c)
+        check(
+          typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c),
+          "Invalid color",
+          400,
+        );
     for (let n of [z.size, z.pad, z.radius])
       if (n != null)
         check(Number.isFinite(n) && n >= 0 && n <= 140, "Invalid size", 400);
   }
+  for (const singleton of ["pricing-3", "placement-1", "contact-1"])
+    check(
+      p.blocks.filter((b) => b.type === singleton).length <= 1,
+      "Only one instance of each form or price calculator per page",
+      400,
+    );
   if (p.slug === "layout")
     check(
       ["header", "footer"].every(
@@ -264,9 +328,20 @@ export function savePage(s: State, u: User, p: any) {
   let kind = choice(p.action, ["draft", "publication", "remove"]);
   if (kind === "remove") {
     check(!Object.hasOwn(builtins, slug), "Built-in page", 400);
-    s.rows = s.rows.filter((r) => r.slug !== slug);
+    check(latest && latest.kind !== "removed", "Page unavailable", 409);
+    for (let r of s.rows)
+      if (r.slug === slug && ["publication", "draft"].includes(r.kind))
+        r.kind = "revision";
+    s.rows.unshift(
+      record("removed", latest.title, "Archived", u.id, {
+        page: latest.page,
+        slug,
+      }),
+    );
     return;
   }
+  for (let r of s.rows)
+    if (r.slug === slug && r.kind === "removed") r.kind = "revision";
   if (kind === "publication") {
     check(
       page.blocks.length > 0 &&
@@ -492,8 +567,10 @@ export function render(
     '" lang="' +
     lang +
     '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
-    title +
-    ' · Arabic Light Academy</title><meta name="description" content="' +
+    (title === "Arabic Light Academy"
+      ? title
+      : title + " · Arabic Light Academy") +
+    '</title><meta name="description" content="' +
     desc +
     '"><meta name="robots" content="' +
     (noindex ? "noindex" : "index") +

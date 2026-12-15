@@ -94,7 +94,11 @@
     let code = new URLSearchParams(location.search).get("program");
     if (code)
       f.elements.program.value =
-        codes[{ arabic: 0, islamic: 1, quran: 3, tajweed: 3 }[code] || 0];
+        codes[
+          { arabic: 0, islamic: 1, "quranic-arabic": 2, quran: 3, tajweed: 3 }[
+            code
+          ] || 0
+        ];
     f.onsubmit = async (e) => {
       e.preventDefault();
       if (edit) return;
