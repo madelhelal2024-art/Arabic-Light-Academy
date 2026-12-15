@@ -26,7 +26,7 @@ The earlier protected build and the [current application revision](https://githu
 
 Node type checking and the production build completed. [Five Node tests](../../tests/database.test.mjs) cover ownership, validation, cross-course restrictions, withdrawal, RLS and stale revision handling. PostgreSQL checks run in PGlite with simulated Supabase roles. They include an instructor withdrawal check for direct access to an enrollment and evaluation, a check that an enrolled learner cannot select the quiz key, immediate write restrictions and a conflict late in a weekly batch.
 
-[Nine Chromium scenarios](../../tests/academy.spec.ts) ran against the production build with an isolated local store.
+[Twelve Chromium scenarios](../../tests/academy.spec.ts) ran against the production build with an isolated local store.
 
 | Area | Assertions |
 | --- | --- |
@@ -39,8 +39,11 @@ Node type checking and the production build completed. [Five Node tests](../../t
 | Structure | Bilingual menu, upload access before and after publication, drag and drop, archive and republication |
 | Calendar and permissions | Disable scheduling during an instructor session, reject a direct attempt, restore access, create three weekly lessons, navigate mobile month and week views, download and check the iCalendar file |
 | Learner record and assessment | Instructor creates an Arabic multiple-choice question, student receives no answer key, invalid and repeated attempts fail, valid answer scores on the server, and the admin sees the grade and updates the display name |
+| Portal navigation | Open 69 menu destinations across all three accounts. Confirm each heading, check for runtime errors and measure the page width at desktop size and after changing to a 390 px viewport |
+| Subscriptions and billing | Grant a library link with an active subscription, withdraw it on cancellation and deny it after expiration. Reject student confirmation of a payment, record an administrator confirmation and refund, check notices, message read state and a certificate |
+| Accounts and contact | Create a local test learner, reject a duplicate, sign in, deny a privileged action, deactivate the account, reject both the open session and another sign-in, and verify an Arabic contact submission appears in the admin inbox |
 
-These checks do not certify every interaction on every device. The PDF fixture verifies access rules only. Local tests do not prove a live payment, delivery by email or a working third-party book provider.
+These checks do not certify every interaction on every device. Browser tests used Chromium with viewport emulation, including resizing already-open views. The PDF fixture verifies access rules only. Local tests do not prove a live payment, delivery by email or a working third-party book provider.
 
 ## Remaining work before a production decision
 

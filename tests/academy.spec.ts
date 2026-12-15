@@ -282,6 +282,9 @@ test("Mobile page creation, SEO, Arabic and draft conflict", async ({
     .first()
     .fill("تعلّم الحروف");
   await page.getByLabel("Search title").fill("تعلّم الحروف");
+  const canvas = page.frameLocator("iframe").locator("main h2");
+  await expect(canvas).toContainText("تعلّم الحروف");
+  await expect(canvas).toBeVisible();
   await page.screenshot({ path: "test-results/phone-editor.png" });
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Published to preview");
@@ -642,4 +645,203 @@ test("Quiz creation, secret key isolation, automatic grading and profile history
   await expect(page.locator("tbody")).toContainText("Review learner");
   await teacher.close();
   await learner.close();
+});
+
+test("Every sidebar destination on desktop and mobile", async ({ browser }) => {
+  test.setTimeout(120000);
+  const failures: string[] = [];
+  let destinations = 0;
+  for (const role of ["admin", "teacher", "student"]) {
+    const p = await browser.newPage();
+    p.on("pageerror", (e) => failures.push(role + " · " + e.message));
+    await sign(p, role);
+    const groups = p.locator("aside nav button[aria-expanded]");
+    const total = await groups.count();
+    expect(total).toBeGreaterThan(3);
+    for (let i = 0; i < total; i++) {
+      if ((await groups.nth(i).getAttribute("aria-expanded")) !== "true")
+        await groups.nth(i).click();
+      const names = await p
+        .locator("aside nav .sub")
+        .evaluateAll((links) =>
+          links.map((l) => l.childNodes[0].textContent!.trim()),
+        );
+      expect(names.length).toBeGreaterThan(0);
+      for (const item of names) {
+        await p
+          .locator("aside nav .sub")
+          .filter({ hasText: item })
+          .first()
+          .click();
+        await expect(p.locator("main h1")).toHaveText(item);
+        const wide = await p.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        );
+        if (wide > 2)
+          failures.push(role + " " + item + " desktop overflow " + wide);
+        await p.setViewportSize({ width: 390, height: 844 });
+        await p.locator(".workspace").evaluate(async (el) => {
+          void el.getBoundingClientRect();
+          await Promise.all(
+            el.getAnimations().map((a) => a.finished.catch(() => null)),
+          );
+        });
+        const over = await p.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        );
+        if (over > 2)
+          failures.push(role + " " + item + " mobile overflow " + over);
+        if (await p.locator("main [role=alert]").count())
+          failures.push(role + " " + item + " alert");
+        await p.setViewportSize({ width: 1280, height: 810 });
+        destinations++;
+      }
+    }
+    await p.close();
+  }
+  console.log(
+    "Checked " + destinations + " portal menu destinations at both widths",
+  );
+  expect(destinations).toBeGreaterThan(60);
+  expect(failures).toEqual([]);
+});
+
+test("Subscription delivery, payment confirmation, notifications, messages and revocation", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const student = await browser.newPage();
+  await sign(student, "student");
+  const read = async (p: Page) => (await p.request.get("/api/academy")).json();
+  const learner = (await read(student)).me.id;
+  const add = async (kind: string, extra: any) =>
+    (await act(page, { action: "create", kind, ...extra })).rows.find(
+      (r: any) => r.kind === kind,
+    );
+  const b = await add("book", {
+    title: "Subscription book",
+    url: "https://example.test/reader",
+    amount: 19,
+    mode: "Included",
+  });
+  const link = async () =>
+    (await read(student)).rows.find((x: any) => x.id === b.id).url;
+  expect(await link()).toBe("");
+  const subscription = await add("subscription", {
+    title: "Library pass",
+    student: learner,
+    mode: "Library",
+    end: new Date(Date.now() + 86400000).toISOString(),
+    hours: 0,
+  });
+  expect(await link()).toBe("https://example.test/reader");
+  await act(page, {
+    action: "status",
+    id: subscription.id,
+    status: "Cancelled",
+  });
+  expect(await link()).toBe("");
+  const expired = await add("subscription", {
+    title: "Expired",
+    student: learner,
+    mode: "Library",
+    end: new Date(Date.now() - 86400000).toISOString(),
+    hours: 1,
+  });
+  expect(expired.id).toBeTruthy();
+  expect(await link()).toBe("");
+  const payment = await add("payment", {
+    student: learner,
+    title: "Test payment",
+    amount: 22.5,
+  });
+  expect(payment.status).toBe("Pending");
+  await act(
+    student,
+    { action: "status", id: payment.id, status: "Confirmed" },
+    403,
+  );
+  await act(page, { action: "status", id: payment.id, status: "Confirmed" });
+  expect(
+    (await read(student)).rows.find((r: any) => r.id === payment.id).status,
+  ).toBe("Confirmed");
+  const notification = (await read(student)).rows.find(
+    (r: any) => r.kind === "notice" && r.title.includes("Confirmed"),
+  );
+  await act(student, { action: "read", id: notification.id });
+  expect(
+    (await read(student)).rows.find((r: any) => r.id === notification.id)
+      .status,
+  ).toBe("Read");
+  await act(page, { action: "status", id: payment.id, status: "Refunded" });
+  await page.reload();
+  await expect(page.locator(".metrics")).toContainText("$0.00");
+  const message = await add("message", {
+    ref: learner,
+    title: "Class update",
+    body: "Welcome",
+  });
+  await act(student, { action: "read", id: message.id });
+  expect(
+    (await read(page)).rows.find((r: any) => r.id === message.id).status,
+  ).toBe("Read");
+  await add("certificate", {
+    student: learner,
+    title: "Demo completion",
+    body: "Reading",
+  });
+  const access = await read(student);
+  expect(access.rows.find((r: any) => r.kind === "certificate").title).toBe(
+    "Demo completion",
+  );
+  await student.close();
+});
+
+test("Account provisioning, user-controlled passwords in test mode, disabled sessions and contact intake", async ({
+  browser,
+  page,
+}) => {
+  const { randomBytes } = await import("node:crypto");
+  await sign(page, "admin");
+  const email = "new-learner@example.test",
+    password = randomBytes(24).toString("hex");
+  const user = await act(page, {
+    action: "account",
+    name: "New learner",
+    email,
+    password,
+    role: "student",
+  });
+  expect(JSON.stringify(user)).not.toContain(password);
+  const profile = user.users.find((x: any) => x.email === email);
+  expect(profile.hash).toBeUndefined();
+  await act(
+    page,
+    { action: "account", name: "Duplicate", email, password, role: "teacher" },
+    409,
+  );
+  const fresh = await browser.newPage();
+  const result = await act(fresh, { action: "login", email, password });
+  expect(result.role).toBe("student");
+  await act(
+    fresh,
+    { action: "account", name: "New", email, password, role: "admin" },
+    403,
+  );
+  await act(page, { action: "toggle", id: profile.id });
+  expect((await fresh.request.get("/api/academy")).status()).toBe(401);
+  await act(fresh, { action: "login", email, password }, 401);
+  await fresh.goto("/ar/contact");
+  const f = fresh.locator("#contact-form");
+  await f.locator("[name=name]").fill("Review contact");
+  await f.locator("[name=email]").fill("review-contact@example.test");
+  await f.locator("[name=body]").fill("اختبار الرسائل");
+  await f.locator("button").click();
+  await expect(f.getByRole("status")).toContainText("تم استلام الطلب");
+  const inbox = await (await page.request.get("/api/academy")).json();
+  expect(inbox.rows.find((r: any) => r.kind === "contact").body).toBe(
+    "اختبار الرسائل",
+  );
+  await fresh.close();
 });
