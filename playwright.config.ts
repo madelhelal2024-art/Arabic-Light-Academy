@@ -1,0 +1,30 @@
+import { defineConfig } from "@playwright/test";
+import { randomBytes } from "node:crypto";
+const vars: Record<string, string> = {
+  ACADEMY_LOCAL: "1",
+  ACADEMY_SESSION_SECRET: randomBytes(42).toString("hex"),
+  SUPABASE_URL: "",
+  ACADEMY_RUN: "spec-" + randomBytes(8).toString("hex"),
+};
+for (let role of ["ADMIN", "STUDENT", "TEACHER"])
+  vars["PREVIEW_" + role] =
+    process.env["PREVIEW_" + role] || randomBytes(24).toString("hex");
+Object.assign(process.env, vars);
+export default defineConfig({
+  testDir: "tests",
+  testMatch: "**/*.spec.ts",
+  workers: 1,
+  timeout: 32000,
+  reporter: "line",
+  use: {
+    actionTimeout: 8000,
+    baseURL: "http://127.0.0.1:3215",
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined },
+  },
+  webServer: {
+    command: "npm run start -- -H 127.0.0.1 -p 3215",
+    url: "http://127.0.0.1:3215/login",
+    env: vars,
+    timeout: 35000,
+  },
+});
