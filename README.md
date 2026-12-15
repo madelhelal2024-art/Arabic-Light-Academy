@@ -2,6 +2,8 @@
 
 This branch contains the independent **review environment** for Arabic Light Academy. It uses the owner-supplied V18 site, Next.js App Router, TypeScript, CSS, Supabase Auth, PostgreSQL, an Edge Function and private Storage. Keep the existing academy, its domain, original learner records and real transactions separate from this preview.
 
+[دليل تجربة المنصة بالعربي](docs/academy/review-ar.md)
+
 ## Review guide
 
 - The English and Arabic sites start at `/` and `/ar`. The internal placement form is at `/placement`. Submit synthetic details and look for them under **Placement requests**.
@@ -10,6 +12,8 @@ This branch contains the independent **review environment** for Arabic Light Aca
 - **Save draft** leaves the published copy unchanged. **Publish** changes the preview. **History** opens a copy of a previous revision or the V18 baseline. Publish that copy to apply it. Custom pages can be archived from the SEO tab and republished from the Archived filter.
 - **Header & footer → Menu** edits both navigation languages. Use **Pricing** in the page list and select the calculator section to edit hourly rates. **Blog posts** uses the same editor.
 - To try the classroom with the synthetic accounts, create a course with its instructor, enroll the learner, then schedule a class. Use the instructor account to record attendance or set an assignment. Submit a written answer as the learner and grade it under **Submissions** as the instructor.
+- Admins can restrict selected instructor and learner actions in **Roles & Permissions**. The next server request uses the new settings. Reload other open tabs to update their controls. Course scope and private data access do not expand with these toggles.
+- **Class schedule** supports one class or up to twelve weekly dates, list/week/month views and an iCalendar export. A conflict prevents the whole batch from being saved. **Quizzes** supports multiple-choice questions with server-side grading, or a single written response. Use **Students → View profile** for enrollment, participation and result history.
 - Book purchases use manual verification. A paid book opens after approval or through a valid eligible library subscription. The preview never takes a card payment. The board works in the teacher's browser and exports PNG.
 
 Read the [reference inventory](docs/academy/inventory.md), [reference navigation](docs/academy/site-map.md), [product requirements](docs/academy/PRD.md) and [verification notes and gaps](docs/academy/verification.md). Earlier foundation files remain under [archive/foundation](archive/foundation) and in Git history.
