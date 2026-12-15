@@ -61,25 +61,70 @@ export async function GET(
       headers: { "Content-Type": "text/html" },
     });
   let extra = "";
-  if (slug === "blog")
-    extra =
-      '<div class="wrap grid">' +
-      state.rows
-        .filter((r) => r.kind === "publication" && r.page.post)
-        .map(
-          (r) =>
-            '<article class="card"><a href="' +
-            base +
-            "/" +
-            esc(r.slug) +
-            '"><h2>' +
-            esc(ar ? r.page.arTitle : r.page.title) +
-            "</h2><p>" +
-            esc(ar ? r.page.arDescription : r.page.description) +
-            "</p></a></article>",
-        )
-        .join("") +
-      "</div>";
+  const versions = page.post
+    ? state.rows.filter(
+        (r) => r.slug === slug && r.status === "Published" && r.page?.post,
+      )
+    : [];
+  const dates = versions.length
+    ? {
+        published: versions[versions.length - 1].created,
+        updated: versions[0].created,
+      }
+    : undefined;
+  if (slug === "blog") {
+    const posts = state.rows.filter(
+      (r) => r.kind === "publication" && r.page.post,
+    );
+    const category = (p: typeof page) =>
+      ar ? p?.arCategory || p?.category : p?.category;
+    const labels = Array.from(
+      new Set(posts.map((x) => category(x.page)).filter(Boolean)),
+    );
+    if (posts.length)
+      extra =
+        '<section class="wrap posts"><div class="post-controls"><label>' +
+        (ar ? "البحث في المقالات" : "Search articles") +
+        '<input type="search" id="post-search"/></label><label>' +
+        (ar ? "القسم" : "Category") +
+        '<select id="category"><option value="">' +
+        (ar ? "كل الأقسام" : "All categories") +
+        "</option>" +
+        labels.map((c) => "<option>" + esc(c) + "</option>").join("") +
+        '</select></label></div><p role="status" id="no-results" hidden>' +
+        (ar ? "لا توجد مقالات مطابقة" : "No matching articles") +
+        '</p><div class="grid">' +
+        posts
+          .map(({ page: p, slug: key, created }) => {
+            const author = p.byline || "Arabic Light Academy";
+            const heading = (ar && p.arTitle) || p.title;
+            return (
+              '<article class="card blog-card" data-category="' +
+              esc(category(p)) +
+              '"><a href="' +
+              base +
+              "/" +
+              esc(key) +
+              '">' +
+              (p.share
+                ? '<img alt="" loading="lazy" src="' + esc(p.share) + '"/>'
+                : "") +
+              "<small>" +
+              esc(category(p)) +
+              "</small><h2>" +
+              esc(heading) +
+              "</h2><p>" +
+              esc(ar ? p.arDescription : p.description) +
+              "</p><small>" +
+              esc(author) +
+              " · " +
+              esc(created.slice(0, 10)) +
+              "</small></a></article>"
+            );
+          })
+          .join("") +
+        "</div></section>";
+  }
   if (slug === "bookstore") {
     const items = state.rows.filter(
       (r) => r.kind === "book" && r.status === "Published",
@@ -117,7 +162,7 @@ export async function GET(
       "</p>"
     : "";
   return new Response(
-    render(page, layout, lang, member, false, extra + notice),
+    render(page, layout, lang, member, false, extra + notice, dates),
     {
       headers: {
         "Content-Type": "text/html; charset=utf-8",

@@ -44,11 +44,16 @@ import { programs, type User, type Row, type Role } from "../lib/domain";
 import { api } from "./api";
 import Builder from "./Builder";
 import Board from "./Board";
+import Member from "./Member";
+import { QuizAuthor, QuizResponse, type EditableQuestion } from "./Quiz";
+import Calendar from "./Calendar";
+import Permissions from "./Permissions";
 type Data = {
   rows: Row[];
   users: Omit<User, "epoch">[];
   me: Omit<User, "epoch">;
   version: number;
+  blocked: string[];
 };
 type Section = [string, any, string[]];
 const nav: Record<Role, Section[]> = {
@@ -294,6 +299,7 @@ function Form({
   busy: boolean;
   role?: string;
 }) {
+  const [questions, writeQuestions] = useState<EditableQuestion[]>([]);
   const [course, pick] = useState(""),
     [fileId, file] = useState(""),
     [upload, uploading] = useState(false),
@@ -334,6 +340,12 @@ function Form({
             .filter((x) => x.course === course && x.status !== "Cancelled")
             .map((x) => [x.id, x.title + " · " + dt(x.start)]),
   };
+  const localDate = (t?: string) => {
+    if (!t) return "";
+    const d = new Date(t);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  };
   if (action === "status") spec.status = opts(statuses[r!.kind]);
   const fields =
     action === "status"
@@ -345,6 +357,26 @@ function Form({
       onSubmit={async (e) => {
         e.preventDefault();
         let body: any = Object.fromEntries(new FormData(e.currentTarget));
+        if (action === "quiz" && questions.length) body.questions = questions;
+        if (action === "submission" && r?.questions?.length)
+          body.answers = r.questions.map((_, i) =>
+            Number(body["answer" + i] ?? -1),
+          );
+        if (action === "session" && body.weeks) {
+          const repeat = (value: string, n: number) => {
+            const d = new Date(value);
+            d.setDate(d.getDate() + n * 7);
+            return d.toISOString();
+          };
+          body.repeats = Array.from(
+            { length: Math.max(0, Math.min(12, Number(body.weeks)) - 1) },
+            (_, i) => ({
+              start: repeat(body.start, i + 1),
+              end: repeat(body.end, i + 1),
+            }),
+          );
+          delete body.weeks;
+        }
         for (let k of ["start", "end"])
           if (body[k]) body[k] = new Date(body[k]).toISOString();
         await send({
@@ -362,132 +394,160 @@ function Form({
       }}
     >
       {action === "submission" && <p dir="auto">{r?.body}</p>}
-      {fields.split(" ").map((field, i) => {
-        const k = field.replace("?", ""),
-          required =
-            !field.endsWith("?") ||
-            (action === "edit" &&
-              k === "body" &&
-              [
-                "lesson",
-                "assignment",
-                "quiz",
-                "resource",
-                "announcement",
-              ].includes(r?.kind || ""));
-        const title =
-          k === "ref"
-            ? action === "message"
-              ? "Recipient"
-              : "Session"
-            : k === "status" && action === "status"
-              ? "Status"
-              : k === "level" && action === "status"
-                ? "Assessment or follow-up notes"
-                : k === "body" && action === "submission"
-                  ? "Your answer"
-                  : k === "body" && ["assignment", "quiz"].includes(action)
-                    ? "Questions and instructions"
-                    : k === "end" && ["assignment", "quiz"].includes(action)
-                      ? "Due date"
-                      : k === "url" && action === "book"
-                        ? "Interactive book URL"
-                        : labels[k];
-        return (
-          <label key={k}>
-            {title}
-            {!required ? " (optional)" : ""}
-            {spec[k] ? (
-              <select
-                name={k}
-                required={required}
-                defaultValue={
-                  k === "role"
-                    ? role || ""
-                    : k === "status" && r
-                      ? r.status
-                      : ""
-                }
-                onChange={(e) => {
-                  if (k === "course") pick(e.target.value);
-                }}
-              >
-                <option value="">
-                  {spec[k].length ? "Choose…" : "No matching records"}
-                </option>
-                {spec[k].map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            ) : k === "body" || k === "level" ? (
-              <textarea
-                name={k}
-                dir="auto"
-                rows={4}
-                required={required}
-                defaultValue={
-                  k === "level" ? r?.level : action === "edit" ? r?.body : ""
-                }
-              />
-            ) : k === "file" ? (
-              <input
-                type="file"
-                accept={
-                  action === "book"
-                    ? "application/pdf"
-                    : "image/jpeg,image/webp,image/png,application/pdf"
-                }
-                onChange={async (e) => {
-                  let chosen = e.target.files?.[0];
-                  file("");
-                  if (!chosen) return;
-                  let form = new FormData();
-                  form.append("file", chosen);
-                  uploading(true);
-                  err("");
-                  try {
-                    file((await api(form)).fileId);
-                  } catch (e: any) {
-                    err(e.message);
-                  } finally {
-                    uploading(false);
+      {action === "submission" && r?.questions?.length ? (
+        <QuizResponse questions={r.questions} />
+      ) : (
+        fields.split(" ").map((field, i) => {
+          const k = field.replace("?", ""),
+            required =
+              !field.endsWith("?") ||
+              (action === "edit" &&
+                k === "body" &&
+                [
+                  "lesson",
+                  "assignment",
+                  "quiz",
+                  "resource",
+                  "announcement",
+                ].includes(r?.kind || ""));
+          const title =
+            k === "ref"
+              ? action === "message"
+                ? "Recipient"
+                : "Session"
+              : k === "status" && action === "status"
+                ? "Status"
+                : k === "level" && action === "status"
+                  ? "Assessment or follow-up notes"
+                  : k === "body" && action === "submission"
+                    ? "Your answer"
+                    : k === "body" && ["assignment", "quiz"].includes(action)
+                      ? "Questions and instructions"
+                      : k === "end" && ["assignment", "quiz"].includes(action)
+                        ? "Due date"
+                        : k === "url" && action === "book"
+                          ? "Interactive book URL"
+                          : labels[k];
+          return (
+            <label key={k}>
+              {title}
+              {!required ? " (optional)" : ""}
+              {spec[k] ? (
+                <select
+                  name={k}
+                  required={required}
+                  defaultValue={
+                    k === "ref" && action === "message" && r
+                      ? r.id
+                      : k === "role"
+                        ? role || ""
+                        : k === "status" && r
+                          ? r.status
+                          : ""
                   }
-                }}
-              />
-            ) : (
-              <input
-                name={k}
-                required={required}
-                type={
-                  ["start", "end"].includes(k)
-                    ? "datetime-local"
-                    : ["amount", "hours", "score"].includes(k)
-                      ? "number"
-                      : ["password", "email", "url"].includes(k)
-                        ? k
-                        : "text"
-                }
-                step={
-                  ["amount", "hours", "score"].includes(k) ? "0.01" : undefined
-                }
-                autoComplete={k === "password" ? "new-password" : "off"}
-                minLength={k === "password" ? 12 : undefined}
-                min="0"
-                max={k === "score" ? 100 : undefined}
-                defaultValue={
-                  k === "score"
-                    ? r?.score
-                    : action === "edit" && k === "title"
-                      ? r?.title
+                  onChange={(e) => {
+                    if (k === "course") pick(e.target.value);
+                  }}
+                >
+                  <option value="">
+                    {spec[k].length ? "Choose…" : "No matching records"}
+                  </option>
+                  {spec[k].map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              ) : k === "body" || k === "level" ? (
+                <textarea
+                  name={k}
+                  dir="auto"
+                  rows={4}
+                  required={required}
+                  defaultValue={
+                    k === "level" ? r?.level : action === "edit" ? r?.body : ""
+                  }
+                />
+              ) : k === "file" ? (
+                <input
+                  type="file"
+                  accept={
+                    action === "book"
+                      ? "application/pdf"
+                      : "image/jpeg,image/webp,image/png,application/pdf"
+                  }
+                  onChange={async (e) => {
+                    let chosen = e.target.files?.[0];
+                    file("");
+                    if (!chosen) return;
+                    let form = new FormData();
+                    form.append("file", chosen);
+                    uploading(true);
+                    err("");
+                    try {
+                      file((await api(form)).fileId);
+                    } catch (e: any) {
+                      err(e.message);
+                    } finally {
+                      uploading(false);
+                    }
+                  }}
+                />
+              ) : (
+                <input
+                  name={k}
+                  required={required}
+                  type={
+                    ["start", "end"].includes(k)
+                      ? "datetime-local"
+                      : ["amount", "hours", "score"].includes(k)
+                        ? "number"
+                        : ["password", "email", "url"].includes(k)
+                          ? k
+                          : "text"
+                  }
+                  step={
+                    ["amount", "hours", "score"].includes(k)
+                      ? "0.01"
                       : undefined
-                }
-              />
-            )}
-          </label>
-        );
-      })}
+                  }
+                  autoComplete={k === "password" ? "new-password" : "off"}
+                  minLength={k === "password" ? 12 : undefined}
+                  min="0"
+                  max={k === "score" ? 100 : undefined}
+                  defaultValue={
+                    action === "reschedule" && (k === "start" || k === "end")
+                      ? localDate(r?.[k])
+                      : k === "score"
+                        ? r?.score
+                        : action === "edit" && k === "title"
+                          ? r?.title
+                          : undefined
+                  }
+                />
+              )}
+            </label>
+          );
+        })
+      )}
+      {action === "quiz" && (
+        <QuizAuthor items={questions} onChange={writeQuestions} />
+      )}
+      {action === "session" && (
+        <label>
+          Weekly sessions
+          <select name="weeks" defaultValue="1">
+            {Array.from({ length: 12 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i ? String(i + 1) + " weeks" : "One session"}
+              </option>
+            ))}
+          </select>
+          <small>
+            If any class conflicts, the whole series is left unscheduled.
+          </small>
+        </label>
+      )}
       {fields.includes("end") && (
         <small>
           Time zone · {Intl.DateTimeFormat().resolvedOptions().timeZone}
@@ -509,6 +569,8 @@ export default function Portal({ initial }: { initial: Data }) {
     [menu, group] = useState(""),
     [find, search] = useState(""),
     [query, filter] = useState(""),
+    [peopleType, peopleFilter] = useState(""),
+    [memberId, selectMember] = useState(""),
     [status, limit] = useState(""),
     [modal, dialog] = useState(""),
     [item, focus] = useState<Row>(),
@@ -520,6 +582,7 @@ export default function Portal({ initial }: { initial: Data }) {
     teacher = me.role === "teacher",
     student = me.role === "student",
     sections = nav[me.role];
+  const person = users.find((x) => x.id === memberId);
   const input = useRef<HTMLInputElement>(null);
   const by = (k: string) => rows.filter((x) => x.kind === k),
     name = (id?: string) => users.find((x) => x.id === id)?.name || "",
@@ -603,7 +666,9 @@ export default function Portal({ initial }: { initial: Data }) {
           ["Certificates", by("certificate").length, FileBadge, "Certificates"],
         ];
   const kind = kinds[page];
+  const allowed = (action: string) => !d.blocked.includes(action);
   const canAdd =
+    allowed(kind) &&
     !!descriptors[kind] &&
     (kind === "message" ||
       (student
@@ -663,6 +728,7 @@ export default function Portal({ initial }: { initial: Data }) {
       dialog("");
       filter("");
       limit("");
+      peopleFilter("");
       err("");
       window.scrollTo(0, 0);
     }
@@ -722,6 +788,29 @@ export default function Portal({ initial }: { initial: Data }) {
             {r.body}
           </p>
         )}
+        {r.questions?.length && (
+          <p>
+            {r.questions.length} multiple-choice questions · Automatic grading
+          </p>
+        )}
+        {r.questions?.length &&
+          !student &&
+          r.questions.map((q, i) => {
+            const key = by("quiz-key").find((x) => x.ref === r.id)?.correct?.[
+              i
+            ];
+            return (
+              <div key={i} className="box">
+                <strong dir="auto">{q.prompt}</strong>
+                {q.options.map((opt, j) => (
+                  <span dir="auto" key={j}>
+                    {key === j ? "✓ " : ""}
+                    {opt}
+                  </span>
+                ))}
+              </div>
+            );
+          })}
         {[
           ["Student", name(r.student)],
           ["Instructor", name(r.teacher)],
@@ -748,6 +837,12 @@ export default function Portal({ initial }: { initial: Data }) {
             </div>
           ) : null,
         )}
+        {r.series && (
+          <small>
+            This class belongs to a weekly series. Changes apply to this date
+            only.
+          </small>
+        )}
         <div className="row">
           {r.url && r.status !== "Cancelled" && (
             <a
@@ -770,26 +865,28 @@ export default function Portal({ initial }: { initial: Data }) {
               Open file
             </a>
           )}
-          {((admin && ["course", "book"].includes(r.kind)) ||
-            (!student &&
-              [
-                "lesson",
-                "assignment",
-                "quiz",
-                "resource",
-                "announcement",
-                "session",
-              ].includes(r.kind))) && (
-            <button onClick={() => show("edit", r)}>Edit details</button>
-          )}
+          {allowed(r.kind) &&
+            ((admin && ["course", "book"].includes(r.kind)) ||
+              (!student &&
+                [
+                  "lesson",
+                  "assignment",
+                  "quiz",
+                  "resource",
+                  "announcement",
+                  "session",
+                ].includes(r.kind))) && (
+              <button onClick={() => show("edit", r)}>Edit details</button>
+            )}
           {admin && statuses[r.kind] && (
             <button onClick={() => show("status", r)}>Update status</button>
           )}
-          {r.kind === "session" && !student && (
+          {r.kind === "session" && !student && allowed("session") && (
             <button onClick={() => show("reschedule", r)}>Reschedule</button>
           )}
           {["assignment", "quiz"].includes(r.kind) &&
             student &&
+            allowed("submission") &&
             (delivered ? (
               <b>Submitted</b>
             ) : (
@@ -797,13 +894,14 @@ export default function Portal({ initial }: { initial: Data }) {
                 Submit answer
               </button>
             ))}
-          {r.kind === "submission" && !student && (
+          {r.kind === "submission" && !student && allowed("grade") && (
             <button className="primary" onClick={() => show("grade", r)}>
               Grade
             </button>
           )}
           {r.kind === "book" &&
             student &&
+            allowed("order") &&
             !r.file &&
             !r.url &&
             (by("order").some(
@@ -827,6 +925,16 @@ export default function Portal({ initial }: { initial: Data }) {
                 Mark as read
               </button>
             )}
+          {((student &&
+            ["assignment", "quiz"].includes(r.kind) &&
+            !allowed("submission")) ||
+            (student &&
+              r.kind === "book" &&
+              !r.url &&
+              !r.file &&
+              !allowed("order"))) && (
+            <small>This action is currently disabled by the academy.</small>
+          )}
           {r.kind === "certificate" && (
             <button onClick={() => window.print()}>Print certificate</button>
           )}
@@ -1064,6 +1172,112 @@ export default function Portal({ initial }: { initial: Data }) {
       </div>
     </div>
   );
+  const directory = users.filter(
+    (x) =>
+      (!peopleRole || x.role === peopleRole) &&
+      (!peopleType || x.role === peopleType) &&
+      (!status || (x.enabled ? "Active" : "Disabled") === status) &&
+      match(x.name + x.email),
+  );
+  const table = (
+    <div className="scroll">
+      {people ? (
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              {admin && <th>Email</th>}
+              <th>Role</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {directory.map((x) => (
+              <tr key={x.id}>
+                <td>{x.name}</td>
+                {admin && <td>{x.email}</td>}
+                <td>{x.role}</td>
+                <td>
+                  <span className="tag">
+                    {x.enabled ? "Active" : "Disabled"}
+                  </span>
+                </td>
+                <td>
+                  <div className="row">
+                    <button
+                      onClick={() => {
+                        selectMember(x.id);
+                        show("profile");
+                      }}
+                    >
+                      View profile
+                    </button>
+                    {admin && x.id !== me.id && (
+                      <button
+                        disabled={busy}
+                        onClick={() => send({ action: "toggle", id: x.id })}
+                      >
+                        {x.enabled ? "Disable" : "Enable"}
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : list.length ? (
+        <table>
+          <thead>
+            <tr>
+              <th>{kind === "placement" ? "Learner" : "Title"}</th>
+              <th>
+                {kind === "placement" ? "Program & local time" : "Details"}
+              </th>
+              <th>Status</th>
+              <th>{kind === "session" ? "Starts" : "Updated"}</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((r) => (
+              <tr key={r.id}>
+                <td dir="auto">
+                  <b>{r.title}</b>
+                  <small>{r.email || name(r.student) || r.program}</small>
+                </td>
+                <td>
+                  {r.kind === "placement"
+                    ? r.program + " · " + r.period + " · " + r.zone
+                    : r.amount != null
+                      ? "$" + r.amount
+                      : r.score != null
+                        ? r.score + "/100"
+                        : course(r.course) ||
+                          name(r.teacher) ||
+                          name(r.author) ||
+                          r.kind}
+                </td>
+                <td>
+                  <span className={"tag " + r.status}>{r.status}</span>
+                </td>
+                <td>{loaded ? dt(r.start || r.updated) : ""}</td>
+                <td>
+                  <button onClick={() => show("details", r)}>View</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="empty">
+          <Inbox />
+          <p>No {page.toLowerCase()} to show</p>
+        </div>
+      )}
+    </div>
+  );
   return (
     <div
       className={"shell " + (hide ? "hide " : "") + (mobile ? "mobile" : "")}
@@ -1274,6 +1488,20 @@ export default function Portal({ initial }: { initial: Data }) {
               <button onClick={() => go("Users")}>
                 Manage active accounts
               </button>
+              <div className="columns permission-grid">
+                {(["teacher", "student"] as const).map((role) => {
+                  const rule = by("permissions").find((x) => x.ref === role);
+                  return (
+                    <Permissions
+                      key={rule?.id || role}
+                      role={role}
+                      rule={rule}
+                      send={send}
+                      busy={busy}
+                    />
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div className="panel stack">
@@ -1286,6 +1514,52 @@ export default function Portal({ initial }: { initial: Data }) {
                     onChange={(e) => filter(e.target.value)}
                   />
                 </div>
+                {people && admin && (
+                  <>
+                    {!peopleRole && (
+                      <select
+                        aria-label="Filter role"
+                        value={peopleType}
+                        onChange={(e) => peopleFilter(e.target.value)}
+                      >
+                        <option value="">All roles</option>
+                        <option value="student">Student</option>
+                        <option value="teacher">Instructor</option>
+                        <option value="admin">Administrator</option>
+                      </select>
+                    )}
+                    <select
+                      aria-label="Account status"
+                      value={status}
+                      onChange={(e) => limit(e.target.value)}
+                    >
+                      <option value="">All statuses</option>
+                      <option>Active</option>
+                      <option>Disabled</option>
+                    </select>
+                    <button
+                      disabled={!directory.length}
+                      onClick={() =>
+                        csv(
+                          directory.map((x) => ({
+                            kind: x.role,
+                            title: x.name,
+                            status: x.enabled ? "Active" : "Disabled",
+                            email: x.email,
+                            id: x.id,
+                            author: "",
+                            created: "",
+                            updated: "",
+                          })),
+                          page,
+                        )
+                      }
+                    >
+                      <Download />
+                      Export CSV
+                    </button>
+                  </>
+                )}
                 {!people && (
                   <>
                     <select
@@ -1316,117 +1590,13 @@ export default function Portal({ initial }: { initial: Data }) {
                   Manual verification only. No card is charged here.
                 </small>
               )}
-              <div className="scroll">
-                {people ? (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        {admin && <th>Email</th>}
-                        <th>Role</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {users
-                        .filter(
-                          (x) =>
-                            (!peopleRole || peopleRole === x.role) &&
-                            match(x.name + x.email),
-                        )
-                        .map((x) => (
-                          <tr key={x.id}>
-                            <td>{x.name}</td>
-                            {admin && <td>{x.email}</td>}
-                            <td>{x.role}</td>
-                            <td>
-                              <span className="tag">
-                                {x.enabled ? "Active" : "Disabled"}
-                              </span>
-                            </td>
-                            <td>
-                              {admin && x.id !== me.id ? (
-                                <button
-                                  disabled={busy}
-                                  onClick={() =>
-                                    send({ action: "toggle", id: x.id })
-                                  }
-                                >
-                                  {x.enabled ? "Disable" : "Enable"}
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() =>
-                                    go(teacher ? "Messages" : "Settings")
-                                  }
-                                >
-                                  {teacher ? "Messages" : "Profile"}
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                ) : list.length ? (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{kind === "placement" ? "Learner" : "Title"}</th>
-                        <th>
-                          {kind === "placement"
-                            ? "Program & local time"
-                            : "Details"}
-                        </th>
-                        <th>Status</th>
-                        <th>{kind === "session" ? "Starts" : "Updated"}</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list.map((r) => (
-                        <tr key={r.id}>
-                          <td dir="auto">
-                            <b>{r.title}</b>
-                            <small>
-                              {r.email || name(r.student) || r.program}
-                            </small>
-                          </td>
-                          <td>
-                            {r.kind === "placement"
-                              ? r.program + " · " + r.period + " · " + r.zone
-                              : r.amount != null
-                                ? "$" + r.amount
-                                : r.score != null
-                                  ? r.score + "/100"
-                                  : course(r.course) ||
-                                    name(r.teacher) ||
-                                    name(r.author) ||
-                                    r.kind}
-                          </td>
-                          <td>
-                            <span className={"tag " + r.status}>
-                              {r.status}
-                            </span>
-                          </td>
-                          <td>{loaded ? dt(r.start || r.updated) : ""}</td>
-                          <td>
-                            <button onClick={() => show("details", r)}>
-                              View
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <div className="empty">
-                    <Inbox />
-                    <p>No {page.toLowerCase()} to show</p>
-                  </div>
-                )}
-              </div>
+              {kind === "session" && loaded ? (
+                <Calendar sessions={list} show={(r) => show("details", r)}>
+                  {table}
+                </Calendar>
+              ) : (
+                table
+              )}
             </div>
           )}
         </main>
@@ -1467,10 +1637,34 @@ export default function Portal({ initial }: { initial: Data }) {
               <img width="85" src="/v18/logo.png" alt="Arabic Light Academy" />
             )}
             {error && <p role="alert">{error}</p>}
-            {modal === "details" && item ? (
+            {modal === "profile" && person ? (
+              <Member
+                person={person}
+                admin={admin}
+                rows={rows}
+                show={(r) => show("details", r)}
+                busy={busy}
+                send={send}
+                message={
+                  allowed("message") && person.id !== me.id && person.enabled
+                    ? () =>
+                        show("message", {
+                          id: person.id,
+                          kind: "recipient",
+                          title: person.name,
+                          author: "",
+                          created: "",
+                          updated: "",
+                          status: "",
+                        })
+                    : undefined
+                }
+              />
+            ) : modal === "details" && item ? (
               details(item)
             ) : (
               <Form
+                key={modal}
                 action={modal}
                 record={item}
                 data={d}

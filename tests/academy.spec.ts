@@ -274,11 +274,14 @@ test("Mobile page creation, SEO, Arabic and draft conflict", async ({
   await page
     .getByRole("textbox", { name: "Description", exact: true })
     .fill("Lesson on letters");
+  await page.getByLabel("Author name").fill("Academy editor");
+  await page.getByLabel("Category", { exact: true }).fill("Arabic practice");
   await page.getByRole("button", { name: "AR", exact: true }).click();
   await page
     .locator(".inspector:not(.left) textarea")
     .first()
     .fill("تعلّم الحروف");
+  await page.getByLabel("Search title").fill("تعلّم الحروف");
   await page.screenshot({ path: "test-results/phone-editor.png" });
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Published to preview");
@@ -300,7 +303,19 @@ test("Mobile page creation, SEO, Arabic and draft conflict", async ({
   );
   await page.goto("/ar/learn-letters");
   await expect(page.locator("main h2")).toContainText("تعلّم الحروف");
+  await expect(page.locator("main h1")).toContainText("تعلّم الحروف");
+  const schema = JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').textContent())!,
+  );
+  expect(schema["@type"]).toBe("BlogPosting");
+  expect(schema.author.name).toBe("Academy editor");
+  expect(schema.datePublished).toBeTruthy();
   await page.goto("/blog");
+  await expect(page.locator('a[href="/learn-letters"]')).toBeVisible();
+  await page.getByLabel("Search articles").fill("no such article");
+  await expect(page.getByText("No matching articles")).toBeVisible();
+  await page.getByLabel("Search articles").fill("letters");
+  await page.locator("#category").selectOption("Arabic practice");
   await expect(page.locator('a[href="/learn-letters"]')).toBeVisible();
 });
 
@@ -419,4 +434,212 @@ test("Header menu, file protection, drag and drop and undoable archiving", async
   await expect(page.getByRole("status")).toHaveText("Published to preview");
   expect((await anon.request.get("/preview-class")).status()).toBe(200);
   await anon.close();
+});
+
+test("Weekly classes, calendar export and live instructor restrictions", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const teacher = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  await sign(teacher, "teacher");
+  const get = async (p: Page) => (await p.request.get("/api/academy")).json();
+  const info = await get(page);
+  const teacherId = info.users.find((u: any) => u.role === "teacher").id;
+  const created = await act(page, {
+    action: "create",
+    kind: "course",
+    teacher: teacherId,
+    title: "Weekly review",
+    program: "Islamic Studies",
+  });
+  const course = created.rows.find(
+    (r: any) => r.kind === "course" && r.title === "Weekly review",
+  ).id;
+  const who = info.users.find((u: any) => u.role === "student").id;
+  await act(page, {
+    action: "create",
+    kind: "enrollment",
+    course,
+    student: who,
+  });
+  await page.locator("nav").getByText("Platform Settings").click();
+  await page.locator("nav").getByText("Roles & Permissions").click();
+  const schedule = page.getByLabel("Schedule and reschedule lessons");
+  const save = page.getByRole("button", { name: "Save teacher permissions" });
+  await schedule.uncheck();
+  await save.click();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await act(
+    teacher,
+    {
+      action: "create",
+      kind: "session",
+      course,
+      start: "2028-03-01T08:00Z",
+      end: "2028-03-01T08:45Z",
+      title: "Blocked",
+    },
+    403,
+  );
+  await act(
+    teacher,
+    { action: "permissions", role: "teacher", blocked: [] },
+    403,
+  );
+  await teacher.goto("/lms/teacher#Class%20schedule");
+  await teacher.getByTitle("Refresh").click();
+  await expect(
+    teacher.getByRole("button", { name: "Add session" }),
+  ).toHaveCount(0);
+  await schedule.check();
+  await save.click();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await teacher.getByTitle("Refresh").click();
+  await teacher.getByRole("button", { name: "Add session" }).click();
+  const form = teacher.getByRole("dialog");
+  await form.locator("select[name=course]").selectOption(course);
+  await form.locator("input[name=title]").fill("Weekly reading");
+  const date = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n * 7);
+    return [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0"),
+    ].join("-");
+  };
+  await form.locator("input[name=start]").fill(date(0) + "T07:00");
+  await form.locator("input[name=end]").fill(date(0) + "T07:45");
+  await form.locator("select[name=weeks]").selectOption("3");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  const rows = (await get(teacher)).rows.filter(
+    (r: any) => r.course === course && r.kind === "session",
+  );
+  expect(rows).toHaveLength(3);
+  expect(new Set(rows.map((r: any) => r.series)).size).toBe(1);
+  await teacher.getByText("Month", { exact: true }).click();
+  await expect(teacher.locator(".dayClasses")).toContainText("Weekly reading");
+  await teacher.screenshot({ path: "test-results/phone-schedule.png" });
+  await teacher.getByText("Week", { exact: true }).click();
+  await teacher.getByRole("button", { name: "Next period" }).click();
+  await expect(teacher.locator(".dayClasses")).toContainText("Weekly reading");
+  const download = teacher.waitForEvent("download");
+  await teacher.getByRole("button", { name: "Export schedule" }).click();
+  const ics = await download;
+  expect(ics.suggestedFilename()).toBe("Academy-classes.ics");
+  const fs = await import("node:fs/promises");
+  expect(await fs.readFile(await ics.path(), "utf8")).toContain(
+    "SUMMARY:Weekly reading",
+  );
+  await teacher.close();
+});
+
+test("Quiz creation, secret key isolation, automatic grading and profile history", async ({
+  page,
+  browser,
+}) => {
+  const teacher = await browser.newPage(),
+    learner = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await sign(page, "admin");
+  await sign(teacher, "teacher");
+  await sign(learner, "student");
+  const get = async (p: Page) => (await p.request.get("/api/academy")).json();
+  const info = await get(page);
+  const teacherId = info.users.find((u: any) => u.role === "teacher").id;
+  const who = info.users.find((u: any) => u.role === "student").id;
+  const created = await act(page, {
+    action: "create",
+    kind: "course",
+    teacher: teacherId,
+    title: "Grammar practice",
+    program: "Qur’anic Arabic",
+  });
+  const course = created.rows.find(
+    (r: any) => r.kind === "course" && r.title === "Grammar practice",
+  ).id;
+  await act(page, {
+    action: "create",
+    kind: "enrollment",
+    course,
+    student: who,
+  });
+  await teacher.getByTitle("Refresh", { exact: true }).click();
+  await teacher.locator("nav").getByText("Students & Progress").click();
+  await teacher.locator("nav").getByText("Quizzes").click();
+  await teacher.getByRole("button", { name: "Add quiz" }).click();
+  const form = teacher.getByRole("dialog");
+  await form.locator("select[name=course]").selectOption(course);
+  await form.locator("input[name=title]").fill("Word classes");
+  await form.locator("textarea[name=body]").fill("Choose the noun");
+  await form
+    .getByRole("button", { name: "Add multiple-choice question", exact: true })
+    .click();
+  await form.getByLabel("Prompt").fill("أيّ الكلمات اسم؟");
+  await form.getByLabel("Option 1", { exact: true }).fill("كِتَابٌ");
+  await form.getByLabel("Option 2", { exact: true }).fill("يَكْتُبُ");
+  await form.locator("fieldset select").selectOption("0");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  const data = await get(learner),
+    quiz = data.rows.find((x: any) => x.kind === "quiz" && x.course === course);
+  expect(quiz.questions.length).toBe(1);
+  expect(JSON.stringify(quiz)).not.toContain("correct");
+  expect(data.rows.filter((x: any) => x.kind === "quiz-key")).toHaveLength(0);
+  await act(
+    learner,
+    {
+      action: "create",
+      kind: "submission",
+      ref: quiz.id,
+      answers: [2],
+      score: 100,
+    },
+    400,
+  );
+  await learner.reload();
+  await learner.getByLabel("Toggle navigation").click();
+  await learner.getByPlaceholder("Search menu…").fill("Quizzes");
+  await learner.locator("nav").getByText("Quizzes").click();
+  await learner
+    .getByRole("row")
+    .filter({ hasText: "Word classes" })
+    .getByRole("button", { name: "View", exact: true })
+    .click();
+  await learner.getByRole("button", { name: "Submit answer" }).click();
+  await learner.getByRole("radio", { name: "كِتَابٌ" }).check();
+  await learner.screenshot({ path: "test-results/phone-quiz.png" });
+  await learner
+    .getByRole("dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await expect(learner.getByRole("dialog")).toHaveCount(0);
+  const submission = (await get(learner)).rows.find(
+    (r: any) => r.kind === "submission" && r.ref === quiz.id,
+  );
+  expect(submission.score).toBe(100);
+  await act(
+    learner,
+    { action: "create", kind: "submission", ref: quiz.id, answers: [1] },
+    409,
+  );
+  await act(teacher, { action: "rename", id: who, name: "No" }, 403);
+  await page.reload();
+  await page.locator("nav").getByText("People Management").click();
+  await page.locator("nav").getByText("Students", { exact: true }).click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: "student@academy.test" })
+    .getByText("View profile")
+    .click();
+  await expect(page.getByRole("dialog")).toContainText("Word classes");
+  await expect(page.getByRole("dialog")).toContainText("100/100");
+  await page.getByLabel("Display name").fill("Review learner");
+  await page.getByText("Save name").click();
+  await expect(page.locator("tbody")).toContainText("Review learner");
+  await teacher.close();
+  await learner.close();
 });

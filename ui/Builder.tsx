@@ -519,6 +519,37 @@ export default function Builder({ rows, update, posts }: Props) {
               </div>
             ) : tab === "SEO" ? (
               <div className="tools">
+                {p.post && (
+                  <>
+                    <label>
+                      Author name
+                      <input
+                        value={p.byline || ""}
+                        placeholder="Arabic Light Academy"
+                        maxLength={90}
+                        dir="auto"
+                        onChange={(e) => edit({ ...p, byline: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Category
+                      <input
+                        value={
+                          (lang === "ar" ? p.arCategory : p.category) || ""
+                        }
+                        maxLength={60}
+                        dir="auto"
+                        onChange={(e) =>
+                          edit({
+                            ...p,
+                            [lang === "ar" ? "arCategory" : "category"]:
+                              e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                  </>
+                )}
                 {([title, desc, "share", "canonical"] as const).map((k, i) => (
                   <label key={k}>
                     {
@@ -775,6 +806,66 @@ export default function Builder({ rows, update, posts }: Props) {
                       />
                     </label>
                   ))}
+                  <label>
+                    Line height · {b.style.lineHeight ?? "Auto"}
+                    <input
+                      type="range"
+                      min="1"
+                      max="2.5"
+                      step="0.1"
+                      value={b.style.lineHeight ?? 1.5}
+                      onChange={(e) => style({ lineHeight: +e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Shadow
+                    <select
+                      value={b.style.shadow || ""}
+                      onChange={(e) => style({ shadow: e.target.value })}
+                    >
+                      <option value="">Default</option>
+                      <option>Soft</option>
+                      <option>Raised</option>
+                      <option>None</option>
+                    </select>
+                  </label>
+                  {(b.links.length > 0 ||
+                    ["pricing-3", "placement-1", "contact-1"].includes(
+                      b.type,
+                    )) && (
+                    <>
+                      <label>
+                        Button background
+                        <input
+                          type="color"
+                          value={b.style.buttonBg || "#ad653c"}
+                          onChange={(e) => style({ buttonBg: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Button text
+                        <input
+                          type="color"
+                          value={b.style.buttonColor || "#ffffff"}
+                          onChange={(e) =>
+                            style({ buttonColor: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Button corners · {b.style.buttonRadius ?? "Auto"}
+                        <input
+                          type="range"
+                          min="0"
+                          max="70"
+                          value={b.style.buttonRadius ?? 12}
+                          onChange={(e) =>
+                            style({ buttonRadius: +e.target.value })
+                          }
+                        />
+                      </label>
+                    </>
+                  )}
                   <button onClick={() => change({ style: {} })}>
                     Reset styling
                   </button>

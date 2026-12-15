@@ -1,0 +1,203 @@
+"use client";
+import { useState } from "react";
+import { UserRound, BookOpen, Mail } from "lucide-react";
+import type { Row, User } from "../lib/domain";
+export default function Member({
+  person,
+  admin,
+  rows,
+  show,
+  send,
+  busy,
+  message,
+}: {
+  person: Omit<User, "epoch">;
+  admin: boolean;
+  rows: Row[];
+  show: (r: Row) => void;
+  send: (data: any) => Promise<void>;
+  busy: boolean;
+  message?: () => void;
+}) {
+  const [title, change] = useState(person.name);
+  const learner = person.role === "student";
+  const own = rows.filter((x) => x.student === person.id);
+  const courses = rows.filter(
+    (c) =>
+      c.kind === "course" &&
+      (learner
+        ? own.some(
+            (x) =>
+              x.kind === "enrollment" &&
+              x.status === "Active" &&
+              x.course === c.id,
+          )
+        : c.teacher === person.id),
+  );
+  const attendance = own.filter((x) => x.kind === "attendance"),
+    attempts = own.filter((x) => x.kind === "submission"),
+    scored = attempts.filter((x) => x.score != null);
+  const taught = rows.filter(
+    (x) =>
+      x.kind === "session" &&
+      x.teacher === person.id &&
+      x.status !== "Cancelled",
+  );
+  const enrolled = new Set(
+    rows
+      .filter(
+        (x) =>
+          x.kind === "enrollment" &&
+          x.status === "Active" &&
+          courses.some((c) => c.id === x.course),
+      )
+      .map((x) => x.student),
+  );
+  const summary = learner
+    ? [
+        [
+          "Present / marked",
+          attendance.filter((x) => x.status === "Present").length +
+            " / " +
+            attendance.length,
+        ],
+        ["Submissions", attempts.length],
+        [
+          "Mean grade",
+          scored.length
+            ? Math.round(
+                scored.reduce((n, r) => n + r.score!, 0) / scored.length,
+              ) + "%"
+            : "—",
+        ],
+      ]
+    : [
+        ["Learners", enrolled.size],
+        [
+          "Completed classes",
+          taught.filter((x) => x.status === "Completed").length,
+        ],
+        [
+          "Scheduled classes",
+          taught.filter((x) => x.status === "Scheduled").length,
+        ],
+      ];
+  return (
+    <div className="stack">
+      <div className="row">
+        <UserRound />
+        <strong>{person.name}</strong>
+        <span className="tag">{person.role}</span>
+        <small>{person.enabled ? "Active" : "Disabled"}</small>
+      </div>
+      {admin && (
+        <>
+          <p>{person.email}</p>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send({ action: "rename", id: person.id, name: title });
+            }}
+          >
+            <label>
+              Display name
+              <input
+                required
+                dir="auto"
+                maxLength={90}
+                value={title}
+                onChange={(e) => change(e.target.value)}
+              />
+            </label>
+            <button
+              className="primary"
+              disabled={!title.trim() || title.trim() === person.name || busy}
+            >
+              Save name
+            </button>
+          </form>
+        </>
+      )}
+      {message && (
+        <button onClick={message}>
+          <Mail />
+          Send message
+        </button>
+      )}
+      {person.role !== "admin" && (
+        <>
+          <div className="student-summary">
+            {summary.map(([k, v]) => (
+              <div key={k}>
+                <strong>{v}</strong>
+                <small>{k}</small>
+              </div>
+            ))}
+          </div>
+          <h3>Courses · {courses.length}</h3>
+          {courses.map((c) => (
+            <button key={c.id} className="entry" onClick={() => show(c)}>
+              <BookOpen />
+              <span dir="auto">{c.title}</span>
+              <small>{c.status}</small>
+            </button>
+          ))}
+          {learner && (
+            <>
+              <h3>Learning history</h3>
+              {own
+                .filter((r) =>
+                  [
+                    "attendance",
+                    "evaluation",
+                    "submission",
+                    "certificate",
+                  ].includes(r.kind),
+                )
+                .map((r) => (
+                  <button className="entry" key={r.id} onClick={() => show(r)}>
+                    <div>
+                      <strong dir="auto">{r.title}</strong>
+                      <small>
+                        {r.kind} ·{" "}
+                        {new Date(r.updated).toLocaleDateString("en-GB")}
+                      </small>
+                    </div>
+                    <span className="tag">
+                      {r.score != null ? r.score + "/100" : r.status}
+                    </span>
+                  </button>
+                ))}
+              {admin && (
+                <>
+                  <h3>Subscriptions and payments</h3>
+                  {own
+                    .filter((r) =>
+                      ["subscription", "payment", "order"].includes(r.kind),
+                    )
+                    .map((r) => (
+                      <button
+                        className="entry"
+                        key={r.id}
+                        onClick={() => show(r)}
+                      >
+                        <div>
+                          <strong>{r.title}</strong>
+                          <small>{r.kind}</small>
+                        </div>
+                        <span>
+                          {r.amount != null ? "$" + r.amount : r.hours + " h"} ·{" "}
+                          {r.status}
+                        </span>
+                      </button>
+                    ))}
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

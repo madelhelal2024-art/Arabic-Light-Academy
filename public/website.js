@@ -132,6 +132,24 @@
       }
     };
   }
+  const search = $("#post-search"),
+    category = $("#category");
+  if (search && category) {
+    const filter = () => {
+      const q = search.value.trim().toLocaleLowerCase();
+      let any = false;
+      document.querySelectorAll(".blog-card").forEach((item) => {
+        item.hidden = !!(
+          (category.value && category.value !== item.dataset.category) ||
+          !item.textContent.toLocaleLowerCase().includes(q)
+        );
+        if (!item.hidden) any = true;
+      });
+      $("#no-results").hidden = any;
+    };
+    search.addEventListener("input", filter);
+    category.addEventListener("change", filter);
+  }
   let box = $("[data-plans]"),
     compare = $("#compare");
   if (box) {

@@ -16,6 +16,7 @@ import {
   record,
   publicRequest,
   operate,
+  ensureAllowed,
   str,
 } from "../../../lib/domain";
 import { NextRequest } from "next/server";
@@ -74,6 +75,7 @@ export async function POST(req: NextRequest) {
     let fileId = "";
     if (fileMode) {
       check(u.role !== "student");
+      ensureAllowed(s, u, "resource");
       let f = (await req.formData()).get("file");
       check(
         f instanceof File && f.size > 0 && f.size < 4000000,
@@ -110,7 +112,7 @@ export async function POST(req: NextRequest) {
     else operate(s, u, p);
     s.rows.unshift(
       record("audit", str(p.action, 25, true), "Recorded", u.id, {
-        body: str(p.kind || p.page?.slug || p.id, 80),
+        body: str(p.role || p.kind || p.page?.slug || p.id, 80),
       }),
     );
     await save(snapshot);

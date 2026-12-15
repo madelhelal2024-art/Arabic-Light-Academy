@@ -138,6 +138,12 @@ test("RLS and PostgreSQL transactional revision with simulated Supabase roles", 
     }
     await db.exec("reset role;set role service_role");
     state.version = 1;
+    const quiz = create(teacher, "quiz", {
+      title: "Word classes",
+      body: "Pick",
+      course: c.id,
+      questions: [{ prompt: "Noun", options: ["كتاب", "يكتب"], correct: 0 }],
+    });
     const grade = create(teacher, "evaluation", {
       course: c.id,
       student: student.id,
@@ -161,6 +167,21 @@ test("RLS and PostgreSQL transactional revision with simulated Supabase roles", 
       return rows.length;
     }
     assert.equal(await readGrades(), 2);
+    await db.exec("reset role;set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+      student.id,
+    ]);
+    const rows = (
+      await db.query(
+        "select kind,data from public.academy_records where kind in ('quiz','quiz-key')",
+      )
+    ).rows;
+    assert(rows.some((x) => x.data.id === quiz.id));
+    assert(
+      !JSON.stringify(rows).includes("correct") &&
+        !rows.some((x) => x.kind === "quiz-key"),
+    );
+    await db.exec("reset role;set role service_role");
     state.version = 2;
     operate(state, admin, {
       action: "status",
@@ -183,4 +204,72 @@ test("RLS and PostgreSQL transactional revision with simulated Supabase roles", 
   } finally {
     await db.close();
   }
+});
+
+test("Permission updates restrict existing sessions, including edits and grades", () => {
+  const s = structuredClone(state);
+  s.users[1].enabled = true;
+  const rule = {
+    action: "permissions",
+    role: "teacher",
+    blocked: ["quiz", "grade", "session"],
+  };
+  assert.throws(() => operate(s, teacher, rule));
+  assert.throws(() => operate(s, admin, { ...rule, role: "admin" }));
+  assert.throws(() => operate(s, admin, { ...rule, blocked: ["system"] }));
+  operate(s, admin, rule);
+  assert.throws(() => operate(s, admin, rule));
+  for (const item of [
+    {
+      action: "create",
+      kind: "quiz",
+      course: c.id,
+      title: "Restricted",
+      body: "Test",
+    },
+    { action: "edit", id: task.id, title: "Restricted", body: "Test" },
+    { action: "grade", id: "invalid", score: 100 },
+    { action: "reschedule", id: "invalid" },
+  ])
+    assert.throws(
+      () => operate(s, teacher, item),
+      (e) => e.status === 403,
+    );
+  assert.deepEqual(
+    view(s, teacher).blocked,
+    rule.blocked
+      .slice()
+      .sort(
+        (a, b) =>
+          ["session", "quiz", "grade"].indexOf(a) -
+          ["session", "quiz", "grade"].indexOf(b),
+      ),
+  );
+  assert(!view(s, teacher).rows.some((r) => r.kind === "permissions"));
+  operate(s, admin, { ...rule, base: s.rows[0].id, blocked: [] });
+  assert.deepEqual(view(s, teacher).blocked, []);
+});
+
+test("A conflict on a later week prevents partial scheduling", () => {
+  const s = structuredClone(state);
+  const input = {
+    action: "create",
+    kind: "session",
+    course: c.id,
+    title: "Reading",
+    start: "2027-04-01T14:00Z",
+    end: "2027-04-01T15:00Z",
+  };
+  const next = { start: "2027-04-08T14:00Z", end: "2027-04-08T15:00Z" };
+  operate(s, admin, { ...input, ...next });
+  const before = structuredClone(s);
+  assert.throws(
+    () => operate(s, teacher, { ...input, repeats: [next] }),
+    (e) => e.status === 409,
+  );
+  assert.deepEqual(s, before);
+  assert.throws(
+    () => operate(s, teacher, { ...input, repeats: Array(13).fill(next) }),
+    (e) => e.status === 400,
+  );
 });

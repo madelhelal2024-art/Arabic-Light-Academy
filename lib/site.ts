@@ -12,6 +12,11 @@ import {
 export type Locale = "en" | "ar";
 export type Style = {
   bg?: string;
+  buttonColor?: string;
+  buttonBg?: string;
+  buttonRadius?: number;
+  lineHeight?: number;
+  shadow?: string;
   color?: string;
   font?: string;
   pad?: number;
@@ -43,6 +48,9 @@ export type MenuItem = { en: string; ar: string; href: string };
 export type Page = {
   slug: string;
   post: boolean;
+  byline?: string;
+  category?: string;
+  arCategory?: string;
   title: string;
   arTitle: string;
   description: string;
@@ -218,6 +226,15 @@ export function validatePage(p: Page) {
   str(p.title, 120, true);
   str(p.arTitle, 120);
   str(p.description, 400);
+  str(p.byline, 90);
+  str(p.category, 60);
+  str(p.arCategory, 60);
+  check(
+    typeof p.post === "boolean" &&
+      (!p.post || !Object.hasOwn(builtins, p.slug)),
+    "Choose a new post path",
+    400,
+  );
   str(p.arDescription, 400);
   if (p.canonical) {
     safeUrl(p.canonical, false);
@@ -285,14 +302,21 @@ export function validatePage(p: Page) {
     if (z.font)
       choice(z.font, ["Arial", "Georgia", "Tahoma", "Verdana", "system-ui"]);
     if (z.align) choice(z.align, ["start", "center", "end", "justify"]);
-    for (let c of [z.color, z.bg])
+    if (z.shadow) choice(z.shadow, ["Soft", "Raised", "None"]);
+    if (z.lineHeight != null)
+      check(
+        Number.isFinite(z.lineHeight) && z.lineHeight >= 1 && z.lineHeight <= 3,
+        "Invalid line height",
+        400,
+      );
+    for (let c of [z.color, z.bg, z.buttonBg, z.buttonColor])
       if (c)
         check(
           typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c),
           "Invalid color",
           400,
         );
-    for (let n of [z.size, z.pad, z.radius])
+    for (let n of [z.size, z.pad, z.radius, z.buttonRadius])
       if (n != null)
         check(Number.isFinite(n) && n >= 0 && n <= 140, "Invalid size", 400);
   }
@@ -400,6 +424,7 @@ export function render(
   member: boolean,
   editing = false,
   more = "",
+  dates?: { published: string; updated: string },
 ) {
   const rtl = lang === "ar",
     slug = page.slug;
@@ -497,17 +522,40 @@ export function render(
     let styles = [
       style.pad != null ? "padding-block:" + style.pad + "px!important" : "",
       style.bg ? "background:" + style.bg + "!important" : "",
+      style.shadow
+        ? "box-shadow:" +
+          (style.shadow === "Soft"
+            ? "0 5px 18px #20263c16"
+            : style.shadow === "Raised"
+              ? "0 12px 42px #20263c29"
+              : "none") +
+          "!important"
+        : "",
       style.radius != null
         ? "border-radius:" + style.radius + "px!important"
         : "",
     ].join(";");
     let typography = [
       style.color ? "color:" + style.color + "!important" : "",
+      style.lineHeight ? "line-height:" + style.lineHeight + "!important" : "",
       style.font ? "font-family:" + style.font + "!important" : "",
       style.align ? "text-align:" + style.align + "!important" : "",
       style.size ? "font-size:" + style.size + "px!important" : "",
     ].join(";");
     let css = '[data-part="' + id + '"]';
+    const btn = [
+      style.buttonBg
+        ? "background:" +
+          style.buttonBg +
+          "!important;border-color:" +
+          style.buttonBg +
+          "!important"
+        : "",
+      style.buttonColor ? "color:" + style.buttonColor + "!important" : "",
+      style.buttonRadius != null
+        ? "border-radius:" + style.buttonRadius + "px!important"
+        : "",
+    ].join(";");
     let media = [
       "(max-width:600px)",
       "(min-width:601px) and (max-width:1000px)",
@@ -536,6 +584,10 @@ export function render(
       " :is(h1,h2,h3,p,span,a,li,strong,summary){" +
       typography +
       "}" +
+      css +
+      " .btn.btn{" +
+      btn +
+      "}" +
       media +
       "</style>" +
       content.replace(/^<([a-z]+)/, "<$1" + attrs)
@@ -561,6 +613,52 @@ export function render(
     );
   const noindex =
     editing || page.noindex || process.env.VERCEL_ENV !== "production";
+  const category = rtl ? page.arCategory || page.category : page.category;
+  const byline = page.byline?.trim() || "Arabic Light Academy";
+  const structured = page.post
+    ? JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        headline: rtl ? page.arTitle || page.title : page.title,
+        inLanguage: lang,
+        description: (rtl ? page.arDescription : page.description) || undefined,
+        articleSection: category || undefined,
+        image: page.share || undefined,
+        author: {
+          "@type": page.byline?.trim() ? "Person" : "Organization",
+          name: byline,
+        },
+        datePublished: dates?.published,
+        dateModified: dates?.updated,
+      }).replace(/</g, "\\u003c")
+    : "";
+  const intro = page.post
+    ? '<div class="wrap article-intro"><a href="' +
+      (rtl ? "/ar" : "") +
+      '/blog">' +
+      (rtl ? "المدونة" : "Blog") +
+      "</a>" +
+      (category ? " · " + esc(category) : "") +
+      "<h1>" +
+      title +
+      "</h1><p>" +
+      esc(byline) +
+      (dates
+        ? " · " +
+          esc(
+            new Date(dates.published).toLocaleDateString(
+              rtl ? "ar-EG" : "en-GB",
+              {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+              },
+            ),
+          )
+        : "") +
+      "</p></div>"
+    : "";
   return (
     '<!doctype html><html dir="' +
     (rtl ? "rtl" : "ltr") +
@@ -589,6 +687,9 @@ export function render(
     (page.canonical
       ? '<link rel="canonical" href="' + image(page.canonical) + '">'
       : "") +
+    (structured
+      ? '<script type="application/ld+json">' + structured + "</script>"
+      : "") +
     '<link rel="icon" href="/v18/logo.png"><link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"></head><body data-editor="' +
     editing +
     '" data-rates="' +
@@ -600,6 +701,7 @@ export function render(
     ' active" id="' +
     esc(detail.slug) +
     '">' +
+    intro +
     detail.blocks.map((b, i) => html(b, i, page.slug !== "layout")).join("") +
     more +
     "</section></main>" +
