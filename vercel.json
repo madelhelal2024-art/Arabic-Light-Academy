@@ -23,5 +23,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/login",
+      "destination": "/lms/",
+      "permanent": false
+    }
   ]
 }
