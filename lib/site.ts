@@ -1,0 +1,534 @@
+import model from "./v18.json";
+import dictionary from "./ar.json";
+import {
+  check,
+  safeUrl,
+  choice,
+  str,
+  record,
+  type State,
+  type User,
+} from "./domain";
+export type Locale = "en" | "ar";
+export type Style = {
+  bg?: string;
+  color?: string;
+  font?: string;
+  pad?: number;
+  size?: number;
+  radius?: number;
+  align?: string;
+  hide?: string[];
+  audience?: string;
+};
+export type Block = {
+  key: string;
+  type: string;
+  en: string[];
+  ar: string[];
+  images: string[];
+  alts: string[];
+  links: string[];
+  style: Style;
+};
+type Template = {
+  label: string;
+  texts: string[];
+  links: string[];
+  images: string[];
+  alts: string[];
+  html: string;
+};
+export type MenuItem = { en: string; ar: string; href: string };
+export type Page = {
+  slug: string;
+  post: boolean;
+  title: string;
+  arTitle: string;
+  description: string;
+  arDescription: string;
+  canonical: string;
+  share: string;
+  noindex: boolean;
+  nofollow: boolean;
+  sitemap: boolean;
+  blocks: Block[];
+  menu: MenuItem[];
+  rates: number[];
+};
+export const builtins: Record<string, { cls: string; layers: string[] }> =
+  model.pages;
+const templates: Record<string, Template> = model.templates;
+export const extras: Record<string, string> = {
+  text: "Text",
+  split: "Image & text",
+  hero: "Hero",
+  cta: "Call to action",
+  video: "Video",
+  faq: "FAQ",
+  picture: "Image",
+  cards: "Feature cards",
+};
+const dict: Record<string, string> = dictionary;
+const initialMenu = [
+  ["Home", "الرئيسية", "/"],
+  ["About Us", "من نحن", "/about"],
+  ["Courses", "البرامج", "/programs"],
+  ["Pricing", "الأسعار", "/pricing"],
+  ["Blog", "المدونة", "/blog"],
+  ["Bookstore", "المتجر", "/bookstore"],
+];
+export function block(type: string, key: string = crypto.randomUUID()): Block {
+  let t = templates[type],
+    en = t?.texts || ["Section title", "Write your content here."],
+    ar = en.map((x) => dict[x] || x);
+  let imgs: string[] = [],
+    links: string[] = [];
+  if (!t) {
+    ar = ["عنوان القسم", "اكتب المحتوى هنا."];
+    if (["hero", "cta"].includes(type)) {
+      en = [...en, "Get started"];
+      ar.push("ابدأ الآن");
+      links = ["/placement"];
+    }
+    if (["hero", "split", "picture"].includes(type)) imgs = ["/v18/1.webp"];
+    if (type === "video") links = [""];
+    if (type === "cards") {
+      en = [
+        "Benefits",
+        "First",
+        "Description",
+        "Second",
+        "Description",
+        "Third",
+        "Description",
+      ];
+      ar = [
+        "المزايا",
+        "الأولى",
+        "التفاصيل",
+        "الثانية",
+        "التفاصيل",
+        "الثالثة",
+        "التفاصيل",
+      ];
+    }
+  }
+  return {
+    type,
+    key,
+    en,
+    ar,
+    style: {},
+    images: t?.images || imgs,
+    links: t?.links || links,
+    alts: t?.alts || imgs.map(() => ""),
+  };
+}
+export function initialPage(slug: string, post = false): Page {
+  const title =
+    slug === "home"
+      ? "Arabic Light Academy"
+      : slug.replaceAll("-", " ").replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const spec = Object.hasOwn(builtins, slug) ? builtins[slug] : null;
+  return {
+    slug,
+    post,
+    title,
+    arTitle: dict[title] || title,
+    description: "",
+    arDescription: "",
+    canonical: "",
+    share: "",
+    noindex: false,
+    nofollow: false,
+    sitemap: true,
+    blocks: (spec?.layers || ["text"]).map((k, i) => block(k, "part" + i)),
+    menu: initialMenu.map(([en, ar, href]) => ({ en, ar, href })),
+    rates: [12, 11, 10],
+  };
+}
+export function published(s: State, slug: string): Page | undefined {
+  return (
+    s.rows.find((r) => r.kind === "publication" && r.slug === slug)?.page ||
+    (Object.hasOwn(builtins, slug) ? initialPage(slug) : undefined)
+  );
+}
+export function slugify(val: unknown) {
+  let v = str(val, 75, true);
+  check(
+    /^[a-z][a-z0-9-]*$/.test(v) &&
+      ![
+        "login",
+        "lms",
+        "api",
+        "ar",
+        "studio",
+        "store",
+        "preview",
+        "v18",
+        "constructor",
+        "admin",
+        "teacher",
+        "student",
+      ].includes(v),
+    "Use a unique lowercase path",
+    400,
+  );
+  return v;
+}
+export function validatePage(p: Page) {
+  slugify(p.slug);
+  str(p.title, 120, true);
+  str(p.arTitle, 120);
+  str(p.description, 400);
+  str(p.arDescription, 400);
+  if (p.canonical) {
+    safeUrl(p.canonical, false);
+    check(!/[?#]/.test(p.canonical), "Invalid canonical URL", 400);
+  }
+  safeUrl(p.share);
+  check(
+    Array.isArray(p.blocks) &&
+      p.blocks.length <= 60 &&
+      Array.isArray(p.menu) &&
+      p.menu.length < 18 &&
+      JSON.stringify(p).length < 180000,
+    "Page too large",
+    400,
+  );
+  for (let m of p.menu) {
+    str(m.en, 45, true);
+    str(m.ar, 45, true);
+    check(safeUrl(m.href), "Enter a link", 400);
+  }
+  check(
+    Array.isArray(p.rates) &&
+      p.rates.length === 3 &&
+      p.rates.every((n) => Number.isFinite(n) && n > 0 && n < 10000),
+    "Invalid plan rates",
+    400,
+  );
+  const keys = new Set<string>();
+  for (let b of p.blocks) {
+    check(
+      (Object.hasOwn(templates, b.type) || Object.hasOwn(extras, b.type)) &&
+        /^[a-z0-9-]{1,70}$/i.test(b.key) &&
+        !keys.has(b.key),
+      "Invalid block",
+      400,
+    );
+    keys.add(b.key);
+    for (let a of [b.en, b.ar, b.alts]) {
+      check(Array.isArray(a));
+      a.forEach((t) => str(t, 16000));
+    }
+    for (let a of [b.links, b.images]) {
+      check(Array.isArray(a));
+      a.forEach((t) => safeUrl(t));
+    }
+    const z = b.style;
+    if (z.audience) choice(z.audience, ["Everyone", "Visitors", "Members"]);
+    if (z.font)
+      choice(z.font, ["Arial", "Georgia", "Tahoma", "Verdana", "system-ui"]);
+    if (z.align) choice(z.align, ["start", "center", "end", "justify"]);
+    for (let c of [z.color, z.bg])
+      if (c) check(/^#[0-9a-f]{6}$/i.test(c), "Invalid color", 400);
+    for (let n of [z.size, z.pad, z.radius])
+      if (n != null)
+        check(Number.isFinite(n) && n >= 0 && n <= 140, "Invalid size", 400);
+  }
+  if (p.slug === "layout")
+    check(
+      ["header", "footer"].every(
+        (k) => p.blocks.filter((b) => b.type === k).length === 1,
+      ),
+      "The global layout needs a header and footer",
+      400,
+    );
+}
+export function savePage(s: State, u: User, p: any) {
+  check(u.role === "admin" && u.enabled);
+  let page: Page = p.page;
+  validatePage(page);
+  const slug = page.slug,
+    latest = s.rows.find(
+      (r) =>
+        r.slug === slug && ["draft", "publication", "removed"].includes(r.kind),
+    );
+  check(
+    (latest?.id || "") === (p.base || ""),
+    "A newer revision exists. Reopen this page.",
+    409,
+  );
+  let kind = choice(p.action, ["draft", "publication", "remove"]);
+  if (kind === "remove") {
+    check(!Object.hasOwn(builtins, slug), "Built-in page", 400);
+    s.rows = s.rows.filter((r) => r.slug !== slug);
+    return;
+  }
+  if (kind === "publication") {
+    check(
+      page.blocks.length > 0 &&
+        page.blocks.every((b) => b.type !== "video" || b.links[0]),
+      "Complete or remove empty blocks",
+      400,
+    );
+    for (let r of s.rows)
+      if (r.kind === "publication" && r.slug === slug) r.kind = "revision";
+  }
+  for (let r of s.rows)
+    if (r.kind === "draft" && r.slug === slug) r.kind = "revision";
+  let row = record(
+    kind,
+    page.title,
+    kind === "draft" ? "Draft" : "Published",
+    u.id,
+    { page, slug },
+  );
+  s.rows.unshift(row);
+}
+export const esc = (s: unknown) =>
+  String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+function url(raw: string, l: Locale) {
+  try {
+    let u = safeUrl(raw);
+    return esc(
+      !u
+        ? "#"
+        : l === "ar" &&
+            u.startsWith("/") &&
+            !/^\/(login|api|lms|v18)(\/|$)/.test(u)
+          ? "/ar" + (u === "/" ? "" : u)
+          : u,
+    );
+  } catch {
+    return "#";
+  }
+}
+function image(raw: string) {
+  try {
+    return esc(safeUrl(raw));
+  } catch {
+    return "";
+  }
+}
+export function render(
+  page: Page,
+  layout: Page,
+  lang: Locale,
+  member: boolean,
+  editing = false,
+  more = "",
+) {
+  const rtl = lang === "ar",
+    slug = page.slug;
+  const html = (b: Block, i: number, selectable = false) => {
+    let style = b.style || {},
+      hide = style.hide || [];
+    if (
+      !editing &&
+      (hide.includes(lang) ||
+        (style.audience === "Members" && !member) ||
+        (style.audience === "Visitors" && member))
+    )
+      return "";
+    let t = (i: number) => esc(b[lang][i] ?? b.en[i] ?? ""),
+      ln = (i: number) => url(b.links[i], lang),
+      img = (i: number) => image(b.images[i]),
+      alt = (i: number) => esc(b.alts[i]);
+    let content = "";
+    let menu = layout.menu
+      .map(
+        (m) =>
+          '<a href="' +
+          url(m.href, lang) +
+          '" ' +
+          (m.href === (slug === "home" ? "/" : "/" + slug)
+            ? 'aria-current="page"'
+            : "") +
+          ">" +
+          esc(m[lang]) +
+          "</a>",
+      )
+      .join("");
+    if (Object.hasOwn(templates, b.type))
+      content = templates[b.type].html.replace(
+        /__(?:([TLIA])(\d+)|(NAV|LOCALE|LANG))__/g,
+        (_, k, n, tag) =>
+          tag === "NAV"
+            ? menu
+            : tag === "LANG"
+              ? rtl
+                ? "EN"
+                : "عربي"
+              : tag === "LOCALE"
+                ? (rtl ? "" : "/ar") + (slug === "home" ? "/" : "/" + esc(slug))
+                : ({ T: t, L: ln, I: img, A: alt } as any)[k](+n),
+      );
+    else {
+      const visual =
+        '<img loading="lazy" src="' + img(0) + '" alt="' + alt(0) + '"/>';
+      const text =
+        "<div><h2>" +
+        t(0) +
+        '</h2><p class="lead">' +
+        t(1) +
+        "</p>" +
+        (b.links[0] && b.type !== "video"
+          ? '<a class="btn" href="' + ln(0) + '">' + t(2) + "</a>"
+          : "") +
+        "</div>";
+      content =
+        '<div class="wrap added ' +
+        esc(b.type) +
+        '">' +
+        (b.type === "picture"
+          ? visual
+          : b.type === "video"
+            ? "<h2>" +
+              t(0) +
+              '</h2><video controls preload="metadata" src="' +
+              ln(0) +
+              '"></video><p>' +
+              t(1) +
+              "</p>"
+            : b.type === "faq"
+              ? "<details><summary>" + t(0) + "</summary>" + t(1) + "</details>"
+              : b.type === "cards"
+                ? "<h2>" +
+                  t(0) +
+                  '</h2><div class="grid">' +
+                  [1, 3, 5]
+                    .map(
+                      (j) =>
+                        '<div class="card"><h3>' +
+                        t(j) +
+                        "</h3><p>" +
+                        t(j + 1) +
+                        "</p></div>",
+                    )
+                    .join("") +
+                  "</div>"
+                : text + (b.images[0] ? visual : "")) +
+        "</div>";
+    }
+    let id = "b" + i + "-" + (selectable ? "e" : "v") + "-" + b.key;
+    let styles = [
+      style.pad != null ? "padding-block:" + style.pad + "px!important" : "",
+      style.bg ? "background:" + style.bg + "!important" : "",
+      style.radius != null
+        ? "border-radius:" + style.radius + "px!important"
+        : "",
+    ].join(";");
+    let typography = [
+      style.color ? "color:" + style.color + "!important" : "",
+      style.font ? "font-family:" + style.font + "!important" : "",
+      style.align ? "text-align:" + style.align + "!important" : "",
+      style.size ? "font-size:" + style.size + "px!important" : "",
+    ].join(";");
+    let css = '[data-part="' + id + '"]';
+    let media = [
+      "(max-width:600px)",
+      "(min-width:601px) and (max-width:1000px)",
+      "(min-width:1001px)",
+    ]
+      .map((m, j) =>
+        hide.includes(["mobile", "tablet", "desktop"][j])
+          ? "@media " + m + "{" + css + "{display:none!important}}"
+          : "",
+      )
+      .join("");
+    let attrs =
+      ' data-part="' +
+      esc(id) +
+      '"' +
+      (editing && selectable ? ' data-select="' + i + '"' : "");
+    return (
+      "<style>" +
+      css +
+      "{" +
+      styles +
+      "}" +
+      css +
+      "," +
+      css +
+      " :is(h1,h2,h3,p,span,a,li,strong,summary){" +
+      typography +
+      "}" +
+      media +
+      "</style>" +
+      content.replace(/^<([a-z]+)/, "<$1" + attrs)
+    );
+  };
+  const prefix = layout.blocks
+    .map((b, i) =>
+      b.type === "footer" ? "" : html(b, i, page.slug === "layout"),
+    )
+    .join("");
+  const footer = layout.blocks
+    .map((b, i) =>
+      b.type === "footer" ? html(b, i, page.slug === "layout") : "",
+    )
+    .join("");
+  const detail = page.slug === "layout" ? initialPage("home") : page;
+  const title = esc((rtl ? page.arTitle : "") || page.title),
+    desc = esc(
+      (rtl ? page.arDescription : "") ||
+        page.description ||
+        page.blocks[0]?.[lang].find((x) => x.length > 45) ||
+        "",
+    );
+  const noindex =
+    editing || page.noindex || process.env.VERCEL_ENV !== "production";
+  return (
+    '<!doctype html><html dir="' +
+    (rtl ? "rtl" : "ltr") +
+    '" lang="' +
+    lang +
+    '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+    title +
+    ' · Arabic Light Academy</title><meta name="description" content="' +
+    desc +
+    '"><meta name="robots" content="' +
+    (noindex ? "noindex" : "index") +
+    "," +
+    (noindex || page.nofollow ? "nofollow" : "follow") +
+    '"><meta property="og:title" content="' +
+    title +
+    '"><meta property="og:description" content="' +
+    desc +
+    '"><meta property="og:type" content="' +
+    (page.post ? "article" : "website") +
+    '">' +
+    (page.share
+      ? '<meta property="og:image" content="' + image(page.share) + '">'
+      : "") +
+    (page.canonical
+      ? '<link rel="canonical" href="' + image(page.canonical) + '">'
+      : "") +
+    '<link rel="icon" href="/v18/logo.png"><link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"></head><body data-editor="' +
+    editing +
+    '" data-rates="' +
+    esc(page.rates.join(",")) +
+    '">' +
+    prefix +
+    '<main id="main"><section class="' +
+    (builtins[detail.slug]?.cls || "page") +
+    ' active" id="' +
+    esc(detail.slug) +
+    '">' +
+    detail.blocks.map((b, i) => html(b, i, page.slug !== "layout")).join("") +
+    more +
+    "</section></main>" +
+    footer +
+    '<script src="/website.js"></script>' +
+    (!editing ? '<script src="/v18/motion.js"></script>' : "") +
+    "</body></html>"
+  );
+}

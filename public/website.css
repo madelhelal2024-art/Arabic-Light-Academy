@@ -1,0 +1,128 @@
+.switch {
+  font-weight: 700;
+  color: #9e512c;
+  padding: 7px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.header .actions {
+  align-items: center;
+}
+.added {
+  padding-block: 55px;
+  white-space: pre-line;
+}
+.added img,
+.added video {
+  width: 100%;
+  border-radius: 18px;
+  max-height: 580px;
+  object-fit: contain;
+}
+.added.split,
+.added.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+  align-items: center;
+}
+.added.cta {
+  text-align: center;
+}
+.added.cta h2,
+.added.hero h2 {
+  font-size: clamp(2rem, 4vw, 4.5rem);
+}
+.added p {
+  margin-block: 15px;
+}
+.added summary {
+  cursor: pointer;
+}
+.offline {
+  padding: 15px;
+  background: #fff0db;
+  text-align: center;
+}
+form [role="status"] {
+  font-weight: 700;
+  color: #794625;
+}
+body[data-editor="true"] [data-select]:hover {
+  outline: 3px solid #b56537;
+  outline-offset: -4px;
+  cursor: pointer;
+}
+body[data-editor="true"] .header {
+  position: relative;
+}
+html[dir="rtl"] body {
+  font-family: Arial, Tahoma, sans-serif;
+}
+html[dir="rtl"] :is(h1, h2, h3, .eyebrow, .top, .lead) {
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+html[dir="rtl"] .ala-hero-grid > div:first-child {
+  text-align: right;
+}
+html[dir="rtl"] .btn {
+  letter-spacing: 0;
+}
+html[dir="rtl"] #nav {
+  direction: rtl;
+}
+html[dir="rtl"] input[type="email"] {
+  direction: ltr;
+}
+.ala-form-grid select {
+  min-width: 0;
+  max-width: 100%;
+}
+.ala-form-grid label {
+  min-width: 0;
+}
+#contact-form label {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+@media (max-width: 1100px) {
+  .header .nav {
+    gap: 12px;
+  }
+  .header .actions {
+    gap: 5px;
+  }
+  .header .links {
+    gap: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .added.split,
+  .added.hero {
+    grid-template-columns: 1fr;
+  }
+  .header .actions .enroll {
+    display: none;
+  }
+  .header .brand img {
+    max-width: 115px;
+  }
+  .header .actions .switch {
+    font-size: 14px;
+    padding: 3px;
+  }
+  .header .actions .btn {
+    padding: 8px 12px;
+  }
+  .header .nav {
+    gap: 4px;
+  }
+  .header .actions {
+    flex-wrap: nowrap;
+  }
+  .ala-form-grid {
+    grid-template-columns: 1fr !important;
+  }
+}

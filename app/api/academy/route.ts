@@ -1,0 +1,121 @@
+import {
+  load,
+  save,
+  createUser,
+  login,
+  logout,
+  identify,
+  storeFile,
+  limit,
+  errorResponse,
+} from "../../../lib/server";
+import { savePage } from "../../../lib/site";
+import {
+  view,
+  check,
+  record,
+  publicRequest,
+  operate,
+  str,
+} from "../../../lib/domain";
+import { NextRequest } from "next/server";
+export const dynamic = "force-dynamic";
+export async function GET() {
+  try {
+    let { state } = await load(),
+      u = await identify(state);
+    check(u, "Please sign in", 401);
+    return Response.json(view(state, u), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
+export async function POST(req: NextRequest) {
+  try {
+    const origin = req.headers.get("origin");
+    check(
+      origin &&
+        new URL(origin).host === req.headers.get("host") &&
+        req.headers.get("x-academy") === "1",
+      "Origin denied",
+    );
+    const ip = req.headers.get("x-real-ip") || "local";
+    let mime = req.headers.get("content-type") || "";
+    check(
+      Number(req.headers.get("content-length")) < 4100000,
+      "Request too large",
+      413,
+    );
+    const fileMode = mime.startsWith("multipart/form-data");
+    check(
+      fileMode || mime.startsWith("application/json"),
+      "JSON required",
+      415,
+    );
+    const p = fileMode ? { action: "file" } : await req.json();
+    if (p.action === "logout") {
+      await logout();
+      return Response.json({ ok: true });
+    }
+    if (p.action === "login" || p.action === "request")
+      limit(ip + p.action, 25);
+    let snapshot = await load(),
+      s = snapshot.state;
+    if (p.action === "login") return Response.json({ role: await login(s, p) });
+    if (p.action === "request") {
+      publicRequest(s, p);
+      await save(snapshot);
+      return Response.json({ ok: true });
+    }
+    let u = await identify(s);
+    check(u, "Sign in again", 401);
+    let fileId = "";
+    if (fileMode) {
+      check(u.role !== "student");
+      let f = (await req.formData()).get("file");
+      check(
+        f instanceof File && f.size > 0 && f.size < 4000000,
+        "Files must be under 4 MB",
+        400,
+      );
+      const bytes = Buffer.from(await f.arrayBuffer()),
+        magic = bytes.subarray(0, 12).toString("hex");
+      const allowed = magic.startsWith("255044462d")
+        ? "application/pdf"
+        : magic.startsWith("89504e470d0a1a0a")
+          ? "image/png"
+          : magic.startsWith("ffd8ff")
+            ? "image/jpeg"
+            : magic.startsWith("52494646") && magic.endsWith("57454250")
+              ? "image/webp"
+              : null;
+      check(
+        allowed && f.type === allowed,
+        "Choose a PDF, PNG, JPEG or WebP",
+        400,
+      );
+      let r = record("file", str(f.name, 250, true), "Private", u.id, {
+        mode: allowed,
+      });
+      await storeFile(r.id, bytes, allowed);
+      fileId = r.id;
+      s.rows.unshift(r);
+    } else if (p.action === "account") {
+      check(u.role === "admin");
+      await createUser(s, p);
+    } else if (["draft", "publication", "remove"].includes(p.action))
+      savePage(s, u, p);
+    else operate(s, u, p);
+    s.rows.unshift(
+      record("audit", str(p.action, 25, true), "Recorded", u.id, {
+        body: str(p.kind || p.page?.slug || p.id, 80),
+      }),
+    );
+    await save(snapshot);
+    return Response.json({ ...view(s, u), fileId });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}

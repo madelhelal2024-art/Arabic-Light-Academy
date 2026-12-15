@@ -1,0 +1,1459 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  LayoutDashboard,
+  PanelLeft,
+  Search,
+  Globe,
+  Bell,
+  LogOut,
+  Users,
+  BookOpen,
+  CalendarDays,
+  ClipboardCheck,
+  Wallet,
+  BarChart3,
+  PanelsTopLeft,
+  BookMarked,
+  Mail,
+  GraduationCap,
+  Settings,
+  ChevronDown,
+  Plus,
+  RefreshCw,
+  Download,
+  FileText,
+  ArrowUpRight,
+  Sun,
+  Star,
+  Presentation,
+  MessageSquare,
+  Clock3,
+  ShieldCheck,
+  X,
+  Inbox,
+  CheckCircle,
+  LibraryBig,
+  BookOpenCheck,
+  Layers3,
+  Newspaper,
+  Ticket,
+  FileBadge,
+} from "lucide-react";
+import { programs, type User, type Row, type Role } from "../lib/domain";
+import { api } from "./api";
+import Builder from "./Builder";
+import Board from "./Board";
+type Data = {
+  rows: Row[];
+  users: Omit<User, "epoch">[];
+  me: Omit<User, "epoch">;
+  version: number;
+};
+type Section = [string, any, string[]];
+const nav: Record<Role, Section[]> = {
+  admin: [
+    ["People Management", Users, ["Users", "Students", "Instructors"]],
+    [
+      "Site Builder",
+      PanelsTopLeft,
+      ["Website Studio", "Blog posts", "Placement requests", "Contact inbox"],
+    ],
+    [
+      "Learning Content",
+      BookOpen,
+      ["Courses", "Curriculum", "Resources", "Certificates"],
+    ],
+    [
+      "Enrollments & Progress",
+      Layers3,
+      ["Enrollments", "Class schedule", "Attendance", "Evaluations"],
+    ],
+    ["Assessment", ClipboardCheck, ["Assignments", "Quizzes", "Submissions"]],
+    [
+      "Communication",
+      MessageSquare,
+      ["Announcements", "Messages", "Notifications", "Support"],
+    ],
+    [
+      "Finance & Commerce",
+      Wallet,
+      ["Subscriptions", "Payments", "Books", "Orders"],
+    ],
+    ["Reports & Analytics", BarChart3, ["Reports", "Audit log"]],
+    ["Platform Settings", Settings, ["Roles & Permissions", "Settings"]],
+  ],
+  teacher: [
+    [
+      "Courses & Content",
+      BookOpen,
+      ["Courses", "Curriculum", "Resources", "Teaching Studio"],
+    ],
+    ["Live Sessions", CalendarDays, ["Class schedule", "Attendance"]],
+    [
+      "Students & Progress",
+      Users,
+      [
+        "Students",
+        "Assignments",
+        "Quizzes",
+        "Submissions",
+        "Evaluations",
+        "Reports",
+      ],
+    ],
+    [
+      "Communication",
+      Mail,
+      ["Announcements", "Messages", "Notifications", "Settings"],
+    ],
+  ],
+  student: [
+    [
+      "My learning",
+      GraduationCap,
+      [
+        "Courses",
+        "Curriculum",
+        "Class schedule",
+        "Attendance",
+        "Resources",
+        "Certificates",
+      ],
+    ],
+    [
+      "Study tools",
+      BookOpenCheck,
+      [
+        "Assignments",
+        "Quizzes",
+        "Submissions",
+        "Evaluations",
+        "Progress",
+        "Notes",
+        "Goals",
+      ],
+    ],
+    ["My books", LibraryBig, ["My library", "Books", "Orders"]],
+    ["Billing", Wallet, ["Subscriptions", "Payments"]],
+    [
+      "Communication",
+      MessageSquare,
+      ["Announcements", "Messages", "Notifications", "Support", "Settings"],
+    ],
+  ],
+};
+const kinds: Record<string, string> = {
+  "Placement requests": "placement",
+  "Contact inbox": "contact",
+  Courses: "course",
+  Curriculum: "lesson",
+  Enrollments: "enrollment",
+  "Class schedule": "session",
+  Attendance: "attendance",
+  Assignments: "assignment",
+  Quizzes: "quiz",
+  Submissions: "submission",
+  Resources: "resource",
+  Evaluations: "evaluation",
+  Announcements: "announcement",
+  Messages: "message",
+  Notifications: "notice",
+  Subscriptions: "subscription",
+  Payments: "payment",
+  Certificates: "certificate",
+  Books: "book",
+  "My library": "book",
+  Orders: "order",
+  "Audit log": "audit",
+  Support: "ticket",
+  Notes: "note",
+  Goals: "goal",
+};
+const statuses: Record<string, string[]> = {
+  placement: ["New", "Contacted", "Assessed", "Closed"],
+  contact: ["New", "Replied", "Closed"],
+  course: ["Published", "Draft", "Archived"],
+  book: ["Published", "Draft", "Archived"],
+  enrollment: ["Active", "Withdrawn"],
+  session: ["Scheduled", "Completed", "Cancelled"],
+  subscription: ["Active", "Cancelled"],
+  ticket: ["New", "In progress", "Resolved"],
+  order: ["Approved", "Rejected", "Revoked"],
+  payment: ["Pending", "Confirmed", "Refunded"],
+};
+const descriptors: Record<string, string> = {
+  course: "title program teacher body?",
+  lesson: "course title body url?",
+  resource: "course title body url? file?",
+  enrollment: "course student",
+  session: "course title start end url? body?",
+  attendance: "course ref student status body?",
+  assignment: "course title body end? url?",
+  quiz: "course title body end?",
+  evaluation: "course student title score body",
+  book: "title body amount mode file? url?",
+  payment: "student title amount body?",
+  subscription: "student title mode hours end body?",
+  certificate: "student title body",
+  message: "ref title body",
+  announcement: "course title body",
+  submission: "body",
+  grade: "score level",
+  account: "name email role password",
+  ticket: "title body",
+  note: "title body",
+  goal: "title body",
+  reschedule: "start end",
+};
+const labels: Record<string, string> = {
+  title: "Title",
+  name: "Full name",
+  start: "Starts",
+  end: "Ends",
+  body: "Details",
+  url: "HTTPS link",
+  hours: "Hours",
+  score: "Score out of 100",
+  status: "Attendance",
+  file: "Upload file · up to 4 MB",
+  amount: "Amount in USD",
+  email: "Email address",
+  password: "Initial password · 12+ characters",
+  role: "Role",
+  course: "Course",
+  program: "Program",
+  teacher: "Instructor",
+  student: "Student",
+  level: "Feedback",
+  mode: "Access",
+};
+const dt = (s?: string) =>
+  s
+    ? new Date(s).toLocaleString("en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "";
+function csv(rows: Row[], name: string) {
+  let keys = [
+    "kind",
+    "title",
+    "status",
+    "created",
+    "student",
+    "teacher",
+    "course",
+    "start",
+    "end",
+    "score",
+    "hours",
+    "amount",
+    "program",
+    "country",
+    "period",
+    "zone",
+    "email",
+    "level",
+  ] as const;
+  const clean = (v: any) =>
+    '"' +
+    String(v ?? "")
+      .replace(/^[\s]*[=+\-@]/, "'$&")
+      .replaceAll('"', '""') +
+    '"';
+  const blob = new Blob(
+    [
+      "\uFEFF" +
+        [
+          keys.join(","),
+          ...rows.map((r) => keys.map((k) => clean(r[k])).join(",")),
+        ].join("\r\n"),
+    ],
+    { type: "text/csv;charset=utf-8" },
+  );
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function Form({
+  action,
+  record: r,
+  data,
+  send,
+  busy,
+  role,
+}: {
+  action: string;
+  record?: Row;
+  data: Data;
+  send: (p: any) => Promise<void>;
+  busy: boolean;
+  role?: string;
+}) {
+  const [course, pick] = useState(""),
+    [fileId, file] = useState(""),
+    [upload, uploading] = useState(false),
+    [error, err] = useState("");
+  const users = data.users.filter((x) => x.enabled),
+    by = (k: string) => data.rows.filter((x) => x.kind === k);
+  const opts = (v: string[]) => v.map((x) => [x, x]);
+  const spec: Record<string, string[][]> = {
+    role: opts(["teacher", "student", "admin"]),
+    program: opts(programs),
+    status: opts(["Present", "Absent", "Excused"]),
+    mode: opts(
+      action === "book" ? ["Purchase", "Included"] : ["Classes", "Library"],
+    ),
+    course: by("course")
+      .filter((x) => x.status === "Published")
+      .map((x) => [x.id, x.title]),
+    teacher: users
+      .filter((x) => x.role === "teacher")
+      .map((x) => [x.id, x.name]),
+    student: users
+      .filter(
+        (x) =>
+          x.role === "student" &&
+          (!["attendance", "evaluation"].includes(action) ||
+            by("enrollment").some(
+              (y) =>
+                y.student === x.id &&
+                y.course === course &&
+                y.status === "Active",
+            )),
+      )
+      .map((x) => [x.id, x.name]),
+    ref:
+      action === "message"
+        ? users.filter((x) => x.id !== data.me.id).map((x) => [x.id, x.name])
+        : by("session")
+            .filter((x) => x.course === course && x.status !== "Cancelled")
+            .map((x) => [x.id, x.title + " · " + dt(x.start)]),
+  };
+  if (action === "status") spec.status = opts(statuses[r!.kind]);
+  const fields =
+    action === "status"
+      ? "status" + (["ticket", "placement"].includes(r!.kind) ? " level?" : "")
+      : descriptors[action];
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        let body: any = Object.fromEntries(new FormData(e.currentTarget));
+        for (let k of ["start", "end"])
+          if (body[k]) body[k] = new Date(body[k]).toISOString();
+        await send({
+          ...body,
+          action: ["account", "grade", "reschedule", "status"].includes(action)
+            ? action
+            : "create",
+          kind: action,
+          id: r?.id,
+          ...(action === "submission" ? { ref: r?.id } : {}),
+          file: fileId,
+        });
+      }}
+    >
+      {action === "submission" && <p dir="auto">{r?.body}</p>}
+      {fields.split(" ").map((field, i) => {
+        const k = field.replace("?", ""),
+          required = !field.endsWith("?");
+        const title =
+          k === "ref"
+            ? action === "message"
+              ? "Recipient"
+              : "Session"
+            : k === "status" && action === "status"
+              ? "Status"
+              : k === "level" && action === "status"
+                ? "Assessment or follow-up notes"
+                : k === "body" && action === "submission"
+                  ? "Your answer"
+                  : k === "body" && ["assignment", "quiz"].includes(action)
+                    ? "Questions and instructions"
+                    : k === "end" && ["assignment", "quiz"].includes(action)
+                      ? "Due date"
+                      : k === "url" && action === "book"
+                        ? "Interactive book URL"
+                        : labels[k];
+        return (
+          <label key={k}>
+            {title}
+            {!required ? " (optional)" : ""}
+            {spec[k] ? (
+              <select
+                name={k}
+                required={required}
+                defaultValue={
+                  k === "role"
+                    ? role || ""
+                    : k === "status" && r
+                      ? r.status
+                      : ""
+                }
+                onChange={(e) => {
+                  if (k === "course") pick(e.target.value);
+                }}
+              >
+                <option value="">
+                  {spec[k].length ? "Choose…" : "No matching records"}
+                </option>
+                {spec[k].map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            ) : k === "body" || k === "level" ? (
+              <textarea
+                name={k}
+                dir="auto"
+                rows={4}
+                required={required}
+                defaultValue={k === "level" ? r?.level : ""}
+              />
+            ) : k === "file" ? (
+              <input
+                type="file"
+                accept={
+                  action === "book"
+                    ? "application/pdf"
+                    : "image/jpeg,image/webp,image/png,application/pdf"
+                }
+                onChange={async (e) => {
+                  let chosen = e.target.files?.[0];
+                  file("");
+                  if (!chosen) return;
+                  let form = new FormData();
+                  form.append("file", chosen);
+                  uploading(true);
+                  err("");
+                  try {
+                    file((await api(form)).fileId);
+                  } catch (e: any) {
+                    err(e.message);
+                  } finally {
+                    uploading(false);
+                  }
+                }}
+              />
+            ) : (
+              <input
+                name={k}
+                required={required}
+                type={
+                  ["start", "end"].includes(k)
+                    ? "datetime-local"
+                    : ["amount", "hours", "score"].includes(k)
+                      ? "number"
+                      : ["password", "email", "url"].includes(k)
+                        ? k
+                        : "text"
+                }
+                step={
+                  ["amount", "hours", "score"].includes(k) ? "0.01" : undefined
+                }
+                autoComplete={k === "password" ? "new-password" : "off"}
+                minLength={k === "password" ? 12 : undefined}
+                min="0"
+                max={k === "score" ? 100 : undefined}
+                defaultValue={k === "score" ? r?.score : undefined}
+              />
+            )}
+          </label>
+        );
+      })}
+      {fields.includes("end") && (
+        <small>
+          Time zone · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+        </small>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {fileId && <small>File uploaded</small>}
+      <button className="primary" disabled={busy || upload}>
+        {upload ? "Uploading…" : busy ? "Saving…" : "Save"}
+      </button>
+    </form>
+  );
+}
+export default function Portal({ initial }: { initial: Data }) {
+  const [d, update] = useState(initial),
+    [page, setPage] = useState("Dashboard"),
+    [hide, collapse] = useState(false),
+    [mobile, toggle] = useState(false),
+    [menu, group] = useState(""),
+    [find, search] = useState(""),
+    [query, filter] = useState(""),
+    [status, limit] = useState(""),
+    [modal, dialog] = useState(""),
+    [item, focus] = useState<Row>(),
+    [error, err] = useState(""),
+    [busy, wait] = useState(false),
+    [loaded, mount] = useState(false);
+  const { me, users, rows } = d,
+    admin = me.role === "admin",
+    teacher = me.role === "teacher",
+    student = me.role === "student",
+    sections = nav[me.role];
+  const input = useRef<HTMLInputElement>(null);
+  const by = (k: string) => rows.filter((x) => x.kind === k),
+    name = (id?: string) => users.find((x) => x.id === id)?.name || "",
+    course = (id?: string) => rows.find((x) => x.id === id)?.title || "";
+  const today = loaded ? Date.now() : 0;
+  const tests = by("submission"),
+    attend = by("attendance"),
+    present = attend.filter((r) => r.status === "Present");
+  const subscriptions = by("subscription").filter(
+    (x) =>
+      x.status === "Active" &&
+      Date.parse(x.end!) > today &&
+      x.mode === "Classes",
+  );
+  const spent = present.reduce((v, r) => {
+    let s = rows.find((x) => x.id === r.ref);
+    return (
+      v +
+      (s &&
+      s.status !== "Cancelled" &&
+      subscriptions.some(
+        (x) =>
+          x.student === r.student && x.created <= s.start! && x.end! >= s.end!,
+      )
+        ? (Date.parse(s.end!) - Date.parse(s.start!)) / 36e5
+        : 0)
+    );
+  }, 0);
+  const remaining = Math.max(
+    0,
+    subscriptions.reduce((v, r) => v + Number(r.hours || 0), 0) - spent,
+  );
+  const income = by("payment")
+    .filter((x) => x.status === "Confirmed")
+    .reduce((v, x) => v + (x.amount || 0), 0);
+  const upcoming = by("session")
+    .filter((x) => x.status === "Scheduled" && Date.parse(x.end!) >= today)
+    .sort((a, b) => a.start!.localeCompare(b.start!));
+  const pending = by("placement").filter((r) => r.status === "New");
+  const alerts = by("notice").filter(
+    (x) => x.ref === me.id && x.status === "Unread",
+  );
+  const stats: [string, string | number, any, string][] = admin
+    ? [
+        ["Total users", users.length, Users, "Users"],
+        ["Total courses", by("course").length, BookOpen, "Courses"],
+        ["Confirmed payments", "$" + income.toFixed(2), Wallet, "Payments"],
+        [
+          "Enrollments",
+          by("enrollment").filter((x) => x.status === "Active").length,
+          GraduationCap,
+          "Enrollments",
+        ],
+      ]
+    : teacher
+      ? [
+          ["My courses", by("course").length, BookOpen, "Courses"],
+          [
+            "Students",
+            users.filter((x) => x.role === "student").length,
+            Users,
+            "Students",
+          ],
+          [
+            "Upcoming sessions",
+            upcoming.length,
+            CalendarDays,
+            "Class schedule",
+          ],
+          [
+            "To grade",
+            tests.filter((r) => r.status === "Submitted").length,
+            ClipboardCheck,
+            "Submissions",
+          ],
+        ]
+      : [
+          ["Enrolled courses", by("course").length, BookOpen, "Courses"],
+          ["Sessions attended", present.length, CheckCircle, "Attendance"],
+          ["Remaining hours", remaining.toFixed(1), Clock3, "Subscriptions"],
+          ["Certificates", by("certificate").length, FileBadge, "Certificates"],
+        ];
+  const kind = kinds[page];
+  const canAdd =
+    !!descriptors[kind] &&
+    (kind === "message" ||
+      (student
+        ? ["note", "goal", "ticket"].includes(kind)
+        : teacher
+          ? [
+              "announcement",
+              "resource",
+              "session",
+              "attendance",
+              "assignment",
+              "quiz",
+              "evaluation",
+              "lesson",
+            ].includes(kind)
+          : kind !== "ticket"));
+  const people = ["Users", "Students", "Instructors"].includes(page);
+  const peopleRole =
+    page === "Students" ? "student" : page === "Instructors" ? "teacher" : "";
+  const match = (v: string) => v.toLowerCase().includes(query.toLowerCase());
+  let list = by(kind).filter(
+    (r) =>
+      (page !== "My library" || r.file || r.url) &&
+      (!status || r.status === status) &&
+      match(
+        [
+          r.title,
+          r.status,
+          r.program,
+          r.body,
+          r.email,
+          name(r.student),
+          name(r.teacher),
+          course(r.course),
+          r.country,
+        ].join(" "),
+      ),
+  );
+  if (kind === "notice") list = list.filter((r) => r.ref === me.id);
+  if (kind === "session") list.sort((a, b) => a.start!.localeCompare(b.start!));
+  const show = (m: string, x?: Row) => {
+    dialog(m);
+    focus(x);
+    err("");
+  };
+  useEffect(() => {
+    mount(true);
+    function route() {
+      let label = decodeURIComponent(location.hash.slice(1));
+      let g = sections.find((a) => a[2].includes(label));
+      setPage(g ? label : "Dashboard");
+      group(g?.[0] || "");
+      toggle(false);
+      dialog("");
+      filter("");
+      limit("");
+      err("");
+      window.scrollTo(0, 0);
+    }
+    function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        e.preventDefault();
+        collapse(false);
+        toggle(true);
+        setTimeout(() => input.current?.focus(), 80);
+      }
+      if (e.key === "Escape") {
+        dialog("");
+        toggle(false);
+      }
+    }
+    route();
+    addEventListener("hashchange", route);
+    addEventListener("keydown", key);
+    return () => {
+      removeEventListener("hashchange", route);
+      removeEventListener("keydown", key);
+    };
+  }, [sections]);
+  function go(label: string) {
+    location.hash = encodeURIComponent(label);
+    toggle(false);
+    search("");
+  }
+  async function send(p?: any) {
+    if (busy) return;
+    wait(true);
+    err("");
+    try {
+      const data = await api(p);
+      if (p?.action === "logout") {
+        location.assign("/login");
+        return;
+      }
+      update(data);
+      dialog("");
+    } catch (e: any) {
+      err(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  function details(r: Row) {
+    const delivered = tests.some((x) => x.ref === r.id && x.student === me.id);
+    return (
+      <div className="stack">
+        <div className="row">
+          <span className="tag">{r.kind}</span>
+          <span className={"tag " + r.status}>{r.status}</span>
+        </div>
+        {r.body && (
+          <p className="pre" dir="auto">
+            {r.body}
+          </p>
+        )}
+        {[
+          ["Student", name(r.student)],
+          ["Instructor", name(r.teacher)],
+          ["Course", course(r.course)],
+          ["Email", r.email],
+          ["Program", r.program],
+          ["Country", r.country],
+          ["Time zone", r.zone],
+          ["Preferred time", r.period],
+          ["Start", dt(r.start)],
+          ["End", dt(r.end)],
+          ["Amount", r.amount != null ? "$" + r.amount : ""],
+          ["Hours", r.hours],
+          ["Access", r.mode],
+          ["Score", r.score != null ? r.score + "/100" : ""],
+          ["Feedback", r.level],
+          ["From", name(r.author)],
+          ["Created", dt(r.created)],
+        ].map(([k, v]) =>
+          v != null && v !== "" ? (
+            <div className="pair" key={k}>
+              <small>{k}</small>
+              <b dir="auto">{v}</b>
+            </div>
+          ) : null,
+        )}
+        <div className="row">
+          {r.url && r.status !== "Cancelled" && (
+            <a
+              className="button primary"
+              href={r.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {r.kind === "session" ? "Join session" : "Open link"}{" "}
+              <ArrowUpRight />
+            </a>
+          )}
+          {r.file && (
+            <a
+              className="button primary"
+              href={"/api/files/" + r.file}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open file
+            </a>
+          )}
+          {admin && statuses[r.kind] && (
+            <button onClick={() => show("status", r)}>Update status</button>
+          )}
+          {r.kind === "session" && !student && (
+            <button onClick={() => show("reschedule", r)}>Reschedule</button>
+          )}
+          {["assignment", "quiz"].includes(r.kind) &&
+            student &&
+            (delivered ? (
+              <b>Submitted</b>
+            ) : (
+              <button className="primary" onClick={() => show("submission", r)}>
+                Submit answer
+              </button>
+            ))}
+          {r.kind === "submission" && !student && (
+            <button className="primary" onClick={() => show("grade", r)}>
+              Grade
+            </button>
+          )}
+          {r.kind === "book" &&
+            student &&
+            !r.file &&
+            !r.url &&
+            (by("order").some(
+              (x) => x.ref === r.id && x.status === "Pending",
+            ) ? (
+              <span>Awaiting approval</span>
+            ) : (
+              <button
+                className="primary"
+                onClick={() =>
+                  send({ action: "create", kind: "order", ref: r.id })
+                }
+              >
+                Request purchase · manual approval
+              </button>
+            ))}
+          {["message", "notice"].includes(r.kind) &&
+            r.ref === me.id &&
+            r.status === "Unread" && (
+              <button onClick={() => send({ action: "read", id: r.id })}>
+                Mark as read
+              </button>
+            )}
+          {r.kind === "certificate" && (
+            <button onClick={() => window.print()}>Print certificate</button>
+          )}
+          {r.email && (
+            <a className="button" href={"mailto:" + r.email}>
+              Email
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  }
+  const metrics = (
+    <div className="metrics">
+      {stats.map(([label, v, Icon, dest]) => (
+        <button key={label} onClick={() => go(dest)}>
+          <i>
+            <Icon />
+          </i>
+          <span>
+            <small>{label}</small>
+            <strong suppressHydrationWarning>{v}</strong>
+          </span>
+          <ArrowUpRight />
+        </button>
+      ))}
+    </div>
+  );
+  function queue(title: string, items: Row[], dest: string, empty: string) {
+    return (
+      <section className="panel">
+        <div className="row between">
+          <h2>{title}</h2>
+          <button className="plain" onClick={() => go(dest)}>
+            View all <ArrowUpRight />
+          </button>
+        </div>
+        {!items.length ? (
+          <div className="empty">
+            <Inbox />
+            <p>{empty}</p>
+          </div>
+        ) : (
+          items.slice(0, 5).map((x) => (
+            <button
+              className="entry"
+              key={x.id}
+              onClick={() => show("details", x)}
+            >
+              <span>
+                {x.title}
+                <small>{x.start ? dt(x.start) : x.program || x.kind}</small>
+              </span>
+              <span className="tag">{x.status}</span>
+            </button>
+          ))
+        )}
+      </section>
+    );
+  }
+  const dashboard = (
+    <div className="stack">
+      <section className="banner">
+        <div className="row">
+          <i>
+            <Sun />
+          </i>
+          <div>
+            <span>WELCOME BACK</span>
+            <h2>{me.name}</h2>
+            <p>
+              {admin
+                ? "Academy administration"
+                : teacher
+                  ? "Your courses and class activity"
+                  : "Your learning dashboard"}
+            </p>
+          </div>
+        </div>
+        <div className="row">
+          <button
+            onClick={() =>
+              go(
+                admin
+                  ? "Website Studio"
+                  : teacher
+                    ? "Teaching Studio"
+                    : "My library",
+              )
+            }
+          >
+            {admin ? (
+              <PanelsTopLeft />
+            ) : teacher ? (
+              <Presentation />
+            ) : (
+              <BookMarked />
+            )}
+            {admin
+              ? "Website Studio"
+              : teacher
+                ? "Teaching Studio"
+                : "My library"}
+          </button>
+          <button onClick={() => go(student ? "Progress" : "Reports")}>
+            <BarChart3 /> {student ? "Progress" : "Reports"}
+          </button>
+        </div>
+      </section>
+      {metrics}
+      <div className="columns">
+        {queue(
+          admin
+            ? "Placement requests"
+            : teacher
+              ? "Waiting for review"
+              : "Upcoming sessions",
+          admin
+            ? pending
+            : teacher
+              ? tests.filter((r) => r.status === "Submitted")
+              : upcoming,
+          admin
+            ? "Placement requests"
+            : teacher
+              ? "Submissions"
+              : "Class schedule",
+          admin
+            ? "No new requests"
+            : teacher
+              ? "No work awaiting review"
+              : "No upcoming classes",
+        )}
+        {queue(
+          student ? "My assignments" : "Upcoming sessions",
+          student ? by("assignment") : upcoming,
+          student ? "Assignments" : "Class schedule",
+          student ? "No assignments yet" : "No sessions scheduled",
+        )}
+      </div>
+      <div className="panel">
+        <h2>Quick actions</h2>
+        <div className="row">
+          {(admin
+            ? [
+                "Users",
+                "Courses",
+                "Enrollments",
+                "Class schedule",
+                "Contact inbox",
+              ]
+            : teacher
+              ? ["Class schedule", "Attendance", "Assignments", "Messages"]
+              : ["Courses", "Attendance", "Books", "Messages"]
+          ).map((x) => (
+            <button key={x} onClick={() => go(x)}>
+              {x}
+              <ArrowUpRight />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+  const reports = (
+    <div className="stack">
+      {metrics}
+      <div className="panel">
+        <div className="row between">
+          <h2>Course activity</h2>
+          <button
+            onClick={() =>
+              csv(
+                rows.filter((x) =>
+                  ["attendance", "submission", "evaluation"].includes(x.kind),
+                ),
+                "learning-report",
+              )
+            }
+          >
+            <Download />
+            Export CSV
+          </button>
+        </div>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th>Enrolled</th>
+                <th>Attended / marked</th>
+                <th>Submissions</th>
+                <th>Average score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {by("course").map((c) => {
+                let all = rows.filter((x) => x.course === c.id),
+                  scores = all.filter((x) => x.score != null);
+                return (
+                  <tr key={c.id}>
+                    <td>{c.title}</td>
+                    <td>
+                      {
+                        all.filter(
+                          (x) =>
+                            x.kind === "enrollment" && x.status === "Active",
+                        ).length
+                      }
+                    </td>
+                    <td>
+                      {
+                        all.filter(
+                          (x) =>
+                            x.kind === "attendance" && x.status === "Present",
+                        ).length
+                      }{" "}
+                      / {all.filter((x) => x.kind === "attendance").length}
+                    </td>
+                    <td>{all.filter((x) => x.kind === "submission").length}</td>
+                    <td>
+                      {scores.length
+                        ? (
+                            scores.reduce((v, x) => v + x.score!, 0) /
+                            scores.length
+                          ).toFixed(1) + "%"
+                        : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+  return (
+    <div
+      className={"shell " + (hide ? "hide " : "") + (mobile ? "mobile" : "")}
+    >
+      {mobile && (
+        <button
+          className="scrim"
+          onClick={() => toggle(false)}
+          aria-label="Close menu"
+        />
+      )}
+      <aside className="sidebar">
+        <a href="/" className="logo">
+          <img src="/v18/logo.png" alt="Arabic Light Academy" />
+        </a>
+        <div className="search">
+          <Search />
+          <input
+            value={find}
+            ref={input}
+            onChange={(e) => search(e.target.value)}
+            placeholder="Search menu…"
+          />
+          <kbd>⌘ K</kbd>
+        </div>
+        <nav>
+          <button
+            className={page === "Dashboard" ? "active" : ""}
+            onClick={() => go("Dashboard")}
+          >
+            <LayoutDashboard />
+            Dashboard
+          </button>
+          {sections.map(([label, Icon, groupPages], i) => {
+            const items = groupPages.filter((x) => matchMenu(x, label, find));
+            if (!items.length) return null;
+            let open = !!find || menu === label;
+            return (
+              <div key={label}>
+                {i === 0 && (
+                  <h4>
+                    {admin
+                      ? "Academy operations"
+                      : teacher
+                        ? "Courses & content"
+                        : "My learning"}
+                  </h4>
+                )}
+                {i === 4 && <h4>Engagement & reports</h4>}
+                <button
+                  aria-expanded={open}
+                  className={groupPages.includes(page) ? "active" : ""}
+                  onClick={() => group(open ? "" : label)}
+                >
+                  <Icon />
+                  {label}
+                  <ChevronDown className={open ? "turn" : ""} />
+                </button>
+                {open &&
+                  items.map((v) => (
+                    <button
+                      key={v}
+                      className={"sub " + (page === v ? "active" : "")}
+                      onClick={() => go(v)}
+                    >
+                      {v}
+                      {v === "Placement requests" && pending.length > 0 && (
+                        <b>{pending.length}</b>
+                      )}
+                    </button>
+                  ))}
+              </div>
+            );
+          })}
+        </nav>
+        <div className="user">
+          <i>{me.name[0]}</i>
+          <span>
+            {me.name}
+            <small>{me.role}</small>
+          </span>
+          <button
+            title="Sign out"
+            className="icon"
+            onClick={() => send({ action: "logout" })}
+          >
+            <LogOut />
+          </button>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="toolbar">
+          <button
+            className="icon"
+            aria-label="Toggle navigation"
+            onClick={() =>
+              innerWidth <= 880 ? toggle(!mobile) : collapse(!hide)
+            }
+          >
+            <PanelLeft />
+          </button>
+          <span className="tag">Preview · test data only</span>
+          <div className="row">
+            <a href="/" className="icon" title="Visit website">
+              <Globe />
+            </a>
+            <button
+              title="Refresh"
+              className="icon"
+              onClick={() => send()}
+              disabled={busy}
+            >
+              <RefreshCw />
+            </button>
+            <button
+              title="Notifications"
+              className="icon"
+              onClick={() => go("Notifications")}
+            >
+              <Bell />
+              {!!alerts.length && <b>{alerts.length}</b>}
+            </button>
+            <button
+              className="avatar"
+              title="Account"
+              onClick={() => go("Settings")}
+            >
+              {me.name[0]}
+            </button>
+          </div>
+        </header>
+        <main className="content">
+          <div className="crumb">
+            <i>
+              <LayoutDashboard />
+            </i>
+            <h1>{page}</h1>
+            <small>Home　 /　 {page}</small>
+            {canAdd && (
+              <button className="primary" onClick={() => show(kind)}>
+                <Plus />
+                {kind === "message"
+                  ? "New message"
+                  : kind === "attendance"
+                    ? "Record attendance"
+                    : "Add " + kind}
+              </button>
+            )}
+            {people && admin && (
+              <button className="primary" onClick={() => show("account")}>
+                <Plus />
+                Add user
+              </button>
+            )}
+          </div>
+          {error && !modal && <p role="alert">{error}</p>}
+          {page === "Dashboard" ? (
+            dashboard
+          ) : page === "Website Studio" || page === "Blog posts" ? (
+            <Builder
+              key={page}
+              posts={page === "Blog posts"}
+              rows={rows}
+              update={update}
+            />
+          ) : page === "Teaching Studio" ? (
+            <Board />
+          ) : page === "Reports" || page === "Progress" ? (
+            reports
+          ) : page === "Settings" ? (
+            <div className="panel stack">
+              <h2>{me.name}</h2>
+              <p>
+                {me.email} · {me.role}
+              </p>
+              <p>
+                Calendar time zone ·{" "}
+                {loaded
+                  ? Intl.DateTimeFormat().resolvedOptions().timeZone
+                  : "…"}
+              </p>
+              <div className="row">
+                {admin && (
+                  <button onClick={() => go("Website Studio")}>
+                    Website settings
+                  </button>
+                )}
+                <button onClick={() => send({ action: "logout" })}>
+                  <LogOut />
+                  Sign out
+                </button>
+              </div>
+            </div>
+          ) : page === "Roles & Permissions" ? (
+            <div className="panel stack">
+              <h2>
+                <ShieldCheck /> Account access
+              </h2>
+              {sectionsForRoles.map(([k, v]) => (
+                <div className="pair" key={k}>
+                  <b>
+                    {k} ·{" "}
+                    {users.filter((x) => x.role === k && x.enabled).length}
+                  </b>
+                  <span>{v}</span>
+                </div>
+              ))}
+              <button onClick={() => go("Users")}>
+                Manage active accounts
+              </button>
+            </div>
+          ) : (
+            <div className="panel stack">
+              <div className="row">
+                <div className="search">
+                  <Search />
+                  <input
+                    placeholder={"Search " + page.toLowerCase()}
+                    value={query}
+                    onChange={(e) => filter(e.target.value)}
+                  />
+                </div>
+                {!people && (
+                  <>
+                    <select
+                      aria-label="Filter status"
+                      value={status}
+                      onChange={(e) => limit(e.target.value)}
+                    >
+                      <option value="">All statuses</option>
+                      {[...new Set(by(kind).map((x) => x.status))].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                    <button
+                      disabled={!list.length}
+                      onClick={() => csv(list, page)}
+                    >
+                      <Download />
+                      Export CSV
+                    </button>
+                  </>
+                )}
+              </div>
+              {kind === "subscription" && student && (
+                <b>Remaining class hours · {remaining.toFixed(1)}</b>
+              )}
+              {kind === "order" && (
+                <small>
+                  Manual verification only. No card is charged here.
+                </small>
+              )}
+              <div className="scroll">
+                {people ? (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        {admin && <th>Email</th>}
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users
+                        .filter(
+                          (x) =>
+                            (!peopleRole || peopleRole === x.role) &&
+                            match(x.name + x.email),
+                        )
+                        .map((x) => (
+                          <tr key={x.id}>
+                            <td>{x.name}</td>
+                            {admin && <td>{x.email}</td>}
+                            <td>{x.role}</td>
+                            <td>
+                              <span className="tag">
+                                {x.enabled ? "Active" : "Disabled"}
+                              </span>
+                            </td>
+                            <td>
+                              {admin && x.id !== me.id ? (
+                                <button
+                                  disabled={busy}
+                                  onClick={() =>
+                                    send({ action: "toggle", id: x.id })
+                                  }
+                                >
+                                  {x.enabled ? "Disable" : "Enable"}
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() =>
+                                    go(teacher ? "Messages" : "Settings")
+                                  }
+                                >
+                                  {teacher ? "Messages" : "Profile"}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                ) : list.length ? (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{kind === "placement" ? "Learner" : "Title"}</th>
+                        <th>
+                          {kind === "placement"
+                            ? "Program & local time"
+                            : "Details"}
+                        </th>
+                        <th>Status</th>
+                        <th>{kind === "session" ? "Starts" : "Updated"}</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.map((r) => (
+                        <tr key={r.id}>
+                          <td dir="auto">
+                            <b>{r.title}</b>
+                            <small>
+                              {r.email || name(r.student) || r.program}
+                            </small>
+                          </td>
+                          <td>
+                            {r.kind === "placement"
+                              ? r.program + " · " + r.period + " · " + r.zone
+                              : r.amount != null
+                                ? "$" + r.amount
+                                : r.score != null
+                                  ? r.score + "/100"
+                                  : course(r.course) ||
+                                    name(r.teacher) ||
+                                    name(r.author) ||
+                                    r.kind}
+                          </td>
+                          <td>
+                            <span className={"tag " + r.status}>
+                              {r.status}
+                            </span>
+                          </td>
+                          <td>{loaded ? dt(r.start || r.updated) : ""}</td>
+                          <td>
+                            <button onClick={() => show("details", r)}>
+                              View
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="empty">
+                    <Inbox />
+                    <p>No {page.toLowerCase()} to show</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+      {modal && (
+        <div className="shade" onClick={() => dialog("")}>
+          <section
+            className={
+              "dialog " + (item?.kind === "certificate" ? "certificate" : "")
+            }
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="row between">
+              <h2>
+                {modal === "details"
+                  ? item?.title
+                  : modal === "status"
+                    ? "Update status"
+                    : modal === "account"
+                      ? "New account"
+                      : modal === "grade"
+                        ? "Grade submission"
+                        : modal === "submission"
+                          ? "Submit answer"
+                          : modal[0].toUpperCase() + modal.slice(1)}
+              </h2>
+              <button
+                className="icon"
+                aria-label="Close"
+                onClick={() => dialog("")}
+              >
+                <X />
+              </button>
+            </div>
+            {item?.kind === "certificate" && (
+              <img width="85" src="/v18/logo.png" alt="Arabic Light Academy" />
+            )}
+            {error && <p role="alert">{error}</p>}
+            {modal === "details" && item ? (
+              details(item)
+            ) : (
+              <Form
+                action={modal}
+                record={item}
+                data={d}
+                send={send}
+                busy={busy}
+                role={peopleRole}
+              />
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+function matchMenu(x: string, l: string, v: string) {
+  return (x + l).toLowerCase().includes(v.toLowerCase());
+}
+const sectionsForRoles = [
+  ["admin", "People, billing, publication and course administration"],
+  ["teacher", "Assigned courses, enrolled learners, grading and attendance"],
+  ["student", "Own enrollments, submissions, progress and library"],
+];

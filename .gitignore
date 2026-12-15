@@ -1,7 +1,10 @@
-.env
-.env.*
+.next/
+.env*
 !.env.example
 node_modules/
 .vercel/
-.next/
-*.log
+*.tsbuildinfo
+.test-state*
+test-results/
+playwright-report/
+supabase/.temp/

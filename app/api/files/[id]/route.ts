@@ -1,0 +1,44 @@
+import { check, view } from "../../../../lib/domain";
+import {
+  load,
+  identify,
+  errorResponse,
+  fetchFile,
+} from "../../../../lib/server";
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params,
+      { state } = await load(),
+      u = await identify(state),
+      file = state.rows.find((r) => r.id === id && r.kind === "file");
+    check(file, "No such file", 404);
+    const isPublished =
+      file.mode?.startsWith("image/") &&
+      state.rows.some(
+        (r) =>
+          r.kind === "publication" &&
+          JSON.stringify(r.page).includes("/api/files/" + id),
+      );
+    check(
+      isPublished ||
+        (u &&
+          (u.role === "admin" ||
+            file.author === u.id ||
+            view(state, u).rows.some((r) => r.file === id))),
+    );
+    return new Response(await fetchFile(id), {
+      headers: {
+        "Content-Type": file.mode!,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "inline",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'",
+      },
+    });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}

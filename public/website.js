@@ -1,0 +1,208 @@
+(() => {
+  const $ = (s) => document.querySelector(s),
+    ar = document.documentElement.lang === "ar",
+    t = (en, arabic) => (ar ? arabic : en);
+  const menu = $("#menu"),
+    nav = $("#nav");
+  menu?.addEventListener("click", () =>
+    menu.setAttribute("aria-expanded", String(nav.classList.toggle("open"))),
+  );
+  const edit = document.body.dataset.editor === "true";
+  if (edit)
+    document.addEventListener(
+      "click",
+      (e) => {
+        e.preventDefault();
+        const el = e.target.closest("[data-select]");
+        if (el)
+          window.parent.postMessage({ layer: Number(el.dataset.select) }, "*");
+      },
+      true,
+    );
+  const codes = [
+      "Arabic Language",
+      "Islamic Studies",
+      "Qur’anic Arabic",
+      "Qur’an & Tajweed",
+    ],
+    names = ar
+      ? [
+          "اللغة العربية",
+          "الدراسات الإسلامية",
+          "عربية القرآن",
+          "القرآن والتجويد",
+        ]
+      : codes;
+  for (let f of document.forms) {
+    const contact = f.id === "contact-form";
+    const field = (name, title, type = "text") =>
+      "<label>" +
+      title +
+      '<input required maxlength="100" type="' +
+      type +
+      '" name="' +
+      name +
+      '"></label>';
+    const options = (name, title, items, labels) =>
+      "<label>" +
+      title +
+      '<select required name="' +
+      name +
+      '">' +
+      items
+        .map((k, i) => '<option value="' + k + '">' + labels[i] + "</option>")
+        .join("") +
+      "</select></label>";
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zones = [
+      ...new Set([
+        zone,
+        "UTC",
+        ...(Intl.supportedValuesOf?.("timeZone") || [
+          "Africa/Cairo",
+          "Europe/London",
+          "America/New_York",
+        ]),
+      ]),
+    ];
+    f.innerHTML =
+      field("name", t("Learner or guardian name", "اسم الطالب أو ولي الأمر")) +
+      field("email", t("Email", "البريد الإلكتروني"), "email") +
+      (contact
+        ? ""
+        : field("country", t("Country", "البلد")) +
+          options("zone", t("Time zone", "المنطقة الزمنية"), zones, zones)) +
+      options("program", t("Program", "البرنامج"), codes, names) +
+      (contact
+        ? "<label>" +
+          t("Message", "الرسالة") +
+          '<textarea required maxlength="3000" name="body"></textarea></label>'
+        : options(
+            "period",
+            t("Preferred time", "الفترة المفضلة"),
+            ["Morning", "Evening"],
+            ar ? ["صباحًا", "مساءً"] : ["Morning", "Evening"],
+          )) +
+      '<input type="hidden" name="website"><div class="ala-span"><p class="muted">' +
+      t(
+        "Preview · use test details only.",
+        "معاينة تجريبية. استخدم بيانات اختبار فقط.",
+      ) +
+      '</p><button class="btn" type="submit">' +
+      t("Send request", "إرسال الطلب") +
+      '</button><p role="status"></p></div>';
+    let code = new URLSearchParams(location.search).get("program");
+    if (code)
+      f.elements.program.value =
+        codes[{ arabic: 0, islamic: 1, quran: 3, tajweed: 3 }[code] || 0];
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      if (edit) return;
+      const button = f.querySelector("button"),
+        status = f.querySelector("[role=status]");
+      button.disabled = true;
+      status.textContent = "…";
+      try {
+        const res = await fetch("/api/academy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Academy": "1" },
+          body: JSON.stringify({
+            action: "request",
+            kind: contact ? "contact" : "placement",
+            ...Object.fromEntries(new FormData(f)),
+          }),
+        });
+        let data = await res.json();
+        if (!res.ok) throw Error(data.error);
+        status.textContent = t(
+          "Request saved in the academy inbox.",
+          "تم استلام الطلب في لوحة الإدارة.",
+        );
+        f.reset();
+      } catch (err) {
+        status.textContent = ar
+          ? "تعذر الإرسال. راجع البيانات وحاول لاحقًا."
+          : err.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+  let box = $("[data-plans]"),
+    compare = $("#compare");
+  if (box) {
+    const rates = document.body.dataset.rates.split(",").map(Number),
+      plans = [
+        [t("Starter", "البداية"), 5, 8],
+        [t("Standard", "الأساسية"), 9, 13],
+        [t("Premium", "المكثّفة"), 14, 40],
+      ];
+    function update() {
+      compare.innerHTML = plans
+        .map(([name], i) => {
+          let card = box.children[i],
+            hours = +card.querySelector("select").value,
+            rate = rates[i];
+          card.querySelector(".price span").textContent =
+            "$" + (rate * hours).toFixed(2);
+          return (
+            "<tr><td>" +
+            name +
+            "</td><td>" +
+            hours +
+            "</td><td>$" +
+            (hours * rate).toFixed(2) +
+            "</td><td>$" +
+            rate +
+            "</td><td>$" +
+            (hours * (rates[0] - rate)).toFixed(2) +
+            "</td></tr>"
+          );
+        })
+        .join("");
+    }
+    box.innerHTML = plans
+      .map(
+        ([name, min, max], i) =>
+          '<article class="card plan ' +
+          (i === 1 ? "featured" : "") +
+          '"><h3>' +
+          name +
+          '</h3><p class="muted">' +
+          min +
+          "–" +
+          max +
+          " " +
+          t("hours/month", "ساعة شهريًا") +
+          " · $" +
+          rates[i] +
+          '</p><div class="price"><span></span> <small>' +
+          t("/month", "شهريًا") +
+          '</small></div><label class="hour-label">' +
+          t("Monthly hours", "الساعات الشهرية") +
+          "<select>" +
+          Array.from(
+            { length: max - min + 1 },
+            (_, n) => "<option>" + (n + min) + "</option>",
+          ).join("") +
+          '</select></label><a class="btn" href="' +
+          (ar ? "/ar" : "") +
+          '/placement">' +
+          t("Request assessment", "طلب تحديد المستوى") +
+          "</a></article>",
+      )
+      .join("");
+    box.addEventListener("change", update);
+    update();
+  }
+})();
+if (document.body.dataset.editor === "true") {
+  const focusLayer = (n) =>
+    document
+      .querySelector('[data-select="' + n + '"]')
+      ?.scrollIntoView({ behavior: "auto", block: "center" });
+  addEventListener("message", (e) => {
+    if (e.source === parent && Number.isInteger(e.data?.focus))
+      focusLayer(e.data.focus);
+  });
+}
