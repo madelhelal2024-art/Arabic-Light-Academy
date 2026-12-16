@@ -5,3 +5,8 @@ Scope is the academy-studio application preserved in the games-studio branch. Se
 - Missing — parent portal, payroll, recurring billing, working windows, leave, native video and shared board, LMS game score ingestion and student schedule requests.
 - Broken — no confirmed baseline failure from prior test suite. No claim of complete interaction coverage.
 - Planned — request review, calendar reminders, hours and daily view in this increment.
+
+# Courses and exams · 17 December 2026
+- Existing, reused — course builder from `feature/admin-course-builder`, Add user, enrollment, quiz keys, grading, file uploads and permissions.
+- Added — eight question types with settings, ten lesson types, unit notes and hidden units, roster management, teacher reassignment, Arabic switch.
+- Not yet — question bank, multiple attempts, proctoring, certificates tied to pass marks, translation of every older portal label.
