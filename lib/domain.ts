@@ -198,7 +198,7 @@ export function ensureAllowed(s: State, u: User, action: string) {
     403,
   );
 }
-export const noSecrets = ({ hash, epoch, ...u }: User) => u;
+export const noSecrets = ({ hash: _hash, epoch: _epoch, ...u }: User) => u;
 export function view(s: State, u: User) {
   check(u?.enabled);
   let admin = u.role === "admin",
@@ -481,6 +481,7 @@ export function operate(s: State, u: User, p: any) {
       order: ["Approved", "Rejected", "Revoked"],
       payment: ["Pending", "Confirmed", "Refunded"],
     };
+    check(r.mode !== "Schedule request");
     const status = choice(p.status, choices[r.kind] || []);
     if (r.kind === "placement" || r.kind === "ticket")
       r.level = str(p.level, 1200);
@@ -513,6 +514,78 @@ export function operate(s: State, u: User, p: any) {
         r.kind === "ticket" ? r.level : "",
       );
     patch(r, { status });
+    return;
+  }
+  if (p.action === "requestTime") {
+    ensureAllowed(s, u, student ? "ticket" : "session");
+    const r = find(p.id, "session"),
+      start = date(p.start);
+    check(
+      !admin &&
+        active(s, u, r.course) &&
+        r.status === "Scheduled" &&
+        Date.parse(r.start!) > Date.now(),
+    );
+    check(
+      Date.parse(start) > Date.now() && start !== r.start,
+      "Choose a different future start",
+      400,
+    );
+    check(
+      !s.rows.some(
+        (x) =>
+          x.kind === "ticket" &&
+          x.ref === r.id &&
+          x.author === u.id &&
+          x.status === "New",
+      ),
+      "Already requested",
+      409,
+    );
+    const end = new Date(
+      Date.parse(start) + Date.parse(r.end!) - Date.parse(r.start!),
+    ).toISOString();
+    conflicts(s, { ...r, start, end }, r.id);
+    add("ticket", "Move · " + r.title, "New", {
+      mode: "Schedule request",
+      ref: r.id,
+      student: student ? u.id : undefined,
+      teacher: teacher ? u.id : undefined,
+      start,
+      end,
+      period: r.start,
+      body: str(p.body, 500, true),
+    });
+    return;
+  }
+  if (p.action === "reviewTime") {
+    check(admin);
+    const x = find(p.id, "ticket");
+    check(x.mode === "Schedule request" && x.status === "New");
+    const approved = p.approve === true;
+    if (approved) {
+      const r = find(x.ref!, "session");
+      check(
+        r.status === "Scheduled" &&
+          r.start === x.period &&
+          Date.parse(x.start!) > Date.now() &&
+          Date.parse(r.start!) > Date.now() &&
+          active(s, account(x.author), r.course) &&
+          Date.parse(r.end!) - Date.parse(r.start!) ===
+            Date.parse(x.end!) - Date.parse(x.start!),
+        "Schedule changed. Decline and request again.",
+        409,
+      );
+      operate(s, u, {
+        action: "reschedule",
+        id: r.id,
+        start: x.start,
+        end: x.end,
+      });
+      notify(r.teacher!, "New time · " + r.title, x.start!);
+    }
+    patch(x, { status: approved ? "Approved" : "Declined" });
+    notify(x.author, x.status + " · " + x.title, x.start!);
     return;
   }
   if (p.action === "reschedule") {
@@ -720,6 +793,9 @@ export function operate(s: State, u: User, p: any) {
         end,
         url: url(),
         body: body(),
+        mode: p.mode
+          ? choice(p.mode, ["Group", "Individual", "Trial"])
+          : undefined,
         series,
       });
       conflicts(s, r);

@@ -22,10 +22,8 @@ import {
   Plus,
   RefreshCw,
   Download,
-  FileText,
   ArrowUpRight,
   Sun,
-  Star,
   Presentation,
   MessageSquare,
   Clock3,
@@ -36,8 +34,6 @@ import {
   LibraryBig,
   BookOpenCheck,
   Layers3,
-  Newspaper,
-  Ticket,
   FileBadge,
 } from "lucide-react";
 import { programs, type User, type Row, type Role } from "../lib/domain";
@@ -110,7 +106,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Communication",
       Mail,
-      ["Announcements", "Messages", "Notifications", "Settings"],
+      ["Announcements", "Messages", "Notifications", "Support", "Settings"],
     ],
   ],
   student: [
@@ -210,6 +206,7 @@ const descriptors: Record<string, string> = {
   note: "title body",
   goal: "title body",
   reschedule: "start end",
+  requestTime: "start body",
   edit: "title body?",
 };
 const labels: Record<string, string> = {
@@ -381,9 +378,14 @@ function Form({
           if (body[k]) body[k] = new Date(body[k]).toISOString();
         await send({
           ...body,
-          action: ["account", "grade", "reschedule", "status", "edit"].includes(
-            action,
-          )
+          action: [
+            "account",
+            "grade",
+            "requestTime",
+            "reschedule",
+            "status",
+            "edit",
+          ].includes(action)
             ? action
             : "create",
           kind: action,
@@ -397,7 +399,7 @@ function Form({
       {action === "submission" && r?.questions?.length ? (
         <QuizResponse questions={r.questions} />
       ) : (
-        fields.split(" ").map((field, i) => {
+        fields.split(" ").map((field) => {
           const k = field.replace("?", ""),
             required =
               !field.endsWith("?") ||
@@ -532,6 +534,24 @@ function Form({
       )}
       {action === "quiz" && (
         <QuizAuthor items={questions} onChange={writeQuestions} />
+      )}
+      {action === "session" && (
+        <label>
+          Class format
+          <select name="mode">
+            <option value="">Unspecified</option>
+            <option>Individual</option>
+            <option>Group</option>
+            <option>Trial</option>
+          </select>
+        </label>
+      )}
+      {action === "requestTime" && (
+        <p>
+          Propose a start in {Intl.DateTimeFormat().resolvedOptions().timeZone}.
+          Duration stays unchanged. Explain your request below. Track it in
+          Support.
+        </p>
       )}
       {action === "session" && (
         <label>
@@ -878,7 +898,35 @@ export default function Portal({ initial }: { initial: Data }) {
                 ].includes(r.kind))) && (
               <button onClick={() => show("edit", r)}>Edit details</button>
             )}
-          {admin && statuses[r.kind] && (
+          {r.kind === "session" &&
+            !admin &&
+            r.status === "Scheduled" &&
+            Date.parse(r.start!) > today &&
+            allowed(student ? "ticket" : "session") && (
+              <button onClick={() => show("requestTime", r)}>
+                Request new time
+              </button>
+            )}
+          {admin && r.mode === "Schedule request" && r.status === "New" && (
+            <div className="stack">
+              <p>Approval moves this session for all enrolled learners.</p>
+              <button
+                onClick={() =>
+                  send({ action: "reviewTime", id: r.id, approve: true })
+                }
+              >
+                Approve new time
+              </button>
+              <button
+                onClick={() =>
+                  send({ action: "reviewTime", id: r.id, approve: false })
+                }
+              >
+                Decline request
+              </button>
+            </div>
+          )}
+          {admin && r.mode !== "Schedule request" && statuses[r.kind] && (
             <button onClick={() => show("status", r)}>Update status</button>
           )}
           {r.kind === "session" && !student && allowed("session") && (
@@ -1101,6 +1149,35 @@ export default function Portal({ initial }: { initial: Data }) {
   );
   const reports = (
     <div className="stack">
+      {!student && (
+        <section className="panel stack">
+          <h2>Teaching hours</h2>
+          {users
+            .filter((x) => x.role === "teacher")
+            .map((t) => (
+              <div className="pair" key={t.id}>
+                <b>{t.name}</b>
+                {["Completed", "Scheduled"].map((status) => (
+                  <span key={status}>
+                    {status} ·{" "}
+                    {(
+                      by("session")
+                        .filter(
+                          (x) => x.teacher === t.id && x.status === status,
+                        )
+                        .reduce(
+                          (n, x) =>
+                            n + Date.parse(x.end!) - Date.parse(x.start!),
+                          0,
+                        ) / 3600000
+                    ).toFixed(2)}{" "}
+                    h
+                  </span>
+                ))}
+              </div>
+            ))}
+        </section>
+      )}
       {metrics}
       <div className="panel">
         <div className="row between">

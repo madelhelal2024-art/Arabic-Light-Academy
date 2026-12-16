@@ -273,3 +273,55 @@ test("A conflict on a later week prevents partial scheduling", () => {
     (e) => e.status === 400,
   );
 });
+test("Schedule requests enforce membership, review authority and duration", () => {
+  const [admin, student, teacher, outsider] = users.map((x) => ({
+    ...x,
+    enabled: true,
+  }));
+  const course = record("course", "Class", "Published", admin.id, {
+    teacher: teacher.id,
+  });
+  const lesson = record("session", "Demo", "Scheduled", teacher.id, {
+    teacher: teacher.id,
+    course: course.id,
+    start: "2098-04-01T10:00:00.000Z",
+    end: "2098-04-01T11:00:00.000Z",
+  });
+  const s = {
+    users: users.map((u) => ({ ...u, enabled: true })),
+    version: 0,
+    rows: [
+      course,
+      lesson,
+      record("enrollment", "Demo", "Active", admin.id, {
+        student: student.id,
+        course: course.id,
+      }),
+    ],
+  };
+  const p = {
+    action: "requestTime",
+    id: lesson.id,
+    start: "2098-04-02T12:00:00Z",
+    body: "Review",
+  };
+  assert.throws(() => operate(s, outsider, p));
+  operate(s, student, p);
+  assert.throws(() => operate(s, student, p));
+  const ticket = s.rows.find((x) => x.kind === "ticket");
+  const decision = { action: "reviewTime", id: ticket.id, approve: true };
+  assert.throws(() => operate(s, teacher, decision));
+  assert.throws(() =>
+    operate(s, admin, { action: "status", id: ticket.id, status: "Resolved" }),
+  );
+  operate(s, admin, decision);
+  assert.equal(lesson.end, "2098-04-02T13:00:00.000Z");
+  assert.throws(() => operate(s, admin, decision));
+  operate(s, teacher, { ...p, start: "2098-04-03T11:00:00Z" });
+  operate(s, admin, {
+    ...decision,
+    approve: false,
+    id: s.rows.find((x) => x.kind === "ticket").id,
+  });
+  assert.equal(lesson.end, "2098-04-02T13:00:00.000Z");
+});

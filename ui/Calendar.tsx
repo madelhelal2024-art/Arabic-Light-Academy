@@ -41,6 +41,11 @@ function calendarExport(items: Row[]) {
       "DTSTART:" + stamp(r.start!),
       "DTEND:" + stamp(r.end!),
       "SUMMARY:" + escape(r.title),
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:Arabic Light class",
+      "TRIGGER:-PT15M",
+      "END:VALARM",
       "END:VEVENT",
     );
   }
@@ -80,6 +85,7 @@ export default function Calendar({
 }) {
   const [mode, choose] = useState("List"),
     [cursor, select] = useState(() => new Date());
+  const day = mode === "Day";
   const week = mode === "Week",
     month = mode === "Month";
   const first = month
@@ -93,31 +99,37 @@ export default function Calendar({
           new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate()) /
           7,
       ) * 7;
-  const days = Array.from({ length }, (_, i) => offset(start, i));
+  const days = day
+    ? [cursor]
+    : Array.from({ length }, (_, i) => offset(start, i));
   const on = (day: Date) =>
     sessions.filter((r) => dayKey(new Date(r.start!)) === dayKey(day));
-  const title = month
-    ? first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })
-    : [start, days[6]]
-        .map((d) =>
-          d.toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }),
-        )
-        .join(" – ");
+  const title = day
+    ? cursor.toDateString()
+    : month
+      ? first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })
+      : [start, days[6]]
+          .map((d) =>
+            d.toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            }),
+          )
+          .join(" – ");
   const step = (n: number) =>
     select(
-      week
-        ? offset(cursor, n * 7)
-        : new Date(first.getFullYear(), first.getMonth() + n, 1, 12),
+      day
+        ? offset(cursor, n)
+        : week
+          ? offset(cursor, n * 7)
+          : new Date(first.getFullYear(), first.getMonth() + n, 1, 12),
     );
   const filtered = sessions.filter(
     (r) =>
       r.status === "Scheduled" &&
       (mode === "List" ||
-        (week
+        (day || week
           ? days.some((d) => dayKey(d) === dayKey(new Date(r.start!)))
           : dayKey(cursor).slice(0, 7) ===
             dayKey(new Date(r.start!)).slice(0, 7))),
@@ -131,7 +143,7 @@ export default function Calendar({
     <div className="stack calendar">
       <div className="row between">
         <div className="row tight">
-          {["List", "Week", "Month"].map((x) => (
+          {["List", "Day", "Week", "Month"].map((x) => (
             <button
               key={x}
               aria-pressed={mode === x}
@@ -170,7 +182,11 @@ export default function Calendar({
               </button>
             </div>
           </div>
-          <div className="cal-grid">
+          <div
+            className="cal-grid"
+            hidden={day}
+            style={day ? { display: "none" } : undefined}
+          >
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
               <small key={d}>{d}</small>
             ))}

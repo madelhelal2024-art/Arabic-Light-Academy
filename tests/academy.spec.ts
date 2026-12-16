@@ -845,3 +845,33 @@ test("Account provisioning, user-controlled passwords in test mode, disabled ses
   );
   await fresh.close();
 });
+test("Mobile scheduling request and administrative decision",async({page,browser})=>{
+await sign(page,"admin")
+const learner=await browser.newPage({viewport:{width:390,height:844}})
+await sign(learner,"student")
+const d=await (await page.request.get("/api/academy")).json()
+const teacher=d.users.find((x:any)=>x.role==="teacher").id
+const student=d.users.find((x:any)=>x.role==="student"&&x.enabled).id
+const create=async(kind:string,p:any)=>(await act(page,{action:"create",kind,...p})).rows.find((x:any)=>x.kind===kind)
+const course=(await create("course",{title:"Move check",teacher,program:"Arabic Language"})).id
+await create("enrollment",{student,course})
+const lesson=await create("session",{course,title:"Move fixture",mode:"Trial",start:"2096-01-02T10:00Z",end:"2096-01-02T11:00Z"})
+await learner.goto("/lms/student#Class%20schedule")
+await learner.reload()
+await learner.getByRole("button",{name:"Day",exact:true}).click()
+await learner.getByRole("button",{name:"List",exact:true}).click()
+await learner.locator("tr").filter({hasText:"Move fixture"}).getByText("View",{exact:true}).click()
+await learner.getByText("Request new time").click()
+await learner.locator('[name=start]').fill("2096-01-03T11:00")
+await learner.locator('[name=body]').fill("Time change")
+await learner.getByRole("button",{name:"Save",exact:true}).click()
+await expect(learner.getByRole("dialog")).toHaveCount(0)
+await page.goto("/lms/admin#Support")
+await page.reload()
+await page.locator("tr").filter({hasText:"Move fixture"}).getByText("View",{exact:true}).click()
+await page.getByText("Approve new time").click()
+await expect(page.locator("tbody")).toContainText("Approved")
+const state=await (await learner.request.get("/api/academy")).json()
+expect(state.rows.find((x:any)=>x.id===lesson.id).start).toContain("2096-01-03")
+await learner.close()
+})
