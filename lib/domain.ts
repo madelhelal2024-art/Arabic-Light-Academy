@@ -48,6 +48,11 @@ export type Row = {
   minutes?: number;
   titleAr?: string;
   goals?: string;
+  language?: string;
+  requirements?: string;
+  sourceId?: number;
+  required?: boolean;
+  needsReview?: boolean;
 };
 export type State = { version: number; users: User[]; rows: Row[] };
 export const programs = [
@@ -400,6 +405,8 @@ export function operate(s: State, u: User, p: any) {
       body: body(),
       titleAr: str(p.titleAr, 160),
       goals: str(p.goals, 1500),
+      language: str(p.language, 80),
+      requirements: str(p.requirements, 2000),
       teacher: account(p.teacher, "teacher").id,
       program: choice(p.program, programs),
       level: str(p.level, 90),
@@ -453,6 +460,7 @@ export function operate(s: State, u: User, p: any) {
             status: visibility,
             mode,
             minutes: num(l.minutes ?? 0, 1440),
+            required: l.required === true,
           },
         });
       }
@@ -468,6 +476,28 @@ export function operate(s: State, u: User, p: any) {
     for (const { existing, props } of lessons) {
       if (existing) patch(existing, props);
       else add("lesson", props.title, props.status, { ...props, course: c.id });
+    }
+    if (Array.isArray(p.visibleQuizzes)) {
+      const links = new Map(previous.map((l) => [l.id, l]));
+      for (const quiz of s.rows) {
+        if (
+          quiz.kind !== "quiz" ||
+          quiz.course !== c.id ||
+          !quiz.ref ||
+          !links.has(quiz.ref)
+        )
+          continue;
+        const enabled = p.visibleQuizzes.includes(quiz.id);
+        check(
+          !enabled ||
+            (!quiz.needsReview &&
+              quiz.questions?.length &&
+              links.get(quiz.ref)?.status === "Published"),
+          "Review the quiz and make its lesson visible before enabling it.",
+          400,
+        );
+        patch(quiz, { status: enabled ? "Published" : "Draft" });
+      }
     }
     if (p.student) {
       check(status === "Published", "Publish before enrollment.", 400);
@@ -582,6 +612,8 @@ export function operate(s: State, u: User, p: any) {
       payment: ["Pending", "Confirmed", "Refunded"],
     };
     const status = choice(p.status, choices[r.kind] || []);
+    if (r.kind === "course" && status === "Published" && r.sourceId)
+      check(r.teacher, "Select an instructor in Build first.", 400);
     if (r.kind === "placement" || r.kind === "ticket")
       r.level = str(p.level, 1200);
     if (r.kind === "session" && status !== "Cancelled") conflicts(s, r, r.id);
