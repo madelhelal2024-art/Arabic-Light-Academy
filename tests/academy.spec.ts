@@ -903,9 +903,7 @@ test("Admin course builder preserves drafts and publishes to enrolled learners",
   await page.reload();
   await row.getByText("Build").click();
   await expect(form.getByLabel("Lesson content")).toHaveValue("مَرْحَبًا");
-  await form
-    .getByLabel("Enroll on publication")
-    .selectOption({ label: "Demo Learner" });
+  await form.getByLabel("Enroll on publication").selectOption({ index: 1 });
   await form.getByText("Publish course").click();
   await expect(row).toContainText("Published");
   const learner = await browser.newPage({ baseURL: base });
