@@ -1223,3 +1223,25 @@ canvas {
 .course-builder h2 svg {vertical-align:middle}
 .course-builder summary {cursor:pointer;font-weight:600;padding-block:10px;overflow-wrap:anywhere}
 .course-builder .tag {white-space:normal;overflow-wrap:anywhere}
+
+/* Exams, rosters and the Arabic interface */
+.grid2 {display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.check {display:flex;align-items:center;gap:8px;font-weight:500}
+.check input {width:auto}
+.quiz-settings {display:grid;gap:10px}
+.question .fill {line-height:2.4}
+.question .fill input {display:inline-block;width:auto;min-width:7ch;margin-inline:4px}
+.roster-pick {max-height:320px;overflow:auto}
+.toolbar .lang {font-weight:700;border:1px solid var(--border);border-radius:999px;padding:6px 14px;background:#fff}
+[dir="rtl"] .sidebar {inset:0 0 0 auto;border-right:0;border-left:1px solid var(--border)}
+[dir="rtl"] .workspace {margin-left:0;margin-right:280px}
+[dir="rtl"].hide .sidebar {transform:translateX(100%)}
+[dir="rtl"].hide .workspace {margin:0}
+[dir="rtl"] .toolbar > .row,
+[dir="rtl"] .crumb button {margin-left:0;margin-right:auto}
+[dir="rtl"] .sidebar nav, [dir="rtl"] .content {font-family:inherit}
+@media (max-width: 880px) {
+  [dir="rtl"] .sidebar {transform:translateX(100%)}
+  [dir="rtl"] .workspace {margin:0}
+  [dir="rtl"].mobile .sidebar {transform:none}
+}

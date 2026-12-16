@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   PanelLeft,
@@ -42,7 +42,16 @@ import CourseBuilder, { Outline } from "./CourseBuilder";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
-import { QuizAuthor, QuizResponse, type EditableQuestion } from "./Quiz";
+import {
+  QuizAuthor,
+  QuizKey,
+  QuizResponse,
+  fromQuiz,
+  readAnswers,
+  toPayload,
+  type EditableQuestion,
+} from "./Quiz";
+import { LangContext, storageKey, translate, type Lang } from "./i18n";
 import Calendar from "./Calendar";
 import Permissions from "./Permissions";
 type Data = {
@@ -183,6 +192,7 @@ const statuses: Record<string, string[]> = {
   ticket: ["New", "In progress", "Resolved"],
   order: ["Approved", "Rejected", "Revoked"],
   payment: ["Pending", "Confirmed", "Refunded"],
+  quiz: ["Published", "Draft"],
 };
 const descriptors: Record<string, string> = {
   course: "title program teacher body?",
@@ -193,6 +203,7 @@ const descriptors: Record<string, string> = {
   attendance: "course ref student status body?",
   assignment: "course title body end? url?",
   quiz: "course title body end?",
+  editQuiz: "title body end?",
   evaluation: "course student title score body",
   book: "title body amount mode file? url?",
   payment: "student title amount body?",
@@ -202,7 +213,7 @@ const descriptors: Record<string, string> = {
   announcement: "course title body",
   submission: "body",
   grade: "score level",
-  account: "name email role password",
+  account: "name email role password course?",
   ticket: "title body",
   note: "title body",
   goal: "title body",
@@ -297,7 +308,33 @@ function Form({
   busy: boolean;
   role?: string;
 }) {
-  const [questions, writeQuestions] = useState<EditableQuestion[]>([]);
+  const [questions, writeQuestions] = useState<EditableQuestion[]>(() =>
+    action === "editQuiz" && r
+      ? fromQuiz(
+          r,
+          data.rows.find((x) => x.kind === "quiz-key" && x.ref === r.id),
+        )
+      : [],
+  );
+  const lang = useContext(LangContext);
+  const timed = action === "submission" && !!r?.minutes;
+  const [started, begin] = useState<string | undefined>(
+    () =>
+      data.rows.find(
+        (x) =>
+          x.kind === "attempt" && x.ref === r?.id && x.student === data.me.id,
+      )?.start,
+  );
+  const [now, tick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!timed || !started) return;
+    const id = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [timed, started]);
+  const left =
+    timed && started
+      ? Math.max(0, Date.parse(started) + r!.minutes! * 60000 - now)
+      : 0;
   const [course, pick] = useState(""),
     [fileId, file] = useState(""),
     [upload, uploading] = useState(false),
@@ -354,12 +391,27 @@ function Form({
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault();
-        let body: any = Object.fromEntries(new FormData(e.currentTarget));
-        if (action === "quiz" && questions.length) body.questions = questions;
+        const formData = new FormData(e.currentTarget);
+        let body: any = Object.fromEntries(formData);
+        if (["quiz", "editQuiz"].includes(action)) {
+          for (const k of ["reveal", "shuffle", "exact"])
+            body[k] = body[k] === "on";
+          if (questions.length || action === "editQuiz")
+            body.questions = questions.map(toPayload);
+          else
+            for (const k of [
+              "mode",
+              "minutes",
+              "pass",
+              "start",
+              "reveal",
+              "shuffle",
+              "exact",
+            ])
+              delete body[k];
+        }
         if (action === "submission" && r?.questions?.length)
-          body.answers = r.questions.map((_, i) =>
-            Number(body["answer" + i] ?? -1),
-          );
+          body.answers = readAnswers(r.questions, formData);
         if (action === "session" && body.weeks) {
           const repeat = (value: string, n: number) => {
             const d = new Date(value);
@@ -386,6 +438,7 @@ function Form({
             "reschedule",
             "status",
             "edit",
+            "editQuiz",
           ].includes(action)
             ? action
             : "create",
@@ -397,8 +450,53 @@ function Form({
       }}
     >
       {action === "submission" && <p dir="auto">{r?.body}</p>}
-      {action === "submission" && r?.questions?.length ? (
-        <QuizResponse questions={r.questions} />
+      {timed && !started ? (
+        <div className="box">
+          <p>
+            {translate(
+              lang,
+              "This quiz is timed. The timer starts when you press Start quiz.",
+            )}{" "}
+            {r!.minutes} {translate(lang, "minutes")}
+          </p>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={async () => {
+              err("");
+              try {
+                const next = await api({ action: "startQuiz", id: r!.id });
+                begin(
+                  next.rows.find(
+                    (x: Row) =>
+                      x.kind === "attempt" &&
+                      x.ref === r!.id &&
+                      x.student === data.me.id,
+                  )?.start,
+                );
+              } catch (e: any) {
+                err(e.message);
+              }
+            }}
+          >
+            {translate(lang, "Start quiz")}
+          </button>
+        </div>
+      ) : action === "submission" && r?.questions?.length ? (
+        <>
+          {timed && (
+            <p className="tag" role="timer" aria-live="off">
+              {translate(lang, "Time left")}: {Math.floor(left / 60000)}:
+              {String(Math.floor(left / 1000) % 60).padStart(2, "0")}
+            </p>
+          )}
+          <QuizResponse
+            questions={r.questions}
+            shuffle={!!r.shuffle}
+            seed={r.id + data.me.id}
+          />
+        </>
       ) : (
         fields.split(" ").map((field) => {
           const k = field.replace("?", ""),
@@ -468,7 +566,11 @@ function Form({
                   rows={4}
                   required={required}
                   defaultValue={
-                    k === "level" ? r?.level : action === "edit" ? r?.body : ""
+                    k === "level"
+                      ? r?.level
+                      : ["edit", "editQuiz"].includes(action)
+                        ? r?.body
+                        : ""
                   }
                 />
               ) : k === "file" ? (
@@ -519,11 +621,13 @@ function Form({
                   min="0"
                   max={k === "score" ? 100 : undefined}
                   defaultValue={
-                    action === "reschedule" && (k === "start" || k === "end")
+                    (action === "reschedule" &&
+                      (k === "start" || k === "end")) ||
+                    (action === "editQuiz" && k === "end")
                       ? localDate(r?.[k])
                       : k === "score"
                         ? r?.score
-                        : action === "edit" && k === "title"
+                        : ["edit", "editQuiz"].includes(action) && k === "title"
                           ? r?.title
                           : undefined
                   }
@@ -533,8 +637,12 @@ function Form({
           );
         })
       )}
-      {action === "quiz" && (
-        <QuizAuthor items={questions} onChange={writeQuestions} />
+      {["quiz", "editQuiz"].includes(action) && (
+        <QuizAuthor
+          items={questions}
+          onChange={writeQuestions}
+          quiz={action === "editQuiz" ? r : undefined}
+        />
       )}
       {action === "session" && (
         <label>
@@ -576,14 +684,24 @@ function Form({
       )}
       {error && <p role="alert">{error}</p>}
       {fileId && <small>File uploaded</small>}
-      <button className="primary" disabled={busy || upload}>
-        {upload ? "Uploading…" : busy ? "Saving…" : "Save"}
-      </button>
+      {!(timed && !started) && (
+        <button
+          className="primary"
+          disabled={busy || upload || (timed && left <= 0)}
+        >
+          {upload ? "Uploading…" : busy ? "Saving…" : "Save"}
+        </button>
+      )}
     </form>
   );
 }
 export default function Portal({ initial }: { initial: Data }) {
   const [building, build] = useState<Row | null | undefined>();
+  const [lang, speak] = useState<Lang>("en");
+  useEffect(() => {
+    if (localStorage.getItem(storageKey) === "ar") speak("ar");
+  }, []);
+  const tr = (text: string) => translate(lang, text);
   const [d, update] = useState(initial),
     [page, setPage] = useState("Dashboard"),
     [hide, collapse] = useState(false),
@@ -822,29 +940,20 @@ export default function Portal({ initial }: { initial: Data }) {
             {r.body}
           </p>
         )}
-        {r.questions?.length && (
+        {r.questions?.length ? (
           <p>
-            {r.questions.length} multiple-choice questions · Automatic grading
+            {r.questions.length} questions · {r.mode || "Quiz"}
+            {r.minutes ? " · " + r.minutes + " min" : ""}
+            {r.pass != null ? " · pass " + r.pass + "%" : ""} · Automatic
+            grading
           </p>
-        )}
-        {r.questions?.length &&
-          !student &&
-          r.questions.map((q, i) => {
-            const key = by("quiz-key").find((x) => x.ref === r.id)?.correct?.[
-              i
-            ];
-            return (
-              <div key={i} className="box">
-                <strong dir="auto">{q.prompt}</strong>
-                {q.options.map((opt, j) => (
-                  <span dir="auto" key={j}>
-                    {key === j ? "✓ " : ""}
-                    {opt}
-                  </span>
-                ))}
-              </div>
-            );
-          })}
+        ) : null}
+        {r.questions?.length && !student ? (
+          <QuizKey
+            quiz={r}
+            keyRow={by("quiz-key").find((x) => x.ref === r.id)}
+          />
+        ) : null}
         {[
           ["Student", name(r.student)],
           ["Instructor", name(r.teacher)],
@@ -946,6 +1055,14 @@ export default function Portal({ initial }: { initial: Data }) {
           {r.kind === "session" && !student && allowed("session") && (
             <button onClick={() => show("reschedule", r)}>Reschedule</button>
           )}
+          {r.kind === "quiz" &&
+            !student &&
+            allowed("quiz") &&
+            !tests.some((x) => x.ref === r.id) && (
+              <button onClick={() => show("editQuiz", r)}>
+                {translate(lang, "Edit questions")}
+              </button>
+            )}
           {["assignment", "quiz"].includes(r.kind) &&
             student &&
             allowed("submission") &&
@@ -1381,421 +1498,444 @@ export default function Portal({ initial }: { initial: Data }) {
     </div>
   );
   return (
-    <div
-      className={"shell " + (hide ? "hide " : "") + (mobile ? "mobile" : "")}
-    >
-      {mobile && (
-        <button
-          className="scrim"
-          onClick={() => toggle(false)}
-          aria-label="Close menu"
-        />
-      )}
-      <aside className="sidebar">
-        <a href="/" className="logo">
-          <img src="/v18/logo.png" alt="Arabic Light Academy" />
-        </a>
-        <div className="search">
-          <Search />
-          <input
-            value={find}
-            ref={input}
-            onChange={(e) => search(e.target.value)}
-            placeholder="Search menu…"
+    <LangContext.Provider value={lang}>
+      <div
+        className={"shell " + (hide ? "hide " : "") + (mobile ? "mobile" : "")}
+        dir={lang === "ar" ? "rtl" : "ltr"}
+        lang={lang}
+      >
+        {mobile && (
+          <button
+            className="scrim"
+            onClick={() => toggle(false)}
+            aria-label="Close menu"
           />
-          <kbd>⌘ K</kbd>
-        </div>
-        <nav>
-          <button
-            className={page === "Dashboard" ? "active" : ""}
-            onClick={() => go("Dashboard")}
-          >
-            <LayoutDashboard />
-            Dashboard
-          </button>
-          {sections.map(([label, Icon, groupPages], i) => {
-            const items = groupPages.filter((x) => matchMenu(x, label, find));
-            if (!items.length) return null;
-            let open = !!find || menu === label;
-            return (
-              <div key={label}>
-                {i === 0 && (
-                  <h4>
-                    {admin
-                      ? "Academy operations"
-                      : teacher
-                        ? "Courses & content"
-                        : "My learning"}
-                  </h4>
-                )}
-                {i === 4 && <h4>Engagement & reports</h4>}
-                <button
-                  aria-expanded={open}
-                  className={groupPages.includes(page) ? "active" : ""}
-                  onClick={() => group(open ? "" : label)}
-                >
-                  <Icon />
-                  {label}
-                  <ChevronDown className={open ? "turn" : ""} />
-                </button>
-                {open &&
-                  items.map((v) => (
-                    <button
-                      key={v}
-                      className={"sub " + (page === v ? "active" : "")}
-                      onClick={() => go(v)}
-                    >
-                      {v}
-                      {v === "Placement requests" && pending.length > 0 && (
-                        <b>{pending.length}</b>
-                      )}
-                    </button>
-                  ))}
-              </div>
-            );
-          })}
-        </nav>
-        <div className="user">
-          <i>{me.name[0]}</i>
-          <span>
-            {me.name}
-            <small>{me.role}</small>
-          </span>
-          <button
-            title="Sign out"
-            className="icon"
-            onClick={() => send({ action: "logout" })}
-          >
-            <LogOut />
-          </button>
-        </div>
-      </aside>
-      <div className="workspace">
-        <header className="toolbar">
-          <button
-            className="icon"
-            aria-label="Toggle navigation"
-            onClick={() =>
-              innerWidth <= 880 ? toggle(!mobile) : collapse(!hide)
-            }
-          >
-            <PanelLeft />
-          </button>
-          <span className="tag">Preview · test data only</span>
-          <div className="row">
-            <a href="/" className="icon" title="Visit website">
-              <Globe />
-            </a>
-            <button
-              title="Refresh"
-              className="icon"
-              onClick={() => send()}
-              disabled={busy}
-            >
-              <RefreshCw />
-            </button>
-            <button
-              title="Notifications"
-              className="icon"
-              onClick={() => go("Notifications")}
-            >
-              <Bell />
-              {!!alerts.length && <b>{alerts.length}</b>}
-            </button>
-            <button
-              className="avatar"
-              title="Account"
-              onClick={() => go("Settings")}
-            >
-              {me.name[0]}
-            </button>
+        )}
+        <aside className="sidebar">
+          <a href="/" className="logo">
+            <img src="/v18/logo.png" alt="Arabic Light Academy" />
+          </a>
+          <div className="search">
+            <Search />
+            <input
+              value={find}
+              ref={input}
+              onChange={(e) => search(e.target.value)}
+              placeholder="Search menu…"
+            />
+            <kbd>⌘ K</kbd>
           </div>
-        </header>
-        <main className="content">
-          <div className="crumb">
-            <i>
+          <nav>
+            <button
+              className={page === "Dashboard" ? "active" : ""}
+              onClick={() => go("Dashboard")}
+            >
               <LayoutDashboard />
-            </i>
-            <h1>{page}</h1>
-            <small>Home　 /　 {page}</small>
-            {canAdd && building === undefined && (
-              <button
-                className="primary"
-                onClick={() =>
-                  admin && kind === "course" ? build(null) : show(kind)
-                }
-              >
-                <Plus />
-                {kind === "message"
-                  ? "New message"
-                  : kind === "attendance"
-                    ? "Record attendance"
-                    : "Add " + kind}
-              </button>
-            )}
-            {people && admin && (
-              <button className="primary" onClick={() => show("account")}>
-                <Plus />
-                Add user
-              </button>
-            )}
-          </div>
-          {error && !modal && <p role="alert">{error}</p>}
-          {admin && page === "Courses" && building !== undefined ? (
-            <CourseBuilder
-              course={building}
-              users={users}
-              rows={rows}
-              busy={busy}
-              send={send}
-              cancel={() => {
-                build(undefined);
-                err("");
-              }}
-            />
-          ) : page === "Dashboard" ? (
-            dashboard
-          ) : page === "Website Studio" || page === "Blog posts" ? (
-            <Builder
-              key={page}
-              posts={page === "Blog posts"}
-              rows={rows}
-              update={update}
-            />
-          ) : page === "Teaching Studio" ? (
-            <Board />
-          ) : page === "Reports" || page === "Progress" ? (
-            reports
-          ) : page === "Settings" ? (
-            <div className="panel stack">
-              <h2>{me.name}</h2>
-              <p>
-                {me.email} · {me.role}
-              </p>
-              <p>
-                Calendar time zone ·{" "}
-                {loaded
-                  ? Intl.DateTimeFormat().resolvedOptions().timeZone
-                  : "…"}
-              </p>
-              <div className="row">
-                {admin && (
-                  <button onClick={() => go("Website Studio")}>
-                    Website settings
+              {tr("Dashboard")}
+            </button>
+            {sections.map(([label, Icon, groupPages], i) => {
+              const items = groupPages.filter((x) => matchMenu(x, label, find));
+              if (!items.length) return null;
+              let open = !!find || menu === label;
+              return (
+                <div key={label}>
+                  {i === 0 && (
+                    <h4>
+                      {admin
+                        ? "Academy operations"
+                        : teacher
+                          ? "Courses & content"
+                          : "My learning"}
+                    </h4>
+                  )}
+                  {i === 4 && <h4>Engagement & reports</h4>}
+                  <button
+                    aria-expanded={open}
+                    className={groupPages.includes(page) ? "active" : ""}
+                    onClick={() => group(open ? "" : label)}
+                  >
+                    <Icon />
+                    {tr(label)}
+                    <ChevronDown className={open ? "turn" : ""} />
                   </button>
+                  {open &&
+                    items.map((v) => (
+                      <button
+                        key={v}
+                        className={"sub " + (page === v ? "active" : "")}
+                        onClick={() => go(v)}
+                      >
+                        {tr(v)}
+                        {v === "Placement requests" && pending.length > 0 && (
+                          <b>{pending.length}</b>
+                        )}
+                      </button>
+                    ))}
+                </div>
+              );
+            })}
+          </nav>
+          <div className="user">
+            <i>{me.name[0]}</i>
+            <span>
+              {me.name}
+              <small>{me.role}</small>
+            </span>
+            <button
+              title="Sign out"
+              className="icon"
+              onClick={() => send({ action: "logout" })}
+            >
+              <LogOut />
+            </button>
+          </div>
+        </aside>
+        <div className="workspace">
+          <header className="toolbar">
+            <button
+              className="icon"
+              aria-label="Toggle navigation"
+              onClick={() =>
+                innerWidth <= 880 ? toggle(!mobile) : collapse(!hide)
+              }
+            >
+              <PanelLeft />
+            </button>
+            <span className="tag">Preview · test data only</span>
+            <div className="row">
+              <button
+                className="lang"
+                aria-label={tr("Language")}
+                onClick={() => {
+                  const next = lang === "ar" ? "en" : "ar";
+                  localStorage.setItem(storageKey, next);
+                  speak(next);
+                }}
+              >
+                {lang === "ar" ? "English" : "العربية"}
+              </button>
+              <a href="/" className="icon" title="Visit website">
+                <Globe />
+              </a>
+              <button
+                title="Refresh"
+                className="icon"
+                onClick={() => send()}
+                disabled={busy}
+              >
+                <RefreshCw />
+              </button>
+              <button
+                title="Notifications"
+                className="icon"
+                onClick={() => go("Notifications")}
+              >
+                <Bell />
+                {!!alerts.length && <b>{alerts.length}</b>}
+              </button>
+              <button
+                className="avatar"
+                title="Account"
+                onClick={() => go("Settings")}
+              >
+                {me.name[0]}
+              </button>
+            </div>
+          </header>
+          <main className="content">
+            <div className="crumb">
+              <i>
+                <LayoutDashboard />
+              </i>
+              <h1>{tr(page)}</h1>
+              <small>Home　 /　 {tr(page)}</small>
+              {canAdd && building === undefined && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    admin && kind === "course" ? build(null) : show(kind)
+                  }
+                >
+                  <Plus />
+                  {kind === "message"
+                    ? "New message"
+                    : kind === "attendance"
+                      ? "Record attendance"
+                      : "Add " + kind}
+                </button>
+              )}
+              {people && admin && (
+                <button className="primary" onClick={() => show("account")}>
+                  <Plus />
+                  Add user
+                </button>
+              )}
+            </div>
+            {error && !modal && <p role="alert">{error}</p>}
+            {admin && page === "Courses" && building !== undefined ? (
+              <CourseBuilder
+                course={building}
+                users={users}
+                rows={rows}
+                busy={busy}
+                send={send}
+                cancel={() => {
+                  build(undefined);
+                  err("");
+                }}
+              />
+            ) : page === "Dashboard" ? (
+              dashboard
+            ) : page === "Website Studio" || page === "Blog posts" ? (
+              <Builder
+                key={page}
+                posts={page === "Blog posts"}
+                rows={rows}
+                update={update}
+              />
+            ) : page === "Teaching Studio" ? (
+              <Board />
+            ) : page === "Reports" || page === "Progress" ? (
+              reports
+            ) : page === "Settings" ? (
+              <div className="panel stack">
+                <h2>{me.name}</h2>
+                <p>
+                  {me.email} · {me.role}
+                </p>
+                <p>
+                  Calendar time zone ·{" "}
+                  {loaded
+                    ? Intl.DateTimeFormat().resolvedOptions().timeZone
+                    : "…"}
+                </p>
+                <div className="row">
+                  {admin && (
+                    <button onClick={() => go("Website Studio")}>
+                      Website settings
+                    </button>
+                  )}
+                  <button onClick={() => send({ action: "logout" })}>
+                    <LogOut />
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            ) : page === "Roles & Permissions" ? (
+              <div className="panel stack">
+                <h2>
+                  <ShieldCheck /> Account access
+                </h2>
+                {sectionsForRoles.map(([k, v]) => (
+                  <div className="pair" key={k}>
+                    <b>
+                      {k} ·{" "}
+                      {users.filter((x) => x.role === k && x.enabled).length}
+                    </b>
+                    <span>{v}</span>
+                  </div>
+                ))}
+                <button onClick={() => go("Users")}>
+                  Manage active accounts
+                </button>
+                <div className="columns permission-grid">
+                  {(["teacher", "student"] as const).map((role) => {
+                    const rule = by("permissions").find((x) => x.ref === role);
+                    return (
+                      <Permissions
+                        key={rule?.id || role}
+                        role={role}
+                        rule={rule}
+                        send={send}
+                        busy={busy}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="panel stack">
+                <div className="row">
+                  <div className="search">
+                    <Search />
+                    <input
+                      placeholder={"Search " + page.toLowerCase()}
+                      value={query}
+                      onChange={(e) => filter(e.target.value)}
+                    />
+                  </div>
+                  {people && admin && (
+                    <>
+                      {!peopleRole && (
+                        <select
+                          aria-label="Filter role"
+                          value={peopleType}
+                          onChange={(e) => peopleFilter(e.target.value)}
+                        >
+                          <option value="">All roles</option>
+                          <option value="student">Student</option>
+                          <option value="teacher">Instructor</option>
+                          <option value="admin">Administrator</option>
+                        </select>
+                      )}
+                      <select
+                        aria-label="Account status"
+                        value={status}
+                        onChange={(e) => limit(e.target.value)}
+                      >
+                        <option value="">All statuses</option>
+                        <option>Active</option>
+                        <option>Disabled</option>
+                      </select>
+                      <button
+                        disabled={!directory.length}
+                        onClick={() =>
+                          csv(
+                            directory.map((x) => ({
+                              kind: x.role,
+                              title: x.name,
+                              status: x.enabled ? "Active" : "Disabled",
+                              email: x.email,
+                              id: x.id,
+                              author: "",
+                              created: "",
+                              updated: "",
+                            })),
+                            page,
+                          )
+                        }
+                      >
+                        <Download />
+                        Export CSV
+                      </button>
+                    </>
+                  )}
+                  {!people && (
+                    <>
+                      <select
+                        aria-label="Filter status"
+                        value={status}
+                        onChange={(e) => limit(e.target.value)}
+                      >
+                        <option value="">All statuses</option>
+                        {[...new Set(by(kind).map((x) => x.status))].map(
+                          (x) => (
+                            <option key={x}>{x}</option>
+                          ),
+                        )}
+                      </select>
+                      <button
+                        disabled={!list.length}
+                        onClick={() => csv(list, page)}
+                      >
+                        <Download />
+                        Export CSV
+                      </button>
+                    </>
+                  )}
+                </div>
+                {kind === "subscription" && student && (
+                  <b>Remaining class hours · {remaining.toFixed(1)}</b>
                 )}
-                <button onClick={() => send({ action: "logout" })}>
-                  <LogOut />
-                  Sign out
+                {kind === "order" && (
+                  <small>
+                    Manual verification only. No card is charged here.
+                  </small>
+                )}
+                {kind === "session" && loaded ? (
+                  <Calendar sessions={list} show={(r) => show("details", r)}>
+                    {table}
+                  </Calendar>
+                ) : (
+                  table
+                )}
+              </div>
+            )}
+          </main>
+        </div>
+        {modal && (
+          <div className="shade" onClick={() => dialog("")}>
+            <section
+              className={
+                "dialog " + (item?.kind === "certificate" ? "certificate" : "")
+              }
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="row between">
+                <h2>
+                  {modal === "details"
+                    ? item?.title
+                    : modal === "status"
+                      ? "Update status"
+                      : modal === "account"
+                        ? "New account"
+                        : modal === "grade"
+                          ? "Grade submission"
+                          : modal === "submission"
+                            ? "Submit answer"
+                            : modal === "editQuiz"
+                              ? translate(lang, "Edit questions")
+                              : modal[0].toUpperCase() + modal.slice(1)}
+                </h2>
+                <button
+                  className="icon"
+                  aria-label="Close"
+                  onClick={() => dialog("")}
+                >
+                  <X />
                 </button>
               </div>
-            </div>
-          ) : page === "Roles & Permissions" ? (
-            <div className="panel stack">
-              <h2>
-                <ShieldCheck /> Account access
-              </h2>
-              {sectionsForRoles.map(([k, v]) => (
-                <div className="pair" key={k}>
-                  <b>
-                    {k} ·{" "}
-                    {users.filter((x) => x.role === k && x.enabled).length}
-                  </b>
-                  <span>{v}</span>
-                </div>
-              ))}
-              <button onClick={() => go("Users")}>
-                Manage active accounts
-              </button>
-              <div className="columns permission-grid">
-                {(["teacher", "student"] as const).map((role) => {
-                  const rule = by("permissions").find((x) => x.ref === role);
-                  return (
-                    <Permissions
-                      key={rule?.id || role}
-                      role={role}
-                      rule={rule}
-                      send={send}
-                      busy={busy}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="panel stack">
-              <div className="row">
-                <div className="search">
-                  <Search />
-                  <input
-                    placeholder={"Search " + page.toLowerCase()}
-                    value={query}
-                    onChange={(e) => filter(e.target.value)}
-                  />
-                </div>
-                {people && admin && (
-                  <>
-                    {!peopleRole && (
-                      <select
-                        aria-label="Filter role"
-                        value={peopleType}
-                        onChange={(e) => peopleFilter(e.target.value)}
-                      >
-                        <option value="">All roles</option>
-                        <option value="student">Student</option>
-                        <option value="teacher">Instructor</option>
-                        <option value="admin">Administrator</option>
-                      </select>
-                    )}
-                    <select
-                      aria-label="Account status"
-                      value={status}
-                      onChange={(e) => limit(e.target.value)}
-                    >
-                      <option value="">All statuses</option>
-                      <option>Active</option>
-                      <option>Disabled</option>
-                    </select>
-                    <button
-                      disabled={!directory.length}
-                      onClick={() =>
-                        csv(
-                          directory.map((x) => ({
-                            kind: x.role,
-                            title: x.name,
-                            status: x.enabled ? "Active" : "Disabled",
-                            email: x.email,
-                            id: x.id,
+              {item?.kind === "certificate" && (
+                <img
+                  width="85"
+                  src="/v18/logo.png"
+                  alt="Arabic Light Academy"
+                />
+              )}
+              {error && <p role="alert">{error}</p>}
+              {modal === "profile" && person ? (
+                <Member
+                  person={person}
+                  admin={admin}
+                  rows={rows}
+                  show={(r) => show("details", r)}
+                  busy={busy}
+                  send={send}
+                  message={
+                    allowed("message") && person.id !== me.id && person.enabled
+                      ? () =>
+                          show("message", {
+                            id: person.id,
+                            kind: "recipient",
+                            title: person.name,
                             author: "",
                             created: "",
                             updated: "",
-                          })),
-                          page,
-                        )
-                      }
-                    >
-                      <Download />
-                      Export CSV
-                    </button>
-                  </>
-                )}
-                {!people && (
-                  <>
-                    <select
-                      aria-label="Filter status"
-                      value={status}
-                      onChange={(e) => limit(e.target.value)}
-                    >
-                      <option value="">All statuses</option>
-                      {[...new Set(by(kind).map((x) => x.status))].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                    <button
-                      disabled={!list.length}
-                      onClick={() => csv(list, page)}
-                    >
-                      <Download />
-                      Export CSV
-                    </button>
-                  </>
-                )}
-              </div>
-              {kind === "subscription" && student && (
-                <b>Remaining class hours · {remaining.toFixed(1)}</b>
-              )}
-              {kind === "order" && (
-                <small>
-                  Manual verification only. No card is charged here.
-                </small>
-              )}
-              {kind === "session" && loaded ? (
-                <Calendar sessions={list} show={(r) => show("details", r)}>
-                  {table}
-                </Calendar>
+                            status: "",
+                          })
+                      : undefined
+                  }
+                />
+              ) : modal === "details" && item ? (
+                details(item)
               ) : (
-                table
+                <Form
+                  key={modal}
+                  action={modal}
+                  record={item}
+                  data={d}
+                  send={send}
+                  busy={busy}
+                  role={peopleRole}
+                />
               )}
-            </div>
-          )}
-        </main>
+            </section>
+          </div>
+        )}
       </div>
-      {modal && (
-        <div className="shade" onClick={() => dialog("")}>
-          <section
-            className={
-              "dialog " + (item?.kind === "certificate" ? "certificate" : "")
-            }
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="row between">
-              <h2>
-                {modal === "details"
-                  ? item?.title
-                  : modal === "status"
-                    ? "Update status"
-                    : modal === "account"
-                      ? "New account"
-                      : modal === "grade"
-                        ? "Grade submission"
-                        : modal === "submission"
-                          ? "Submit answer"
-                          : modal[0].toUpperCase() + modal.slice(1)}
-              </h2>
-              <button
-                className="icon"
-                aria-label="Close"
-                onClick={() => dialog("")}
-              >
-                <X />
-              </button>
-            </div>
-            {item?.kind === "certificate" && (
-              <img width="85" src="/v18/logo.png" alt="Arabic Light Academy" />
-            )}
-            {error && <p role="alert">{error}</p>}
-            {modal === "profile" && person ? (
-              <Member
-                person={person}
-                admin={admin}
-                rows={rows}
-                show={(r) => show("details", r)}
-                busy={busy}
-                send={send}
-                message={
-                  allowed("message") && person.id !== me.id && person.enabled
-                    ? () =>
-                        show("message", {
-                          id: person.id,
-                          kind: "recipient",
-                          title: person.name,
-                          author: "",
-                          created: "",
-                          updated: "",
-                          status: "",
-                        })
-                    : undefined
-                }
-              />
-            ) : modal === "details" && item ? (
-              details(item)
-            ) : (
-              <Form
-                key={modal}
-                action={modal}
-                record={item}
-                data={d}
-                send={send}
-                busy={busy}
-                role={peopleRole}
-              />
-            )}
-          </section>
-        </div>
-      )}
-    </div>
+    </LangContext.Provider>
   );
 }
 function matchMenu(x: string, l: string, v: string) {
