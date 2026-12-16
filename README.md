@@ -46,3 +46,6 @@ Interactive local mode requires `ACADEMY_LOCAL=1`, a randomly generated `ACADEMY
 The API checks the session signature, token validity, active profile and role for every protected operation. A separate [domain module](lib/domain.ts) checks ownership and removes unrelated records from responses. PostgreSQL denies direct end-user writes and applies RLS to direct reads. Server commits use a single revision check inside a transaction. This snapshot design is intended for low-volume review. Replace it with scoped reads and writes before growing the data set. Private uploads are under 4 MB. Do not put real learner data in this deployment.
 
 For implementation details see [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Storage access control](https://supabase.com/docs/guides/storage/security/access-control), and [Vercel preview deployments](https://vercel.com/docs/deployments/environments).
+
+## Scheduling preview
+Open Class schedule → List → View → Request new time. Submit a future start and reason. Administrators review the ticket in Support. Refresh the schedule after a decision. See [verification](TEST_REPORT.md), [storage](DATABASE_SCHEMA.md) and [access controls](SECURITY.md).
