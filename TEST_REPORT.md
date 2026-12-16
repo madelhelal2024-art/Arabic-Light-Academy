@@ -4,6 +4,7 @@
 - `npm test`: 12 of 12 passed. The six earlier tests still pass. Six new tests in `tests/assessment.test.mjs` cover all eight question types, partial credit, Arabic marks, keys hidden from learners, legacy imported keys, written answers held for grading, time limits, opening dates, quiz edits locked after the first response, bulk enrollment, teacher reassignment with future sessions and a refused clash, lesson types, live start times and hidden units. Each test also checks that other teachers and students are refused.
 - Local HTTP smoke test against `next start` in local mode with throwaway passwords: admin built a course with an article, a live lesson and a hidden unit, enrolled the student in bulk, the teacher created a timed unit test with three question types, the student was refused before pressing start, then started, submitted and saw two lessons and no answer key. The essay held the result at Submitted until the teacher graded it 88. The teacher was refused bulk enrollment and teacher reassignment.
 - Not run: the Playwright browser suite. No Chromium is installed in this workspace. The existing browser tests were kept compatible (same labels for the first multiple-choice question and the course builder) but were not executed in this increment.
+- Vercel preview 1uto4zps0 (commit 0dd641a, preview target, built from GitHub) returned HTTP 200 for the login page and 401 for anonymous academy API access.
 - Not run: hosted login or write tests on the Vercel preview. Preview passwords were not read.
 
 # Verification · 16 December 2026
