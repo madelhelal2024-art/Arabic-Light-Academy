@@ -1,17 +1,26 @@
 "use client";
 import { useState } from "react";
+import { api } from "./api";
+import { useT } from "./i18n";
 import { ArrowDown, ArrowUp, Plus, Copy, BookOpen, Trash2 } from "lucide-react";
-import { programs, type Row, type User } from "../lib/domain";
+import { lessonModes, programs, type Row, type User } from "../lib/domain";
 
 type Lesson = Pick<
   Row,
   "title" | "status" | "mode" | "body" | "url" | "minutes" | "required"
 > &
-  Partial<Pick<Row, "id" | "updated" | "file">>;
-type Unit = { title: string; lessons: Lesson[] };
+  Partial<Pick<Row, "id" | "updated" | "file" | "start">>;
+type Unit = {
+  title: string;
+  body?: string;
+  hidden?: boolean;
+  lessons: Lesson[];
+};
 function organize(c: Row | null, rows: Row[]) {
-  const list: Unit[] = (c?.units || []).map((title) => ({
+  const list: Unit[] = (c?.units || []).map((title, i) => ({
     title,
+    body: c?.unitNotes?.[i] || "",
+    hidden: !!c?.unitHidden?.[i],
     lessons: [],
   }));
   const lessons = rows
@@ -19,8 +28,8 @@ function organize(c: Row | null, rows: Row[]) {
     .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
   for (const l of lessons) {
     if (!list.length) list.push({ title: "Curriculum", lessons: [] });
-    const { id, updated, title, body, url, file, minutes, status } = l;
-    const mode = ["Audio", "Video", "Link", "PDF"].includes(l.mode || "")
+    const { id, updated, title, body, url, file, minutes, status, start } = l;
+    const mode = lessonModes.includes(l.mode || "")
       ? l.mode
       : url
         ? "Link"
@@ -36,6 +45,7 @@ function organize(c: Row | null, rows: Row[]) {
       minutes,
       status,
       mode,
+      start,
     });
   }
   return list;
@@ -43,51 +53,63 @@ function organize(c: Row | null, rows: Row[]) {
 function ReadUnits({ units }: { units: Unit[] }) {
   return (
     <>
-      {units.map((unit, i) => (
-        <div className="box" key={i}>
-          <strong dir="auto">
-            {i + 1}. {unit.title}
-          </strong>
-          {unit.lessons.map((l, j) => (
-            <details key={j}>
-              <summary dir="auto">
-                {l.title} {l.required ? " · Required" : ""}{" "}
-                {l.minutes ? " · " + l.minutes + " min" : ""}{" "}
-                {l.status === "Draft" ? " · Draft" : ""}
-              </summary>
+      {units.map((unit, i) =>
+        unit.hidden && !unit.lessons.length ? null : (
+          <div className="box" key={i}>
+            <strong dir="auto">
+              {i + 1}. {unit.title}
+              {unit.hidden ? " · Hidden from learners" : ""}
+            </strong>
+            {unit.body && (
               <p dir="auto" className="pre">
-                {l.body}
+                {unit.body}
               </p>
-              {l.url && l.mode === "Video" && (
-                <video
-                  controls
-                  preload="none"
-                  style={{ width: "100%" }}
-                  src={l.url}
-                />
-              )}
-              {l.url && l.mode === "Audio" && (
-                <audio controls preload="none" src={l.url} />
-              )}
-              {l.url && l.url.startsWith("https://") && (
-                <a
-                  className="button"
-                  target="_blank"
-                  rel="noreferrer"
-                  href={l.url}
-                >
-                  Open {l.mode}
-                </a>
-              )}
-              {l.file && (
-                <a className="button" href={"/api/files/" + l.file}>
-                  Open attachment
-                </a>
-              )}
-            </details>
-          ))}
-        </div>
-      ))}
+            )}
+            {unit.lessons.map((l, j) => (
+              <details key={j}>
+                <summary dir="auto">
+                  {l.title} {l.required ? " · Required" : ""}{" "}
+                  {l.minutes ? " · " + l.minutes + " min" : ""}{" "}
+                  {l.status === "Draft" ? " · Draft" : ""}
+                  {l.mode && l.mode !== "Text" ? " · " + l.mode : ""}
+                  {l.mode === "Live" && l.start
+                    ? " · " + new Date(l.start).toLocaleString()
+                    : ""}
+                </summary>
+                <p dir="auto" className="pre">
+                  {l.body}
+                </p>
+                {l.url && l.mode === "Video" && (
+                  <video
+                    controls
+                    preload="none"
+                    style={{ width: "100%" }}
+                    src={l.url}
+                  />
+                )}
+                {l.url && l.mode === "Audio" && (
+                  <audio controls preload="none" src={l.url} />
+                )}
+                {l.url && l.url.startsWith("https://") && (
+                  <a
+                    className="button"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={l.url}
+                  >
+                    {l.mode === "Live" ? "Join live lesson" : "Open " + l.mode}
+                  </a>
+                )}
+                {l.file && (
+                  <a className="button" href={"/api/files/" + l.file}>
+                    Open attachment
+                  </a>
+                )}
+              </details>
+            ))}
+          </div>
+        ),
+      )}
     </>
   );
 }
@@ -174,7 +196,26 @@ export default function CourseBuilder({
   const [preview, toggle] = useState(false);
   const [student, enroll] = useState("");
   const [title, name] = useState(c?.title || "");
+  const [picked, pick] = useState<string[]>([]);
+  const [uploading, load] = useState("");
+  const [problem, fail] = useState("");
+  const t = useT();
   const active = users.filter((u) => u.enabled);
+  const roster = rows.filter(
+    (r) =>
+      c &&
+      r.kind === "enrollment" &&
+      r.course === c.id &&
+      r.status === "Active",
+  );
+  const studentName = (id?: string) =>
+    users.find((u) => u.id === id)?.name || "";
+  const localDate = (v?: string) => {
+    if (!v) return "";
+    const d = new Date(v);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  };
   function change(i: number, patch: Partial<Unit>) {
     set(units.map((u, k) => (k === i ? { ...u, ...patch } : u)));
   }
@@ -194,7 +235,16 @@ export default function CourseBuilder({
           action: "buildCourse",
           id: c?.id,
           updated: c?.updated,
-          units,
+          units: units.map((u) => ({
+            ...u,
+            lessons: u.lessons.map((l) => ({
+              ...l,
+              start:
+                l.mode === "Live" && l.start
+                  ? new Date(l.start).toISOString()
+                  : undefined,
+            })),
+          })),
           visibleQuizzes: enabled.filter((id) =>
             total.some(
               (l) =>
@@ -354,6 +404,25 @@ export default function CourseBuilder({
                 </button>
               )}
             </div>
+            <label>
+              {t("Unit description")} {t("(optional)")}
+              <textarea
+                dir="auto"
+                rows={2}
+                maxLength={2000}
+                value={u.body || ""}
+                onChange={(e) => change(i, { body: e.target.value })}
+              />
+            </label>
+            <label>
+              <input
+                style={{ width: "auto" }}
+                type="checkbox"
+                checked={!!u.hidden}
+                onChange={(e) => change(i, { hidden: e.target.checked })}
+              />{" "}
+              {t("Hide this unit from learners")}
+            </label>
             {lessons.map((l, j) => {
               const edit = (patch: Partial<Lesson>) =>
                 write(
@@ -414,8 +483,10 @@ export default function CourseBuilder({
                         value={l.mode}
                         onChange={(e) => edit({ mode: e.target.value })}
                       >
-                        {["Text", "Video", "Audio", "PDF", "Link"].map((x) => (
-                          <option key={x}>{x}</option>
+                        {lessonModes.map((x) => (
+                          <option key={x} value={x}>
+                            {t(x)}
+                          </option>
                         ))}
                       </select>
                     </label>
@@ -453,6 +524,51 @@ export default function CourseBuilder({
                         onChange={(e) => edit({ url: e.target.value })}
                       />
                     </label>
+                    {l.mode === "Live" && (
+                      <label>
+                        {t("Live start")}
+                        <input
+                          type="datetime-local"
+                          value={localDate(l.start)}
+                          onChange={(e) =>
+                            edit({
+                              start: e.target.value
+                                ? new Date(e.target.value).toISOString()
+                                : undefined,
+                            })
+                          }
+                        />
+                      </label>
+                    )}
+                    {!["Text", "Article", "Live"].includes(l.mode || "") && (
+                      <label>
+                        {t("Upload file")} {t("(optional)")}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/webp,image/png,application/pdf"
+                          onChange={async (e) => {
+                            const chosen = e.target.files?.[0];
+                            if (!chosen) return;
+                            const form = new FormData();
+                            form.append("file", chosen);
+                            load(i + "-" + j);
+                            fail("");
+                            try {
+                              edit({ file: (await api(form)).fileId });
+                            } catch (x: any) {
+                              fail(x.message);
+                            } finally {
+                              load("");
+                            }
+                          }}
+                        />
+                        {uploading === i + "-" + j
+                          ? "Uploading…"
+                          : l.file
+                            ? t("Uploaded file attached")
+                            : ""}
+                      </label>
+                    )}
                   </div>
                   <label>
                     <input
@@ -573,6 +689,79 @@ export default function CourseBuilder({
           />
         </section>
       )}
+      {c && (
+        <section className="box stack">
+          <h3>{t("Course roster")}</h3>
+          {roster.length ? (
+            roster.map((r) => (
+              <div className="row between" key={r.id}>
+                <span dir="auto">{studentName(r.student)}</span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Withdraw " +
+                          studentName(r.student) +
+                          " from this course?",
+                      )
+                    )
+                      send({ action: "status", id: r.id, status: "Withdrawn" });
+                  }}
+                >
+                  {t("Withdraw")}
+                </button>
+              </div>
+            ))
+          ) : (
+            <small>{t("No students enrolled yet.")}</small>
+          )}
+          {c.status === "Published" && (
+            <fieldset className="stack roster-pick">
+              <legend>{t("Add students to this course")}</legend>
+              {active
+                .filter(
+                  (u) =>
+                    u.role === "student" &&
+                    !roster.some((r) => r.student === u.id),
+                )
+                .map((u) => (
+                  <label key={u.id}>
+                    <input
+                      style={{ width: "auto" }}
+                      type="checkbox"
+                      checked={picked.includes(u.id)}
+                      onChange={(e) =>
+                        pick(
+                          e.target.checked
+                            ? [...picked, u.id]
+                            : picked.filter((x) => x !== u.id),
+                        )
+                      }
+                    />{" "}
+                    {u.name} · {u.email}
+                  </label>
+                ))}
+              <button
+                type="button"
+                disabled={busy || !picked.length}
+                onClick={async () => {
+                  await send({
+                    action: "enrollMany",
+                    course: c.id,
+                    students: picked,
+                  });
+                  pick([]);
+                }}
+              >
+                {t("Enroll selected")} ({picked.length})
+              </button>
+            </fieldset>
+          )}
+        </section>
+      )}
+      {problem && <p role="alert">{problem}</p>}
       <label>
         Enroll on publication
         <select value={student} onChange={(e) => enroll(e.target.value)}>

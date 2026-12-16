@@ -106,7 +106,39 @@ export async function POST(req: NextRequest) {
       s.rows.unshift(r);
     } else if (p.action === "account") {
       check(u.role === "admin");
+      // Check the course first, so a refused link never leaves an unused account.
+      const course = p.course
+        ? s.rows.find(
+            (r) =>
+              r.kind === "course" &&
+              r.id === p.course &&
+              r.status === "Published",
+          )
+        : undefined;
+      check(
+        !p.course || (course && ["student", "teacher"].includes(p.role)),
+        "Choose a published course for a student or teacher",
+        400,
+      );
       await createUser(s, p);
+      const created = s.users.at(-1)!;
+      if (course)
+        operate(
+          s,
+          u,
+          p.role === "student"
+            ? {
+                action: "create",
+                kind: "enrollment",
+                course: course.id,
+                student: created.id,
+              }
+            : {
+                action: "assignTeacher",
+                course: course.id,
+                teacher: created.id,
+              },
+        );
     } else if (["draft", "publication", "remove"].includes(p.action))
       savePage(s, u, p);
     else operate(s, u, p);

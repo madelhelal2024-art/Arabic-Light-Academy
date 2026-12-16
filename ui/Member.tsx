@@ -136,6 +136,54 @@ export default function Member({
             ))}
           </div>
           <h3>Courses · {courses.length}</h3>
+          {admin && person.enabled && (
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const course = String(
+                  new FormData(e.currentTarget).get("course"),
+                );
+                if (!course) return;
+                if (
+                  !learner &&
+                  !confirm(
+                    "Make " +
+                      person.name +
+                      " the instructor of this course? Its future classes move too.",
+                  )
+                )
+                  return;
+                send(
+                  learner
+                    ? { action: "enrollMany", course, students: [person.id] }
+                    : { action: "assignTeacher", course, teacher: person.id },
+                );
+              }}
+            >
+              <label>
+                {learner ? "Enroll in course" : "Assign as instructor"}
+                <select name="course" required defaultValue="">
+                  <option value="">Choose…</option>
+                  {rows
+                    .filter(
+                      (c) =>
+                        c.kind === "course" &&
+                        c.status === "Published" &&
+                        !courses.some((x) => x.id === c.id),
+                    )
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <button className="primary" disabled={busy}>
+                {learner ? "Enroll" : "Assign"}
+              </button>
+            </form>
+          )}
           {courses.map((c) => (
             <button key={c.id} className="entry" onClick={() => show(c)}>
               <BookOpen />
