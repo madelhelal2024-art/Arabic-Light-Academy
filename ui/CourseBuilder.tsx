@@ -5,7 +5,7 @@ import { programs, type Row, type User } from "../lib/domain";
 
 type Lesson = Pick<
   Row,
-  "title" | "status" | "mode" | "body" | "url" | "minutes"
+  "title" | "status" | "mode" | "body" | "url" | "minutes" | "required"
 > &
   Partial<Pick<Row, "id" | "updated" | "file">>;
 type Unit = { title: string; lessons: Lesson[] };
@@ -27,6 +27,7 @@ function organize(c: Row | null, rows: Row[]) {
         : "Text";
     (list[l.unitIndex ?? 0] || list[0]).lessons.push({
       id,
+      required: l.required,
       updated,
       title,
       body,
@@ -50,7 +51,8 @@ function ReadUnits({ units }: { units: Unit[] }) {
           {unit.lessons.map((l, j) => (
             <details key={j}>
               <summary dir="auto">
-                {l.title} {l.minutes ? " · " + l.minutes + " min" : ""}{" "}
+                {l.title} {l.required ? " · Required" : ""}{" "}
+                {l.minutes ? " · " + l.minutes + " min" : ""}{" "}
                 {l.status === "Draft" ? " · Draft" : ""}
               </summary>
               <p dir="auto" className="pre">
@@ -97,6 +99,14 @@ export function Outline({ course, lessons }: { course: Row; lessons: Row[] }) {
         <p className="pre" dir="auto">
           {course.goals}
         </p>
+      )}
+      {course.requirements && (
+        <div>
+          <strong>Prerequisites</strong>
+          <p className="pre" dir="auto">
+            {course.requirements}
+          </p>
+        </div>
       )}
       <ReadUnits units={organize(course, lessons)} />
     </>
@@ -155,6 +165,12 @@ export default function CourseBuilder({
   cancel: () => void;
 }) {
   const [units, set] = useState(() => organize(c, rows));
+  const quizzes = rows.filter(
+    (q) => c && q.kind === "quiz" && q.course === c.id && q.ref,
+  );
+  const [enabled, enable] = useState(() =>
+    quizzes.filter((q) => q.status === "Published").map((q) => q.id),
+  );
   const [preview, toggle] = useState(false);
   const [student, enroll] = useState("");
   const [title, name] = useState(c?.title || "");
@@ -179,6 +195,14 @@ export default function CourseBuilder({
           id: c?.id,
           updated: c?.updated,
           units,
+          visibleQuizzes: enabled.filter((id) =>
+            total.some(
+              (l) =>
+                l.id &&
+                l.status === "Published" &&
+                quizzes.some((q) => q.id === id && q.ref === l.id),
+            ),
+          ),
           status,
           student: status === "Published" ? student : "",
         });
@@ -261,6 +285,24 @@ export default function CourseBuilder({
           />
         </label>
         <label>
+          Course language
+          <input
+            name="language"
+            maxLength={80}
+            dir="auto"
+            defaultValue={c?.language}
+          />
+        </label>
+        <label>
+          Prerequisites
+          <textarea
+            name="requirements"
+            maxLength={2000}
+            dir="auto"
+            defaultValue={c?.requirements}
+          />
+        </label>
+        <label>
           Learning objectives
           <textarea
             name="goals"
@@ -273,7 +315,8 @@ export default function CourseBuilder({
       <div className="row between">
         <h2>Curriculum</h2>
         <span className="tag">
-          {units.length} units · {total.length} lessons ·{" "}
+          {units.length} units · {total.length} lessons · {quizzes.length}{" "}
+          quizzes · {total.filter((l) => l.status === "Draft").length} hidden ·{" "}
           {total.reduce((n, l) => n + (l.minutes || 0), 0)} min
         </span>
       </div>
@@ -281,7 +324,10 @@ export default function CourseBuilder({
         const lessons = u.lessons;
         const write = (lessons: Lesson[]) => change(i, { lessons });
         return (
-          <section key={i} className="box">
+          <details key={i} className="box" open={units.length <= 3 || !u.title}>
+            <summary dir="auto">
+              {i + 1}. {u.title || "New unit"} · {lessons.length} lessons
+            </summary>
             <div className="row">
               <label style={{ flex: 1 }}>
                 Unit {i + 1}
@@ -409,6 +455,68 @@ export default function CourseBuilder({
                     </label>
                   </div>
                   <label>
+                    <input
+                      style={{ width: "auto" }}
+                      type="checkbox"
+                      checked={!!l.required}
+                      onChange={(e) => edit({ required: e.target.checked })}
+                    />{" "}
+                    Required lesson
+                  </label>
+                  {l.id &&
+                    quizzes
+                      .filter((q) => q.ref === l.id)
+                      .map((q) => (
+                        <details className="box" key={q.id}>
+                          <summary dir="auto">
+                            {q.title} · {q.questions?.length || 0} questions
+                          </summary>
+                          {q.needsReview || !q.questions?.length ? (
+                            <p>Needs review · quiz unavailable</p>
+                          ) : (
+                            <label>
+                              <input
+                                style={{ width: "auto" }}
+                                type="checkbox"
+                                disabled={l.status !== "Published"}
+                                checked={
+                                  l.status === "Published" &&
+                                  enabled.includes(q.id)
+                                }
+                                onChange={(e) =>
+                                  enable(
+                                    e.target.checked
+                                      ? [...enabled, q.id]
+                                      : enabled.filter((id) => id !== q.id),
+                                  )
+                                }
+                              />{" "}
+                              Show in Quizzes when lesson is visible
+                            </label>
+                          )}
+                          {q.questions?.map((item, n) => (
+                            <div key={n} dir="auto">
+                              <strong>
+                                {n + 1}. {item.prompt}
+                              </strong>
+                              <ol>
+                                {item.options.map((answer, k) => (
+                                  <li key={k}>
+                                    {answer}{" "}
+                                    {rows.find(
+                                      (a) =>
+                                        a.kind === "quiz-key" && a.ref === q.id,
+                                    )?.correct?.[n] === k
+                                      ? "✓"
+                                      : ""}
+                                  </li>
+                                ))}
+                              </ol>
+                            </div>
+                          ))}
+                        </details>
+                      ))}
+                  <label>
                     Lesson content
                     <textarea
                       dir="auto"
@@ -439,7 +547,7 @@ export default function CourseBuilder({
                 Add lesson
               </button>
             </div>
-          </section>
+          </details>
         );
       })}
       <div className="row">
