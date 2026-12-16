@@ -4,16 +4,21 @@ import { view, operate, record } from "../lib/domain.ts";
 import { normalize } from "../lib/assessment.ts";
 
 function world() {
-  const users = ["admin", "teacher", "teacher", "student", "student", "student"].map(
-    (role, i) => ({
-      id: crypto.randomUUID(),
-      role,
-      name: "Test " + i,
-      email: "t" + i + "@academy.test",
-      enabled: true,
-      epoch: 1,
-    }),
-  );
+  const users = [
+    "admin",
+    "teacher",
+    "teacher",
+    "student",
+    "student",
+    "student",
+  ].map((role, i) => ({
+    id: crypto.randomUUID(),
+    role,
+    name: "Test " + i,
+    email: "t" + i + "@academy.test",
+    enabled: true,
+    epoch: 1,
+  }));
   const [admin, teacher, other, student, second, outsider] = users;
   const s = { version: 0, users, rows: [] };
   const run = (u, p) => operate(s, u, p);
@@ -27,16 +32,44 @@ function world() {
     title: "Assessment course",
   });
   create(admin, "enrollment", { course: course.id, student: student.id });
-  return { s, run, create, course, admin, teacher, other, student, second, outsider };
+  return {
+    s,
+    run,
+    create,
+    course,
+    admin,
+    teacher,
+    other,
+    student,
+    second,
+    outsider,
+  };
 }
 
 const mixed = [
   { type: "single", prompt: "Noun", options: ["كتاب", "يكتب"], correct: 0 },
-  { type: "multiple", prompt: "Verbs", options: ["ذهب", "قلم", "كتب"], correct: [0, 2], points: 2 },
+  {
+    type: "multiple",
+    prompt: "Verbs",
+    options: ["ذهب", "قلم", "كتب"],
+    correct: [0, 2],
+    points: 2,
+  },
   { type: "truefalse", prompt: "الشمس كوكب", correct: 1 },
   { type: "short", prompt: "Plural of كتاب", accepted: ["كُتُب"] },
-  { type: "fill", prompt: "ذهب ___ إلى ___", accepted: [["الولد"], ["المدرسة", "مدرسة"]] },
-  { type: "matching", prompt: "Match", pairs: [{ left: "باب", right: "door" }, { left: "قلم", right: "pen" }] },
+  {
+    type: "fill",
+    prompt: "ذهب ___ إلى ___",
+    accepted: [["الولد"], ["المدرسة", "مدرسة"]],
+  },
+  {
+    type: "matching",
+    prompt: "Match",
+    pairs: [
+      { left: "باب", right: "door" },
+      { left: "قلم", right: "pen" },
+    ],
+  },
   { type: "ordering", prompt: "Order", items: ["أنا", "أحب", "العربية"] },
 ];
 
@@ -54,16 +87,27 @@ test("Teachers author every question type and learners never receive the key", (
   assert.equal(quiz.questions.length, 7);
   assert.equal(quiz.mode, "Unit test");
   assert.equal(quiz.pass, 70);
-  for (const q of quiz.questions) assert(!("correct" in q) && !("accepted" in q) && !("pairs" in q));
+  for (const q of quiz.questions)
+    assert(!("correct" in q) && !("accepted" in q) && !("pairs" in q));
   const learner = view(w.s, w.student).rows;
   assert(learner.some((r) => r.id === quiz.id));
   assert(!learner.some((r) => r.kind === "quiz-key"));
   assert(view(w.s, w.teacher).rows.some((r) => r.kind === "quiz-key"));
   assert.throws(() =>
-    w.create(w.other, "quiz", { course: w.course.id, title: "X", body: "Y", questions: mixed }),
+    w.create(w.other, "quiz", {
+      course: w.course.id,
+      title: "X",
+      body: "Y",
+      questions: mixed,
+    }),
   );
   assert.throws(() =>
-    w.create(w.student, "quiz", { course: w.course.id, title: "X", body: "Y", questions: mixed }),
+    w.create(w.student, "quiz", {
+      course: w.course.id,
+      title: "X",
+      body: "Y",
+      questions: mixed,
+    }),
   );
   assert.throws(() =>
     w.create(w.teacher, "quiz", {
@@ -85,7 +129,9 @@ test("The server grades each type, gives partial credit and ignores Arabic marks
     pass: 60,
     reveal: true,
   });
-  const key = w.s.rows.find((r) => r.kind === "quiz-key" && r.ref === quiz.id).key;
+  const key = w.s.rows.find(
+    (r) => r.kind === "quiz-key" && r.ref === quiz.id,
+  ).key;
   const matching = key[5];
   const ordering = key[6];
   w.create(w.student, "submission", {
@@ -107,7 +153,11 @@ test("The server grades each type, gives partial credit and ignores Arabic marks
   assert.match(sub.level, /Passed/);
   assert.match(sub.body, /المدرسة/);
   assert.throws(
-    () => w.create(w.student, "submission", { ref: quiz.id, answers: [0, [0], 0, "x", ["a", "b"], matching, ordering] }),
+    () =>
+      w.create(w.student, "submission", {
+        ref: quiz.id,
+        answers: [0, [0], 0, "x", ["a", "b"], matching, ordering],
+      }),
     /Already submitted/,
   );
   assert.equal(normalize("الْكِتَابُ"), "الكتاب");
@@ -124,7 +174,10 @@ test("Written answers wait for the teacher, and legacy keys still grade", () => 
       { type: "essay", prompt: "Describe your day", points: 4 },
     ],
   });
-  w.create(w.student, "submission", { ref: quiz.id, answers: [1, "ذهبت إلى المدرسة"] });
+  w.create(w.student, "submission", {
+    ref: quiz.id,
+    answers: [1, "ذهبت إلى المدرسة"],
+  });
   const sub = w.s.rows.find((r) => r.kind === "submission");
   assert.equal(sub.status, "Submitted");
   assert.equal(sub.score, undefined);
@@ -137,11 +190,16 @@ test("Written answers wait for the teacher, and legacy keys still grade", () => 
     body: "Pick",
     questions: [{ prompt: "Noun", options: ["كتاب", "يكتب"], correct: 0 }],
   });
-  const keyRow = w.s.rows.find((r) => r.kind === "quiz-key" && r.ref === legacy.id);
+  const keyRow = w.s.rows.find(
+    (r) => r.kind === "quiz-key" && r.ref === legacy.id,
+  );
   assert.deepEqual(keyRow.correct, [0]);
   delete keyRow.key; // imported drafts only carry `correct`
   w.create(w.student, "submission", { ref: legacy.id, answers: [0] });
-  assert.equal(w.s.rows.find((r) => r.kind === "submission" && r.ref === legacy.id).score, 100);
+  assert.equal(
+    w.s.rows.find((r) => r.kind === "submission" && r.ref === legacy.id).score,
+    100,
+  );
 });
 
 test("Time limits, opening dates and quiz edits are enforced on the server", () => {
@@ -153,13 +211,19 @@ test("Time limits, opening dates and quiz edits are enforced on the server", () 
     minutes: 10,
     questions: [{ prompt: "Pick", options: ["أ", "ب"], correct: 0 }],
   });
-  assert.throws(() => w.create(w.student, "submission", { ref: quiz.id, answers: [0] }), /Start the quiz/);
+  assert.throws(
+    () => w.create(w.student, "submission", { ref: quiz.id, answers: [0] }),
+    /Start the quiz/,
+  );
   assert.throws(() => w.run(w.outsider, { action: "startQuiz", id: quiz.id }));
   w.run(w.student, { action: "startQuiz", id: quiz.id });
   const attempt = w.s.rows.find((r) => r.kind === "attempt");
   assert(view(w.s, w.student).rows.some((r) => r.id === attempt.id));
   attempt.start = new Date(Date.now() - 13 * 60000).toISOString();
-  assert.throws(() => w.create(w.student, "submission", { ref: quiz.id, answers: [0] }), /Time limit/);
+  assert.throws(
+    () => w.create(w.student, "submission", { ref: quiz.id, answers: [0] }),
+    /Time limit/,
+  );
 
   const later = w.create(w.teacher, "quiz", {
     course: w.course.id,
@@ -168,7 +232,10 @@ test("Time limits, opening dates and quiz edits are enforced on the server", () 
     start: new Date(Date.now() + 86400000).toISOString(),
     questions: [{ prompt: "Pick", options: ["أ", "ب"], correct: 0 }],
   });
-  assert.throws(() => w.create(w.student, "submission", { ref: later.id, answers: [0] }), /Not open yet/);
+  assert.throws(
+    () => w.create(w.student, "submission", { ref: later.id, answers: [0] }),
+    /Not open yet/,
+  );
 
   w.run(w.teacher, {
     action: "editQuiz",
@@ -177,9 +244,18 @@ test("Time limits, opening dates and quiz edits are enforced on the server", () 
     body: "Edited",
     questions: [{ type: "truefalse", prompt: "صح؟", correct: 0 }],
   });
-  assert.equal(w.s.rows.find((r) => r.id === later.id).questions[0].type, "truefalse");
+  assert.equal(
+    w.s.rows.find((r) => r.id === later.id).questions[0].type,
+    "truefalse",
+  );
   assert.throws(() =>
-    w.run(w.other, { action: "editQuiz", id: later.id, title: "X", body: "Y", questions: mixed }),
+    w.run(w.other, {
+      action: "editQuiz",
+      id: later.id,
+      title: "X",
+      body: "Y",
+      questions: mixed,
+    }),
   );
   const open = w.create(w.teacher, "quiz", {
     course: w.course.id,
@@ -189,7 +265,14 @@ test("Time limits, opening dates and quiz edits are enforced on the server", () 
   });
   w.create(w.student, "submission", { ref: open.id, answers: [0] });
   assert.throws(
-    () => w.run(w.teacher, { action: "editQuiz", id: open.id, title: "X", body: "Y", questions: mixed }),
+    () =>
+      w.run(w.teacher, {
+        action: "editQuiz",
+        id: open.id,
+        title: "X",
+        body: "Y",
+        questions: mixed,
+      }),
     /Responses exist/,
   );
 });
@@ -197,7 +280,11 @@ test("Time limits, opening dates and quiz edits are enforced on the server", () 
 test("Admins enroll many students and reassign teachers with their future sessions", () => {
   const w = world();
   assert.throws(() =>
-    w.run(w.teacher, { action: "enrollMany", course: w.course.id, students: [w.second.id] }),
+    w.run(w.teacher, {
+      action: "enrollMany",
+      course: w.course.id,
+      students: [w.second.id],
+    }),
   );
   w.run(w.admin, {
     action: "enrollMany",
@@ -205,11 +292,18 @@ test("Admins enroll many students and reassign teachers with their future sessio
     students: [w.student.id, w.second.id, w.outsider.id],
   });
   const active = w.s.rows.filter(
-    (r) => r.kind === "enrollment" && r.course === w.course.id && r.status === "Active",
+    (r) =>
+      r.kind === "enrollment" &&
+      r.course === w.course.id &&
+      r.status === "Active",
   );
   assert.equal(active.length, 3);
   assert.throws(() =>
-    w.run(w.admin, { action: "enrollMany", course: w.course.id, students: [w.teacher.id] }),
+    w.run(w.admin, {
+      action: "enrollMany",
+      course: w.course.id,
+      students: [w.teacher.id],
+    }),
   );
   const start = new Date(Date.now() + 2 * 86400000);
   const session = w.create(w.teacher, "session", {
@@ -219,9 +313,17 @@ test("Admins enroll many students and reassign teachers with their future sessio
     end: new Date(start.getTime() + 3600000).toISOString(),
   });
   assert.throws(() =>
-    w.run(w.teacher, { action: "assignTeacher", course: w.course.id, teacher: w.other.id }),
+    w.run(w.teacher, {
+      action: "assignTeacher",
+      course: w.course.id,
+      teacher: w.other.id,
+    }),
   );
-  w.run(w.admin, { action: "assignTeacher", course: w.course.id, teacher: w.other.id });
+  w.run(w.admin, {
+    action: "assignTeacher",
+    course: w.course.id,
+    teacher: w.other.id,
+  });
   assert.equal(w.s.rows.find((r) => r.id === w.course.id).teacher, w.other.id);
   assert.equal(w.s.rows.find((r) => r.id === session.id).teacher, w.other.id);
   assert(view(w.s, w.other).rows.some((r) => r.id === session.id));
@@ -242,7 +344,12 @@ test("Admins enroll many students and reassign teachers with their future sessio
     }),
   );
   assert.throws(
-    () => w.run(w.admin, { action: "assignTeacher", course: w.course.id, teacher: w.teacher.id }),
+    () =>
+      w.run(w.admin, {
+        action: "assignTeacher",
+        course: w.course.id,
+        teacher: w.teacher.id,
+      }),
     /Teacher already has a session/,
   );
 });
@@ -261,7 +368,20 @@ test("Course builder keeps lesson types, live times and hidden units", () => {
       ...extra,
     });
   assert.throws(
-    () => build([{ title: "U1", lessons: [{ title: "Live", mode: "Live", status: "Published", url: "https://meet.example.test/x" }] }]),
+    () =>
+      build([
+        {
+          title: "U1",
+          lessons: [
+            {
+              title: "Live",
+              mode: "Live",
+              status: "Published",
+              url: "https://meet.example.test/x",
+            },
+          ],
+        },
+      ]),
     /meeting link and start time/,
   );
   build([
@@ -269,25 +389,51 @@ test("Course builder keeps lesson types, live times and hidden units", () => {
       title: "U1",
       body: "Introduction",
       lessons: [
-        { title: "Slides", mode: "Presentation", status: "Published", url: "https://example.test/deck" },
-        { title: "Live", mode: "Live", status: "Published", url: "https://meet.example.test/x", start: "2027-01-10T10:00:00Z" },
+        {
+          title: "Slides",
+          mode: "Presentation",
+          status: "Published",
+          url: "https://example.test/deck",
+        },
+        {
+          title: "Live",
+          mode: "Live",
+          status: "Published",
+          url: "https://meet.example.test/x",
+          start: "2027-01-10T10:00:00Z",
+        },
       ],
     },
     {
       title: "U2",
       hidden: true,
-      lessons: [{ title: "Later", mode: "Article", status: "Published", body: "نص" }],
+      lessons: [
+        { title: "Later", mode: "Article", status: "Published", body: "نص" },
+      ],
     },
   ]);
-  const built = w.s.rows.find((r) => r.kind === "course" && r.title === "Built");
+  const built = w.s.rows.find(
+    (r) => r.kind === "course" && r.title === "Built",
+  );
   assert.deepEqual(built.unitHidden, [false, true]);
   assert.deepEqual(built.unitNotes, ["Introduction", ""]);
-  w.run(w.admin, { action: "enrollMany", course: built.id, students: [w.student.id] });
-  const seen = view(w.s, w.student).rows.filter((r) => r.kind === "lesson" && r.course === built.id);
+  w.run(w.admin, {
+    action: "enrollMany",
+    course: built.id,
+    students: [w.student.id],
+  });
+  const seen = view(w.s, w.student).rows.filter(
+    (r) => r.kind === "lesson" && r.course === built.id,
+  );
   assert.deepEqual(seen.map((r) => r.title).sort(), ["Live", "Slides"]);
-  assert.equal(seen.find((r) => r.title === "Live").start, "2027-01-10T10:00:00.000Z");
   assert.equal(
-    view(w.s, w.teacher).rows.filter((r) => r.kind === "lesson" && r.course === built.id).length,
+    seen.find((r) => r.title === "Live").start,
+    "2027-01-10T10:00:00.000Z",
+  );
+  assert.equal(
+    view(w.s, w.teacher).rows.filter(
+      (r) => r.kind === "lesson" && r.course === built.id,
+    ).length,
     3,
   );
 });

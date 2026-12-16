@@ -84,8 +84,7 @@ export function prepareQuestions(input: unknown) {
     const type: QuestionType = q.type ?? "single";
     check(questionTypes.includes(type), "Choose a question type", 400);
     const prompt = text(q.prompt, 1000);
-    const points =
-      q.points == null || q.points === "" ? 1 : Number(q.points);
+    const points = q.points == null || q.points === "" ? 1 : Number(q.points);
     check(
       Number.isFinite(points) && points >= 0.5 && points <= 100,
       "Points must be between 0.5 and 100",
@@ -109,7 +108,9 @@ export function prepareQuestions(input: unknown) {
           400,
         );
         const marks = [
-          ...new Set<number>(q.correct.map((v: unknown) => index(v, options.length))),
+          ...new Set<number>(
+            q.correct.map((v: unknown) => index(v, options.length)),
+          ),
         ].sort((a, b) => a - b);
         key.push(marks);
       }
@@ -139,7 +140,11 @@ export function prepareQuestions(input: unknown) {
       const left = unique(q.pairs.map((p: any) => text(p?.left, 200)));
       const right = unique(q.pairs.map((p: any) => text(p?.right, 200)));
       const order = shuffled(right.length);
-      questions.push({ ...base, items: left, options: order.map((i) => right[i]) });
+      questions.push({
+        ...base,
+        items: left,
+        options: order.map((i) => right[i]),
+      });
       key.push(left.map((_, i) => order.indexOf(i)));
     } else if (type === "ordering") {
       check(
@@ -160,7 +165,10 @@ export function prepareQuestions(input: unknown) {
 }
 
 export function normalize(v: string, ignoreMarks = true) {
-  let t = v.normalize("NFC").replace(/\u0640/g, "").toLowerCase();
+  let t = v
+    .normalize("NFC")
+    .replace(/\u0640/g, "")
+    .toLowerCase();
   if (ignoreMarks) t = t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "");
   return t
     .replace(/\s+/g, " ")
@@ -170,17 +178,22 @@ export function normalize(v: string, ignoreMarks = true) {
 function answerText(q: Question, a: unknown) {
   const type = q.type ?? "single";
   if (type === "single" || type === "truefalse") return q.options[a as number];
-  if (type === "multiple") return (a as number[]).map((i) => q.options[i]).join(" · ");
+  if (type === "multiple")
+    return (a as number[]).map((i) => q.options[i]).join(" · ");
   if (type === "matching")
-    return q.items!.map((l, i) => l + " → " + q.options[(a as number[])[i]]).join(" · ");
-  if (type === "ordering") return (a as number[]).map((i) => q.options[i]).join(" → ");
+    return q
+      .items!.map((l, i) => l + " → " + q.options[(a as number[])[i]])
+      .join(" · ");
+  if (type === "ordering")
+    return (a as number[]).map((i) => q.options[i]).join(" → ");
   if (type === "fill") return (a as string[]).join(" · ");
   return String(a);
 }
 function keyText(q: Question, k: KeyEntry) {
   const type = q.type ?? "single";
   if (type === "short") return (k as string[]).join(" / ");
-  if (type === "fill") return (k as string[][]).map((x) => x.join(" / ")).join(" · ");
+  if (type === "fill")
+    return (k as string[][]).map((x) => x.join(" / ")).join(" · ");
   if (type === "essay") return "";
   return answerText(q, k);
 }
@@ -192,11 +205,7 @@ export function gradeAnswers(
   answers: unknown,
   { ignoreMarks = true, reveal = false } = {},
 ) {
-  check(
-    key?.length === questions.length,
-    "Quiz key unavailable",
-    409,
-  );
+  check(key?.length === questions.length, "Quiz key unavailable", 409);
   check(
     Array.isArray(answers) && answers.length === questions.length,
     "Complete every question",
@@ -223,19 +232,25 @@ export function gradeAnswers(
         "Choose at least one answer",
         400,
       );
-      const picked = [...new Set(a.map((v) => index(v, q.options.length)))].sort(
-        (x, y) => x - y,
-      );
+      const picked = [
+        ...new Set(a.map((v) => index(v, q.options.length))),
+      ].sort((x, y) => x - y);
       check(picked.length === a.length, "Invalid answer", 400);
       part = JSON.stringify(picked) === JSON.stringify(k) ? 1 : 0;
     } else if (type === "short") {
       const v = text(a, 300, "Answer every question");
-      part = (k as string[]).some((x) => normalize(x, ignoreMarks) === normalize(v, ignoreMarks))
+      part = (k as string[]).some(
+        (x) => normalize(x, ignoreMarks) === normalize(v, ignoreMarks),
+      )
         ? 1
         : 0;
     } else if (type === "fill") {
       const list = k as string[][];
-      check(Array.isArray(a) && a.length === list.length, "Fill every blank", 400);
+      check(
+        Array.isArray(a) && a.length === list.length,
+        "Fill every blank",
+        400,
+      );
       const hits = list.filter((alts, n) =>
         alts.some(
           (x) =>
@@ -246,9 +261,17 @@ export function gradeAnswers(
       part = hits / list.length;
     } else if (type === "matching" || type === "ordering") {
       const size = type === "matching" ? q.items!.length : q.options.length;
-      check(Array.isArray(a) && a.length === size, "Complete every question", 400);
+      check(
+        Array.isArray(a) && a.length === size,
+        "Complete every question",
+        400,
+      );
       const picked = a.map((v) => index(v, q.options.length));
-      check(new Set(picked).size === picked.length, "Use each answer once", 400);
+      check(
+        new Set(picked).size === picked.length,
+        "Use each answer once",
+        400,
+      );
       part = picked.filter((v, n) => v === (k as number[])[n]).length / size;
     } else {
       text(a, 8000, "Answer every question");
@@ -259,7 +282,13 @@ export function gradeAnswers(
       if (part === 1) correctCount++;
     }
     const mark =
-      type === "essay" ? "✎ Needs review" : part === 1 ? "✓" : part > 0 ? "◐" : "✗";
+      type === "essay"
+        ? "✎ Needs review"
+        : part === 1
+          ? "✓"
+          : part > 0
+            ? "◐"
+            : "✗";
     let line = i + 1 + ". " + q.prompt + "\n" + answerText(q, a) + "\n" + mark;
     if (reveal && type !== "essay" && part < 1) line += " · " + keyText(q, k);
     lines.push(line);

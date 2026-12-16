@@ -269,7 +269,9 @@ export function view(s: State, u: User) {
       if (r.kind === "quiz-key") return teacher;
       if (r.kind === "enrollment")
         return r.status === "Active" && (teacher || r.student === u.id);
-      if (["submission", "attendance", "evaluation", "attempt"].includes(r.kind))
+      if (
+        ["submission", "attendance", "evaluation", "attempt"].includes(r.kind)
+      )
         return teacher
           ? peers.has(r.student!) && enrolled(s, r.course, r.student)
           : r.student === u.id;
@@ -313,7 +315,10 @@ function hiddenUnit(s: State, r: Row): boolean {
         : undefined;
   if (!lesson || lesson.unitIndex == null) return false;
   const c = s.rows.find((x) => x.kind === "course" && x.id === lesson.course);
-  return !!c?.unitHidden?.[lesson.unitIndex] || (r !== lesson && lesson.status === "Draft");
+  return (
+    !!c?.unitHidden?.[lesson.unitIndex] ||
+    (r !== lesson && lesson.status === "Draft")
+  );
 }
 export function record(
   kind: string,
@@ -437,7 +442,9 @@ export function operate(s: State, u: User, p: any) {
   if (p.action === "enrollMany") {
     check(admin);
     check(
-      Array.isArray(p.students) && p.students.length >= 1 && p.students.length <= 200,
+      Array.isArray(p.students) &&
+        p.students.length >= 1 &&
+        p.students.length <= 200,
       "Choose 1 to 200 students",
       400,
     );
@@ -500,7 +507,12 @@ export function operate(s: State, u: User, p: any) {
     const old = s.rows.find((r) => r.kind === "quiz-key" && r.ref === a.id);
     const keyProps = { key, correct: legacyKey(questions, key) };
     if (old) patch(old, keyProps);
-    else add("quiz-key", a.title, "Private", { ref: a.id, course: a.course, ...keyProps });
+    else
+      add("quiz-key", a.title, "Private", {
+        ref: a.id,
+        course: a.course,
+        ...keyProps,
+      });
     return;
   }
   if (p.action === "buildCourse") {
@@ -935,8 +947,7 @@ export function operate(s: State, u: User, p: any) {
         );
         check(started, "Start the quiz first", 409);
         check(
-          Date.now() <=
-            Date.parse(started.start!) + (a.minutes + 2) * 60000,
+          Date.now() <= Date.parse(started.start!) + (a.minutes + 2) * 60000,
           "Time limit passed",
           409,
         );
@@ -958,10 +969,20 @@ export function operate(s: State, u: User, p: any) {
             ? " · Passed"
             : " · Not passed";
       const level = result.manual
-        ? "Auto-graded " + result.earned + " of " + result.automatic +
+        ? "Auto-graded " +
+          result.earned +
+          " of " +
+          result.automatic +
           " points · written answers need review"
-        : result.correctCount + " of " + a.questions.length + " correct · " +
-          result.earned + "/" + result.total + " points" + verdict;
+        : result.correctCount +
+          " of " +
+          a.questions.length +
+          " correct · " +
+          result.earned +
+          "/" +
+          result.total +
+          " points" +
+          verdict;
       add(k, a.title, result.manual ? "Submitted" : "Graded", {
         ref: a.id,
         course: a.course,
@@ -971,10 +992,15 @@ export function operate(s: State, u: User, p: any) {
         level,
       });
       if (!result.manual)
-        notify(u.id, "Quiz result · " + a.title, result.score + "/100" + verdict);
+        notify(
+          u.id,
+          "Quiz result · " + a.title,
+          result.score + "/100" + verdict,
+        );
       notify(
         find(a.course!, "course").teacher!,
-        (result.manual ? "Quiz needs grading · " : "Quiz completed · ") + a.title,
+        (result.manual ? "Quiz needs grading · " : "Quiz completed · ") +
+          a.title,
       );
       return;
     }
@@ -1133,7 +1159,11 @@ export function operate(s: State, u: User, p: any) {
   if (k === "quiz" && p.questions !== undefined) {
     const { questions, key } = prepareQuestions(p.questions);
     const lesson = p.lesson ? find(p.lesson, "lesson") : undefined;
-    check(!lesson || lesson.course === course, "Choose a lesson from this course", 400);
+    check(
+      !lesson || lesson.course === course,
+      "Choose a lesson from this course",
+      400,
+    );
     const quiz = add("quiz", title(), "Published", {
       course,
       body: str(p.body, 8000, true),
@@ -1177,7 +1207,8 @@ export const lessonModes = [
   "Live",
 ];
 function quizSettings(p: any): Partial<Row> {
-  const minutes = p.minutes == null || p.minutes === "" ? 0 : num(p.minutes, 600);
+  const minutes =
+    p.minutes == null || p.minutes === "" ? 0 : num(p.minutes, 600);
   const pass = p.pass == null || p.pass === "" ? undefined : num(p.pass, 100);
   return {
     mode: p.mode ? choice(p.mode, examModes) : "Quiz",
