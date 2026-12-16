@@ -1222,3 +1222,4 @@ canvas {
 .course-builder textarea {line-height:1.7}
 .course-builder h2 svg {vertical-align:middle}
 .course-builder summary {cursor:pointer;font-weight:600;padding-block:10px;overflow-wrap:anywhere}
+.course-builder .tag {white-space:normal;overflow-wrap:anywhere}
