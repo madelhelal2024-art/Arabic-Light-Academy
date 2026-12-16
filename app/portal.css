@@ -1216,3 +1216,8 @@ canvas {
     height: 17px;
   }
 }
+.course-builder .columns>* {min-width:0}
+.course-builder .row label {min-width:140px}
+.course-builder .box {background:var(--paper,white)}
+.course-builder textarea {line-height:1.7}
+.course-builder h2 svg {vertical-align:middle}

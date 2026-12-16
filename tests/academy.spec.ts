@@ -875,3 +875,52 @@ const state=await (await learner.request.get("/api/academy")).json()
 expect(state.rows.find((x:any)=>x.id===lesson.id).start).toContain("2096-01-03")
 await learner.close()
 })
+
+test("Admin course builder preserves drafts and publishes to enrolled learners", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  await page
+    .getByRole("button", { name: "Learning Content", exact: true })
+    .click();
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Courses", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Add course", exact: true }).click();
+  const form = page.locator(".course-builder");
+  await form.getByLabel("Course title").fill("My Arabic course");
+  await form.getByLabel("Instructor").selectOption({ index: 1 });
+  await form.getByText("Add unit").click();
+  await form.getByLabel("Unit 1").fill("Unit one");
+  await form.getByText("Add lesson").click();
+  await form.getByLabel("Lesson title").fill("Greetings");
+  await form.getByLabel("Lesson content").fill("مَرْحَبًا");
+  await form.getByText("Save draft").click();
+  const row = page.getByRole("row").filter({ hasText: "My Arabic course" });
+  await expect(row).toContainText("Draft");
+  await page.reload();
+  await row.getByText("Build").click();
+  await expect(form.getByLabel("Lesson content")).toHaveValue("مَرْحَبًا");
+  await form
+    .getByLabel("Enroll on publication")
+    .selectOption({ label: "Demo Learner" });
+  await form.getByText("Publish course").click();
+  await expect(row).toContainText("Published");
+  const learner = await browser.newPage({ baseURL: base });
+  await sign(learner, "student");
+  await act(learner, { action: "buildCourse" }, 403);
+  await learner
+    .getByRole("button", { name: "Courses", exact: true })
+    .first()
+    .click();
+  await learner
+    .getByRole("row")
+    .filter({ hasText: "My Arabic course" })
+    .getByText("View")
+    .click();
+  await learner.getByText("Greetings", { exact: true }).click();
+  await expect(learner.getByText("مَرْحَبًا", { exact: true })).toBeVisible();
+  await learner.close();
+});

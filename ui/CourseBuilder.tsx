@@ -1,0 +1,511 @@
+"use client";
+import { useState } from "react";
+import { ArrowDown, ArrowUp, Plus, Copy, BookOpen, Trash2 } from "lucide-react";
+import { programs, type Row, type User } from "../lib/domain";
+
+type Lesson = Pick<
+  Row,
+  "title" | "status" | "mode" | "body" | "url" | "minutes"
+> &
+  Partial<Pick<Row, "id" | "updated" | "file">>;
+type Unit = { title: string; lessons: Lesson[] };
+function organize(c: Row | null, rows: Row[]) {
+  const list: Unit[] = (c?.units || []).map((title) => ({
+    title,
+    lessons: [],
+  }));
+  const lessons = rows
+    .filter((l) => l.kind === "lesson" && l.course === c?.id)
+    .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
+  for (const l of lessons) {
+    if (!list.length) list.push({ title: "Curriculum", lessons: [] });
+    const { id, updated, title, body, url, file, minutes, status } = l;
+    const mode = ["Audio", "Video", "Link", "PDF"].includes(l.mode || "")
+      ? l.mode
+      : url
+        ? "Link"
+        : "Text";
+    (list[l.unitIndex ?? 0] || list[0]).lessons.push({
+      id,
+      updated,
+      title,
+      body,
+      url,
+      file,
+      minutes,
+      status,
+      mode,
+    });
+  }
+  return list;
+}
+function ReadUnits({ units }: { units: Unit[] }) {
+  return (
+    <>
+      {units.map((unit, i) => (
+        <div className="box" key={i}>
+          <strong dir="auto">
+            {i + 1}. {unit.title}
+          </strong>
+          {unit.lessons.map((l, j) => (
+            <details key={j}>
+              <summary dir="auto">
+                {l.title} {l.minutes ? " · " + l.minutes + " min" : ""}{" "}
+                {l.status === "Draft" ? " · Draft" : ""}
+              </summary>
+              <p dir="auto" className="pre">
+                {l.body}
+              </p>
+              {l.url && l.mode === "Video" && (
+                <video
+                  controls
+                  preload="none"
+                  style={{ width: "100%" }}
+                  src={l.url}
+                />
+              )}
+              {l.url && l.mode === "Audio" && (
+                <audio controls preload="none" src={l.url} />
+              )}
+              {l.url && l.url.startsWith("https://") && (
+                <a
+                  className="button"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={l.url}
+                >
+                  Open {l.mode}
+                </a>
+              )}
+              {l.file && (
+                <a className="button" href={"/api/files/" + l.file}>
+                  Open attachment
+                </a>
+              )}
+            </details>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+export function Outline({ course, lessons }: { course: Row; lessons: Row[] }) {
+  return (
+    <>
+      {course.titleAr && <h3 dir="rtl">{course.titleAr}</h3>}
+      {course.goals && (
+        <p className="pre" dir="auto">
+          {course.goals}
+        </p>
+      )}
+      <ReadUnits units={organize(course, lessons)} />
+    </>
+  );
+}
+function move<T>(items: T[], i: number, j: number) {
+  const list = [...items];
+  list.splice(j, 0, ...list.splice(i, 1));
+  return list;
+}
+function Order({
+  i,
+  count,
+  onMove,
+}: {
+  i: number;
+  count: number;
+  onMove: (to: number) => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        className="icon"
+        title="Move up"
+        disabled={i === 0}
+        onClick={() => onMove(i - 1)}
+      >
+        <ArrowUp />
+      </button>
+      <button
+        type="button"
+        className="icon"
+        title="Move down"
+        disabled={i === count - 1}
+        onClick={() => onMove(i + 1)}
+      >
+        <ArrowDown />
+      </button>
+    </>
+  );
+}
+export default function CourseBuilder({
+  course: c,
+  rows,
+  users,
+  busy,
+  send,
+  cancel,
+}: {
+  course: Row | null;
+  rows: Row[];
+  users: Omit<User, "epoch">[];
+  busy: boolean;
+  send: (p: any) => Promise<void>;
+  cancel: () => void;
+}) {
+  const [units, set] = useState(() => organize(c, rows));
+  const [preview, toggle] = useState(false);
+  const [student, enroll] = useState("");
+  const [title, name] = useState(c?.title || "");
+  const active = users.filter((u) => u.enabled);
+  function change(i: number, patch: Partial<Unit>) {
+    set(units.map((u, k) => (k === i ? { ...u, ...patch } : u)));
+  }
+  const total = units.flatMap((u) => u.lessons);
+  return (
+    <form
+      className="panel stack course-builder"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.currentTarget));
+        const status = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+          "value",
+        );
+        if (!status) return;
+        send({
+          ...data,
+          action: "buildCourse",
+          id: c?.id,
+          updated: c?.updated,
+          units,
+          status,
+          student: status === "Published" ? student : "",
+        });
+      }}
+    >
+      <div className="row between">
+        <h2>
+          <BookOpen /> Course Builder
+        </h2>
+        <button type="button" onClick={cancel}>
+          Back to courses
+        </button>
+      </div>
+      <div className="columns">
+        <label>
+          Course title
+          <input
+            name="title"
+            dir="auto"
+            maxLength={160}
+            value={title}
+            required
+            onChange={(e) => name(e.target.value)}
+          />
+        </label>
+        <label>
+          Arabic title
+          <input
+            name="titleAr"
+            dir="rtl"
+            defaultValue={c?.titleAr}
+            maxLength={160}
+          />
+        </label>
+        <label>
+          Program
+          <select name="program" defaultValue={c?.program}>
+            {programs.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Level
+          <input
+            name="level"
+            defaultValue={c?.level}
+            dir="auto"
+            maxLength={90}
+          />
+        </label>
+        <label>
+          Instructor
+          <select required name="teacher" defaultValue={c?.teacher || ""}>
+            <option value="">Select instructor</option>
+            {active
+              .filter((u) => u.role === "teacher")
+              .map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label>
+          Delivery
+          <select name="mode" defaultValue={c?.mode}>
+            {["Live", "Self-paced", "Hybrid"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Description
+          <textarea
+            name="body"
+            dir="auto"
+            defaultValue={c?.body}
+            maxLength={8000}
+          />
+        </label>
+        <label>
+          Learning objectives
+          <textarea
+            name="goals"
+            dir="auto"
+            defaultValue={c?.goals}
+            maxLength={1500}
+          />
+        </label>
+      </div>
+      <div className="row between">
+        <h2>Curriculum</h2>
+        <span className="tag">
+          {units.length} units · {total.length} lessons ·{" "}
+          {total.reduce((n, l) => n + (l.minutes || 0), 0)} min
+        </span>
+      </div>
+      {units.map((u, i) => {
+        const lessons = u.lessons;
+        const write = (lessons: Lesson[]) => change(i, { lessons });
+        return (
+          <section key={i} className="box">
+            <div className="row">
+              <label style={{ flex: 1 }}>
+                Unit {i + 1}
+                <input
+                  required
+                  dir="auto"
+                  value={u.title}
+                  onChange={(e) => change(i, { title: e.target.value })}
+                />
+              </label>
+              <Order
+                i={i}
+                count={units.length}
+                onMove={(to) => set(move(units, i, to))}
+              />
+              {!lessons.length && (
+                <button
+                  type="button"
+                  className="icon"
+                  title="Remove empty unit"
+                  onClick={() => set(units.filter((_, k) => k !== i))}
+                >
+                  <Trash2 />
+                </button>
+              )}
+            </div>
+            {lessons.map((l, j) => {
+              const edit = (patch: Partial<Lesson>) =>
+                write(
+                  lessons.map((v, k) => (k === j ? { ...v, ...patch } : v)),
+                );
+              return (
+                <div className="box" key={j}>
+                  <div className="row">
+                    <label style={{ flex: 1 }}>
+                      Lesson title
+                      <input
+                        required
+                        dir="auto"
+                        value={l.title}
+                        onChange={(e) => edit({ title: e.target.value })}
+                      />
+                    </label>
+                    <Order
+                      i={j}
+                      count={lessons.length}
+                      onMove={(to) => write(move(lessons, j, to))}
+                    />
+                    <button
+                      type="button"
+                      className="icon"
+                      title="Duplicate lesson"
+                      onClick={() =>
+                        write([
+                          ...lessons,
+                          {
+                            ...l,
+                            id: undefined,
+                            updated: undefined,
+                            file: undefined,
+                            title: l.title + " (copy)",
+                            status: "Draft",
+                          },
+                        ])
+                      }
+                    >
+                      <Copy />
+                    </button>
+                    {!l.id && (
+                      <button
+                        type="button"
+                        className="icon"
+                        title="Remove new lesson"
+                        onClick={() => write(lessons.filter((_, k) => k !== j))}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
+                  </div>
+                  <div className="columns">
+                    <label>
+                      Content type
+                      <select
+                        value={l.mode}
+                        onChange={(e) => edit({ mode: e.target.value })}
+                      >
+                        {["Text", "Video", "Audio", "PDF", "Link"].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Duration in minutes
+                      <input
+                        type="number"
+                        min={0}
+                        max={1440}
+                        value={l.minutes ?? 0}
+                        onChange={(e) =>
+                          edit({ minutes: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Visibility
+                      <select
+                        value={l.status}
+                        onChange={(e) => edit({ status: e.target.value })}
+                      >
+                        <option value="Published">
+                          Visible on publication
+                        </option>
+                        <option value="Draft">Hidden</option>
+                      </select>
+                    </label>
+                    <label>
+                      Media URL
+                      <input
+                        dir="ltr"
+                        type="url"
+                        placeholder="https://"
+                        value={l.url || ""}
+                        onChange={(e) => edit({ url: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    Lesson content
+                    <textarea
+                      dir="auto"
+                      maxLength={8000}
+                      value={l.body || ""}
+                      onChange={(e) => edit({ body: e.target.value })}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  write([
+                    ...lessons,
+                    {
+                      title: "",
+                      mode: "Text",
+                      minutes: 0,
+                      status: "Published",
+                    },
+                  ])
+                }
+              >
+                <Plus />
+                Add lesson
+              </button>
+            </div>
+          </section>
+        );
+      })}
+      <div className="row">
+        <button
+          type="button"
+          onClick={() => set([...units, { title: "", lessons: [] }])}
+        >
+          <Plus />
+          Add unit
+        </button>
+        <button type="button" onClick={() => toggle(!preview)}>
+          {preview ? "Close preview" : "Preview curriculum"}
+        </button>
+      </div>
+      {preview && (
+        <section className="stack">
+          <h3 dir="auto">{title}</h3>
+          <ReadUnits
+            units={units.map((u) => ({
+              ...u,
+              lessons: u.lessons.filter((l) => l.status === "Published"),
+            }))}
+          />
+        </section>
+      )}
+      <label>
+        Enroll on publication
+        <select value={student} onChange={(e) => enroll(e.target.value)}>
+          <option value="">No additional enrollment</option>
+          {active
+            .filter(
+              (u) =>
+                u.role === "student" &&
+                !rows.some(
+                  (r) =>
+                    r.kind === "enrollment" &&
+                    r.course === c?.id &&
+                    r.student === u.id &&
+                    r.status === "Active",
+                ),
+            )
+            .map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+        </select>
+      </label>
+      <div className="row">
+        <button className="primary" disabled={busy} value="Published">
+          {c?.status === "Published" ? "Save changes" : "Publish course"}
+        </button>
+        <button
+          disabled={busy || !!student}
+          value="Draft"
+          onClick={(e) => {
+            if (
+              c?.status === "Published" &&
+              !confirm("Hide this course from all learners and instructors?")
+            )
+              e.preventDefault();
+          }}
+        >
+          {c?.status === "Published" ? "Unpublish" : "Save draft"}
+        </button>
+      </div>
+    </form>
+  );
+}
