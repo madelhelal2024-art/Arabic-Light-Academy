@@ -8,7 +8,14 @@ export type User = {
   hash?: string;
   epoch: number;
 };
-export type Question = { prompt: string; options: string[] };
+import {
+  examModes,
+  gradeAnswers,
+  prepareQuestions,
+  type KeyEntry,
+  type Question,
+} from "./assessment.ts";
+export type { Question } from "./assessment.ts";
 export type Row = {
   id: string;
   kind: string;
@@ -41,6 +48,13 @@ export type Row = {
   blocked?: string[];
   questions?: Question[];
   correct?: number[];
+  key?: KeyEntry[];
+  pass?: number;
+  reveal?: boolean;
+  shuffle?: boolean;
+  exact?: boolean;
+  unitNotes?: string[];
+  unitHidden?: boolean[];
   series?: string;
   units?: string[];
   unitIndex?: number;
@@ -255,7 +269,7 @@ export function view(s: State, u: User) {
       if (r.kind === "quiz-key") return teacher;
       if (r.kind === "enrollment")
         return r.status === "Active" && (teacher || r.student === u.id);
-      if (["submission", "attendance", "evaluation"].includes(r.kind))
+      if (["submission", "attendance", "evaluation", "attempt"].includes(r.kind))
         return teacher
           ? peers.has(r.student!) && enrolled(s, r.course, r.student)
           : r.student === u.id;
@@ -268,7 +282,7 @@ export function view(s: State, u: User) {
           "session",
           "announcement",
         ].includes(r.kind) &&
-        (teacher || r.status !== "Draft")
+        (teacher || (r.status !== "Draft" && !hiddenUnit(s, r)))
       );
     })
     .map((r) =>
@@ -288,6 +302,18 @@ export function view(s: State, u: User) {
     blocked: restrictions(s, u.role),
     version: s.version,
   };
+}
+// A lesson in a hidden unit, and a quiz linked to such a lesson, stay with staff.
+function hiddenUnit(s: State, r: Row): boolean {
+  const lesson =
+    r.kind === "lesson"
+      ? r
+      : r.ref
+        ? s.rows.find((x) => x.kind === "lesson" && x.id === r.ref)
+        : undefined;
+  if (!lesson || lesson.unitIndex == null) return false;
+  const c = s.rows.find((x) => x.kind === "course" && x.id === lesson.course);
+  return !!c?.unitHidden?.[lesson.unitIndex] || (r !== lesson && lesson.status === "Draft");
 }
 export function record(
   kind: string,
@@ -391,6 +417,92 @@ export function operate(s: State, u: User, p: any) {
     check(item.author === u.id || admin);
     return item.id;
   };
+  const attach = (id: unknown, keep?: string) => {
+    check(typeof id === "string", "Invalid file", 400);
+    if (id === keep) return id;
+    const item = find(id, "file");
+    check(item.author === u.id || admin);
+    return item.id;
+  };
+  if (p.action === "assignTeacher") {
+    check(admin);
+    const c = find(p.course, "course"),
+      next = account(p.teacher, "teacher").id;
+    if (c.teacher === next) return;
+    moveSessions(s, c, next);
+    patch(c, { teacher: next });
+    notify(next, "Course assigned · " + c.title);
+    return;
+  }
+  if (p.action === "enrollMany") {
+    check(admin);
+    check(
+      Array.isArray(p.students) && p.students.length >= 1 && p.students.length <= 200,
+      "Choose 1 to 200 students",
+      400,
+    );
+    const ids = [...new Set(p.students as unknown[])];
+    for (const id of ids)
+      if (!enrolled(s, p.course, id as string))
+        operate(s, u, {
+          action: "create",
+          kind: "enrollment",
+          course: p.course,
+          student: id,
+        });
+    return;
+  }
+  if (p.action === "startQuiz") {
+    check(student);
+    const a = find(p.id, "quiz");
+    check(
+      a.status === "Published" && active(s, u, a.course) && !hiddenUnit(s, a),
+    );
+    check(!a.start || Date.parse(a.start) <= Date.now(), "Not open yet", 409);
+    check(!a.end || Date.parse(a.end) > Date.now(), "Due date passed", 409);
+    check(
+      !s.rows.some(
+        (x) => x.kind === "submission" && x.ref === a.id && x.student === u.id,
+      ),
+      "Already submitted",
+      409,
+    );
+    if (
+      !s.rows.some(
+        (x) => x.kind === "attempt" && x.ref === a.id && x.student === u.id,
+      )
+    )
+      add("attempt", a.title, "Started", {
+        ref: a.id,
+        course: a.course,
+        student: u.id,
+        start: new Date().toISOString(),
+      });
+    return;
+  }
+  if (p.action === "editQuiz") {
+    const a = find(p.id, "quiz");
+    check(admin || (teacher && active(s, u, a.course)));
+    ensureAllowed(s, u, "quiz");
+    check(
+      !s.rows.some((x) => x.kind === "submission" && x.ref === a.id),
+      "Responses exist. Create a new quiz instead.",
+      409,
+    );
+    const { questions, key } = prepareQuestions(p.questions);
+    patch(a, {
+      title: title(),
+      body: str(p.body, 8000, true),
+      questions,
+      needsReview: false,
+      ...quizSettings(p),
+    });
+    const old = s.rows.find((r) => r.kind === "quiz-key" && r.ref === a.id);
+    const keyProps = { key, correct: legacyKey(questions, key) };
+    if (old) patch(old, keyProps);
+    else add("quiz-key", a.title, "Private", { ref: a.id, course: a.course, ...keyProps });
+    return;
+  }
   if (p.action === "buildCourse") {
     check(admin);
     const old = p.id ? find(p.id, "course") : undefined;
@@ -418,7 +530,9 @@ export function operate(s: State, u: User, p: any) {
       (r) => old && r.kind === "lesson" && r.course === old.id,
     );
     const pending = new Set(previous.map((r) => r.id));
-    const units: string[] = [];
+    const units: string[] = [],
+      unitNotes: string[] = [],
+      unitHidden: boolean[] = [];
     const lessons: {
       existing?: Row;
       props: Partial<Row> & { title: string; status: string };
@@ -426,6 +540,8 @@ export function operate(s: State, u: User, p: any) {
     for (const unit of p.units) {
       const unitIndex = units.length;
       units.push(str(unit.title, 160, true));
+      unitNotes.push(str(unit.body, 2000));
+      unitHidden.push(unit.hidden === true);
       check(Array.isArray(unit.lessons), "Invalid lessons", 400);
       for (const l of unit.lessons) {
         const existing = previous.find((x) => x.id === l.id);
@@ -437,16 +553,23 @@ export function operate(s: State, u: User, p: any) {
           "Lesson changed. Refresh before editing.",
           409,
         );
-        const mode = choice(l.mode, ["Text", "Video", "Audio", "PDF", "Link"]);
+        const mode = choice(l.mode, lessonModes);
         const url = safeUrl(l.url, false);
         const body = str(l.body, 8000);
         const visibility = choice(l.status, ["Published", "Draft"]);
+        const file = l.file ? attach(l.file, existing?.file) : "";
+        const start = l.start ? date(l.start) : undefined;
         check(
           status === "Draft" ||
             visibility === "Draft" ||
-            !!existing?.file ||
-            (mode === "Text" ? !!body : !!url),
-          "Add lesson text or a media link before publishing.",
+            (["Text", "Article"].includes(mode)
+              ? !!body
+              : mode === "Live"
+                ? !!url && !!start
+                : !!url || !!file),
+          mode === "Live"
+            ? "Add the meeting link and start time before publishing."
+            : "Add lesson text or a media link before publishing.",
           400,
         );
         lessons.push({
@@ -461,6 +584,8 @@ export function operate(s: State, u: User, p: any) {
             mode,
             minutes: num(l.minutes ?? 0, 1440),
             required: l.required === true,
+            file,
+            start,
           },
         });
       }
@@ -470,9 +595,17 @@ export function operate(s: State, u: User, p: any) {
       "Existing lessons must be retained. Hide them instead.",
       409,
     );
+    const teacherChange = !!old && old.teacher !== fields.teacher;
+    if (teacherChange) moveSessions(s, old!, fields.teacher);
     const c = old
-      ? patch(old, { ...fields, units })
-      : add("course", fields.title, status, { ...fields, units });
+      ? patch(old, { ...fields, units, unitNotes, unitHidden })
+      : add("course", fields.title, status, {
+          ...fields,
+          units,
+          unitNotes,
+          unitHidden,
+        });
+    if (teacherChange) notify(fields.teacher, "Course assigned · " + c.title);
     for (const { existing, props } of lessons) {
       if (existing) patch(existing, props);
       else add("lesson", props.title, props.status, { ...props, course: c.id });
@@ -603,6 +736,7 @@ export function operate(s: State, u: User, p: any) {
       placement: ["New", "Contacted", "Assessed", "Closed"],
       contact: ["New", "Replied", "Closed"],
       course: ["Published", "Draft", "Archived"],
+      quiz: ["Published", "Draft"],
       book: ["Published", "Draft", "Archived"],
       enrollment: ["Active", "Withdrawn"],
       session: ["Scheduled", "Completed", "Cancelled"],
@@ -792,40 +926,56 @@ export function operate(s: State, u: User, p: any) {
       "Already submitted",
       409,
     );
+    check(!hiddenUnit(s, a), "Access denied", 403);
+    check(!a.start || Date.parse(a.start) <= Date.now(), "Not open yet", 409);
     if (a.kind === "quiz" && a.questions?.length) {
-      const key = s.rows.find(
+      if (a.minutes) {
+        const started = s.rows.find(
+          (x) => x.kind === "attempt" && x.ref === a.id && x.student === u.id,
+        );
+        check(started, "Start the quiz first", 409);
+        check(
+          Date.now() <=
+            Date.parse(started.start!) + (a.minutes + 2) * 60000,
+          "Time limit passed",
+          409,
+        );
+        patch(started, { status: "Finished" });
+      }
+      const keyRow = s.rows.find(
         (r) => r.kind === "quiz-key" && r.ref === a.id,
-      )?.correct;
-      check(key?.length === a.questions.length, "Quiz key unavailable", 409);
-      check(
-        Array.isArray(p.answers) && p.answers.length === a.questions.length,
-        "Complete every question",
-        400,
       );
-      let count = 0;
-      const response = a.questions
-        .map((q, i) => {
-          const n = p.answers[i];
-          check(
-            Number.isInteger(n) && n >= 0 && n < q.options.length,
-            "Invalid answer",
-            400,
-          );
-          if (n === key[i]) count++;
-          return i + 1 + ". " + q.prompt + "\n" + q.options[n];
-        })
-        .join("\n\n");
-      const score = Math.round((count * 100) / a.questions.length);
-      add(k, a.title, "Graded", {
+      const result = gradeAnswers(
+        a.questions,
+        (keyRow?.key ?? keyRow?.correct) as KeyEntry[],
+        p.answers,
+        { ignoreMarks: !a.exact, reveal: !!a.reveal },
+      );
+      const verdict =
+        a.pass == null || result.manual
+          ? ""
+          : result.score >= a.pass
+            ? " · Passed"
+            : " · Not passed";
+      const level = result.manual
+        ? "Auto-graded " + result.earned + " of " + result.automatic +
+          " points · written answers need review"
+        : result.correctCount + " of " + a.questions.length + " correct · " +
+          result.earned + "/" + result.total + " points" + verdict;
+      add(k, a.title, result.manual ? "Submitted" : "Graded", {
         ref: a.id,
         course: a.course,
-        body: response,
+        body: result.body,
         student: u.id,
-        score,
-        level: count + " of " + a.questions.length + " correct",
+        score: result.manual ? undefined : result.score,
+        level,
       });
-      notify(u.id, "Quiz result · " + a.title, score + "/100");
-      notify(find(a.course!, "course").teacher!, "Quiz completed · " + a.title);
+      if (!result.manual)
+        notify(u.id, "Quiz result · " + a.title, result.score + "/100" + verdict);
+      notify(
+        find(a.course!, "course").teacher!,
+        (result.manual ? "Quiz needs grading · " : "Quiz completed · ") + a.title,
+      );
       return;
     }
     add(k, a.title, "Submitted", {
@@ -981,47 +1131,23 @@ export function operate(s: State, u: User, p: any) {
     return;
   }
   if (k === "quiz" && p.questions !== undefined) {
-    check(
-      Array.isArray(p.questions) &&
-        p.questions.length >= 1 &&
-        p.questions.length <= 20,
-      "Use 1 to 20 questions",
-      400,
-    );
-    const correct: number[] = [];
-    const questions: Question[] = p.questions.map((q: any) => {
-      check(
-        q &&
-          Array.isArray(q.options) &&
-          q.options.length >= 2 &&
-          q.options.length <= 5,
-        "Use 2 to 5 answers",
-        400,
-      );
-      const options = q.options.map((v: unknown) => str(v, 240, true));
-      check(
-        new Set(options).size === options.length,
-        "Options must be unique",
-        400,
-      );
-      check(
-        Number.isInteger(q.correct) &&
-          q.correct >= 0 &&
-          q.correct < options.length,
-        "Choose the correct answer",
-        400,
-      );
-      correct.push(q.correct);
-      return { prompt: str(q.prompt, 500, true), options };
-    });
+    const { questions, key } = prepareQuestions(p.questions);
+    const lesson = p.lesson ? find(p.lesson, "lesson") : undefined;
+    check(!lesson || lesson.course === course, "Choose a lesson from this course", 400);
     const quiz = add("quiz", title(), "Published", {
       course,
       body: str(p.body, 8000, true),
       questions,
-      end: p.end ? date(p.end) : undefined,
+      ref: lesson?.id,
+      ...quizSettings(p),
     });
     // Keep keys in an independent record outside student RLS and API views.
-    add("quiz-key", quiz.title, "Private", { ref: quiz.id, course, correct });
+    add("quiz-key", quiz.title, "Private", {
+      ref: quiz.id,
+      course,
+      key,
+      correct: legacyKey(questions, key),
+    });
     return;
   }
   if (
@@ -1037,6 +1163,54 @@ export function operate(s: State, u: User, p: any) {
     return;
   }
   throw new Failure("Unsupported operation");
+}
+export const lessonModes = [
+  "Text",
+  "Article",
+  "Video",
+  "Audio",
+  "PDF",
+  "Presentation",
+  "File",
+  "Link",
+  "Interactive",
+  "Live",
+];
+function quizSettings(p: any): Partial<Row> {
+  const minutes = p.minutes == null || p.minutes === "" ? 0 : num(p.minutes, 600);
+  const pass = p.pass == null || p.pass === "" ? undefined : num(p.pass, 100);
+  return {
+    mode: p.mode ? choice(p.mode, examModes) : "Quiz",
+    minutes,
+    pass,
+    reveal: p.reveal === true,
+    shuffle: p.shuffle === true,
+    exact: p.exact === true,
+    start: p.start ? date(p.start) : undefined,
+    end: p.end ? date(p.end) : undefined,
+  };
+}
+// Older quizzes and imports read `correct`; keep it filled when every question is single choice.
+function legacyKey(questions: Question[], key: KeyEntry[]) {
+  return questions.every((q) => (q.type ?? "single") === "single")
+    ? (key as number[])
+    : undefined;
+}
+// Hand a course to another teacher, with its future lessons, refusing overlaps.
+function moveSessions(s: State, c: Row, teacher: string) {
+  const now = new Date().toISOString();
+  for (const r of s.rows) {
+    if (
+      r.kind !== "session" ||
+      r.course !== c.id ||
+      r.status !== "Scheduled" ||
+      r.start! < now
+    )
+      continue;
+    const moved = { ...r, teacher };
+    conflicts(s, moved, r.id);
+    r.teacher = teacher;
+  }
 }
 function overlap(a: Row, b: Row) {
   return a.start! < b.end! && a.end! > b.start!;
