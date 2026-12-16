@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { programs, type User, type Row, type Role } from "../lib/domain";
 import { api } from "./api";
+import CourseBuilder, { Outline } from "./CourseBuilder";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -562,6 +563,7 @@ function Form({
   );
 }
 export default function Portal({ initial }: { initial: Data }) {
+  const [building, build] = useState<Row | null | undefined>();
   const [d, update] = useState(initial),
     [page, setPage] = useState("Dashboard"),
     [hide, collapse] = useState(false),
@@ -722,6 +724,7 @@ export default function Portal({ initial }: { initial: Data }) {
         label = decodeURIComponent(location.hash.slice(1));
       } catch {}
       let g = sections.find((a) => a[2].includes(label));
+      build(undefined);
       setPage(g ? label : "Dashboard");
       group(g?.[0] || "");
       toggle(false);
@@ -768,6 +771,11 @@ export default function Portal({ initial }: { initial: Data }) {
         return;
       }
       update(data);
+      if (p?.action === "buildCourse") {
+        build(undefined);
+        filter("");
+        limit("");
+      }
       dialog("");
     } catch (e: any) {
       err(e.message);
@@ -783,6 +791,12 @@ export default function Portal({ initial }: { initial: Data }) {
           <span className="tag">{r.kind}</span>
           <span className={"tag " + r.status}>{r.status}</span>
         </div>
+        {r.kind === "course" && (
+          <Outline
+            course={r}
+            lessons={by("lesson").filter((l) => l.course === r.id)}
+          />
+        )}
         {r.body && (
           <p className="pre" dir="auto">
             {r.body}
@@ -1265,6 +1279,17 @@ export default function Portal({ initial }: { initial: Data }) {
                 <td>{loaded ? dt(r.start || r.updated) : ""}</td>
                 <td>
                   <button onClick={() => show("details", r)}>View</button>
+                  {admin && r.kind === "course" && (
+                    <button
+                      onClick={() => {
+                        err("");
+                        build(r);
+                        window.scrollTo(0, 0);
+                      }}
+                    >
+                      Build
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -1416,8 +1441,13 @@ export default function Portal({ initial }: { initial: Data }) {
             </i>
             <h1>{page}</h1>
             <small>Home　 /　 {page}</small>
-            {canAdd && (
-              <button className="primary" onClick={() => show(kind)}>
+            {canAdd && building === undefined && (
+              <button
+                className="primary"
+                onClick={() =>
+                  admin && kind === "course" ? build(null) : show(kind)
+                }
+              >
                 <Plus />
                 {kind === "message"
                   ? "New message"
@@ -1434,7 +1464,19 @@ export default function Portal({ initial }: { initial: Data }) {
             )}
           </div>
           {error && !modal && <p role="alert">{error}</p>}
-          {page === "Dashboard" ? (
+          {admin && page === "Courses" && building !== undefined ? (
+            <CourseBuilder
+              course={building}
+              users={users}
+              rows={rows}
+              busy={busy}
+              send={send}
+              cancel={() => {
+                build(undefined);
+                err("");
+              }}
+            />
+          ) : page === "Dashboard" ? (
             dashboard
           ) : page === "Website Studio" || page === "Blog posts" ? (
             <Builder

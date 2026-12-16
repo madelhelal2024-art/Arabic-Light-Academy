@@ -42,6 +42,12 @@ export type Row = {
   questions?: Question[];
   correct?: number[];
   series?: string;
+  units?: string[];
+  unitIndex?: number;
+  position?: number;
+  minutes?: number;
+  titleAr?: string;
+  goals?: string;
 };
 export type State = { version: number; users: User[]; rows: Row[] };
 export const programs = [
@@ -380,6 +386,100 @@ export function operate(s: State, u: User, p: any) {
     check(item.author === u.id || admin);
     return item.id;
   };
+  if (p.action === "buildCourse") {
+    check(admin);
+    const old = p.id ? find(p.id, "course") : undefined;
+    check(
+      !old || p.updated === old.updated,
+      "Course changed. Refresh before editing.",
+      409,
+    );
+    const status = choice(p.status, ["Draft", "Published"]);
+    const fields = {
+      title: title(),
+      body: body(),
+      titleAr: str(p.titleAr, 160),
+      goals: str(p.goals, 1500),
+      teacher: account(p.teacher, "teacher").id,
+      program: choice(p.program, programs),
+      level: str(p.level, 90),
+      mode: choice(p.mode, ["Live", "Self-paced", "Hybrid"]),
+      status,
+    };
+    check(Array.isArray(p.units), "Invalid units", 400);
+    const previous = s.rows.filter(
+      (r) => old && r.kind === "lesson" && r.course === old.id,
+    );
+    const pending = new Set(previous.map((r) => r.id));
+    const units: string[] = [];
+    const lessons: {
+      existing?: Row;
+      props: Partial<Row> & { title: string; status: string };
+    }[] = [];
+    for (const unit of p.units) {
+      const unitIndex = units.length;
+      units.push(str(unit.title, 160, true));
+      check(Array.isArray(unit.lessons), "Invalid lessons", 400);
+      for (const l of unit.lessons) {
+        const existing = previous.find((x) => x.id === l.id);
+        check(
+          !l.id ||
+            (existing &&
+              pending.delete(l.id) &&
+              l.updated === existing.updated),
+          "Lesson changed. Refresh before editing.",
+          409,
+        );
+        const mode = choice(l.mode, ["Text", "Video", "Audio", "PDF", "Link"]);
+        const url = safeUrl(l.url, false);
+        const body = str(l.body, 8000);
+        const visibility = choice(l.status, ["Published", "Draft"]);
+        check(
+          status === "Draft" ||
+            visibility === "Draft" ||
+            !!existing?.file ||
+            (mode === "Text" ? !!body : !!url),
+          "Add lesson text or a media link before publishing.",
+          400,
+        );
+        lessons.push({
+          existing,
+          props: {
+            title: str(l.title, 160, true),
+            body,
+            url,
+            unitIndex,
+            position: lessons.length,
+            status: visibility,
+            mode,
+            minutes: num(l.minutes ?? 0, 1440),
+          },
+        });
+      }
+    }
+    check(
+      !pending.size,
+      "Existing lessons must be retained. Hide them instead.",
+      409,
+    );
+    const c = old
+      ? patch(old, { ...fields, units })
+      : add("course", fields.title, status, { ...fields, units });
+    for (const { existing, props } of lessons) {
+      if (existing) patch(existing, props);
+      else add("lesson", props.title, props.status, { ...props, course: c.id });
+    }
+    if (p.student) {
+      check(status === "Published", "Publish before enrollment.", 400);
+      operate(s, u, {
+        action: "create",
+        kind: "enrollment",
+        course: c.id,
+        student: p.student,
+      });
+    }
+    return;
+  }
   if (p.action === "rename") {
     check(admin);
     const target = s.users.find((x) => x.id === p.id);

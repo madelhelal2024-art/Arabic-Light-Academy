@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { load, identify } from "../../lib/server";
 export default async function LMS() {
