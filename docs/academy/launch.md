@@ -18,7 +18,7 @@ Production uses the Supabase project `noor-academy` (eu-central-1) and the Verce
 
 ## In order on launch day
 1. Send one test email from the preview (forgot password) and confirm delivery.
-2. Clean preview data: remove the synthetic `@academy.test` accounts, the demo courses «Arabic for Kids (demo)» and «Live check …», test placement requests and their archive rows and tallies. Keep the question banks imported from the old site and their audio files (kind `file`, `audio/mpeg`); they were imported with the preview administrator but are real content.
+2. Clean preview data: remove the synthetic `@academy.test` accounts, the demo courses «Arabic for Kids (demo)» and «Live check …», test placement requests and their archive rows and tallies. Keep the question banks imported from the old site and their audio files (kind `file`, `audio/mpeg`); they were imported with the preview administrator but are real content. Keep also the store books of «عربية القرآن – سورة الناس» (four books and their package) with their PDF, cover and preview files: real content added from Canva with the preview administrator.
 3. Create the owner's administrator account; the welcome email sets the password.
 4. Production deployment of the reviewed commit, then attach `portal.arabiclightacademy.com` to the project and check HTTPS.
 5. Smoke test on the domain: public pages in English and Arabic, placement request and both emails, sign in, forgot password.
