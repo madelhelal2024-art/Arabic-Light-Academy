@@ -1,0 +1,25 @@
+# Launch checklist · portal.arabiclightacademy.com
+
+Production uses the Supabase project `noor-academy` (eu-central-1) and the Vercel project `arabic-light-academy-studio-preview`. The existing site on arabiclightacademy.com stays as it is; the portal starts on the `portal` subdomain.
+
+## Ready
+- Production variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `ACADEMY_SIGNING_KEY` (shared with preview), `ACADEMY_SESSION_SECRET` (production only), `ACADEMY_SITE_URL=https://portal.arabiclightacademy.com`, `ADMIN_NOTIFICATION_EMAIL`, `EMAIL_FROM`, `EMAIL_REPLY_TO`.
+- Search engines: only production is indexable; preview and local builds send `X-Robots-Tag: noindex, nofollow`. The «Preview · test data only» label shows outside production only.
+- Nightly archive at 03:47 UTC (`supabase/cron.sql`, already scheduled).
+
+## Owner actions
+1. Resend: verify `notify.arabiclightacademy.com` by adding its DNS records at machineasp.net; then add `RESEND_API_KEY` to Vercel as a sensitive variable for Preview and Production.
+2. Decide backups: Supabase Pro (daily backups) or a scheduled export.
+3. Review prices (Standard 13 h at $11 costs more than Premium 14 h at $10), policies and terms, and guardian consent wording.
+4. In machineasp.net add `CNAME portal -> cname.vercel-dns.com` only after step «Clean preview data» below.
+
+## In order on launch day
+1. Send one test email from the preview (forgot password) and confirm delivery.
+2. Clean preview data: remove the synthetic `@academy.test` accounts, the demo courses «Arabic for Kids (demo)» and «Live check …», test placement requests and their archive rows and tallies.
+3. Create the owner's administrator account; the welcome email sets the password.
+4. Production deployment of the reviewed commit, then attach `portal.arabiclightacademy.com` to the project and check HTTPS.
+5. Smoke test on the domain: public pages in English and Arabic, placement request and both emails, sign in, forgot password.
+6. Decide the preview: it shares the production database. Either remove its database variables or keep it for administrators only behind Vercel login.
+
+## Rollback
+Promote the previous production deployment in Vercel. Database changes in this release are additive; no table was dropped.

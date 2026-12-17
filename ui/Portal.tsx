@@ -755,7 +755,13 @@ function Form({
     </form>
   );
 }
-export default function Portal({ initial }: { initial: Data }) {
+export default function Portal({
+  initial,
+  preview = true,
+}: {
+  initial: Data;
+  preview?: boolean;
+}) {
   const [building, build] = useState<Row | null | undefined>();
   const [lang, speak] = useState<Lang>("en");
   useEffect(() => {
@@ -1895,7 +1901,9 @@ export default function Portal({ initial }: { initial: Data }) {
             >
               <PanelLeft />
             </button>
-            <span className="tag">{tx("Preview · test data only")}</span>
+            {preview && (
+              <span className="tag">{tx("Preview · test data only")}</span>
+            )}
             <div className="row">
               {parent && kids.length > 1 && (
                 <select

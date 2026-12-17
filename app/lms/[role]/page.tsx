@@ -13,5 +13,10 @@ export default async function Dashboard({
   if (!me) redirect("/login");
   await personal(snapshot, me);
   if ((await params).role !== me.role) redirect("/lms/" + me.role);
-  return <Portal initial={compactView(state, me)} />;
+  return (
+    <Portal
+      initial={compactView(state, me)}
+      preview={process.env.VERCEL_ENV !== "production"}
+    />
+  );
 }
