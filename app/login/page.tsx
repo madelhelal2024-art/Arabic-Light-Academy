@@ -22,12 +22,18 @@ export default function Login() {
                 action: "login",
                 ...Object.fromEntries(new FormData(e.currentTarget)),
               });
+              // Return to the store cart when sign-in started there; only
+              // store paths on this site are accepted.
+              const next = new URLSearchParams(location.search).get("next");
               location.assign(
-                "/lms/" +
-                  data.role +
-                  (data.role === "student" && location.search.includes("books")
-                    ? "#Books"
-                    : ""),
+                next && /^\/(ar\/)?bookstore(\/[a-z0-9-]*)*$/.test(next)
+                  ? next
+                  : "/lms/" +
+                      data.role +
+                      (data.role === "student" &&
+                      location.search.includes("books")
+                        ? "#Books"
+                        : ""),
               );
             } catch (e: any) {
               setError(e.message);

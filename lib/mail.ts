@@ -186,3 +186,48 @@ export function academyAlert(
     ),
   };
 }
+
+// Receipt for a store order once it is paid or approved.
+export function storeReceipt(
+  to: string,
+  name: string,
+  o: {
+    id: string;
+    titles: string[];
+    amount: number;
+    currency: string;
+    discount?: number;
+    via: string;
+  },
+  libraryUrl: string,
+): Mail {
+  const total = o.amount.toFixed(2) + " " + o.currency;
+  const list = o.titles.map((t) => "• " + esc(t)).join("<br>");
+  const ref = o.id.slice(0, 8).toUpperCase();
+  return {
+    to,
+    subject: "إيصال طلبك · Your receipt " + ref,
+    html: layout(
+      [
+        `مرحبًا ${esc(name)}،`,
+        "تم تأكيد طلبك، والكتب جاهزة في مكتبتك على المنصة.",
+        list,
+        `الإجمالي: <b>${esc(total)}</b>` +
+          (o.discount ? ` (خصم ${esc(o.discount.toFixed(2))})` : ""),
+        `رقم الطلب: ${esc(ref)}`,
+      ],
+      [
+        `Hello ${esc(name)},`,
+        "Your order is confirmed and the books are in your library.",
+        list,
+        `Total: <b>${esc(total)}</b>` +
+          (o.discount ? ` (discount ${esc(o.discount.toFixed(2))})` : ""),
+        `Order: ${esc(ref)} · ${esc(o.via)}`,
+      ],
+      { url: libraryUrl, ar: "افتح مكتبتي", en: "Open my library" },
+    ),
+    text:
+      `Order ${ref} confirmed. ${o.titles.join(", ")}. Total ${total}.` +
+      ` Open your library: ${libraryUrl}`,
+  };
+}

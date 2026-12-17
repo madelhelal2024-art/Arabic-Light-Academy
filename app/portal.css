@@ -2042,3 +2042,46 @@ html[dir="rtl"] .bar i {
   align-self: center;
   object-fit: contain;
 }
+.wizard-badge {
+  margin-inline-start: auto;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #e3f6ef;
+  color: #10785b;
+}
+.book-pdf {
+  width: 100%;
+  height: min(78vh, 760px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.store-admin h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+.preview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.preview-strip div {
+  position: relative;
+}
+.preview-strip img {
+  width: 90px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.preview-strip .icon {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  width: 28px;
+  height: 28px;
+}

@@ -126,7 +126,9 @@ export default function CourseGallery({
   canEdit,
   open,
   edit,
+  initialStatus = "",
 }: {
+  initialStatus?: string;
   rows: Row[];
   canEdit: (c: Row) => boolean;
   open: (c: Row) => void;
@@ -134,7 +136,7 @@ export default function CourseGallery({
 }) {
   const [query, search] = useState("");
   const [program, pickProgram] = useState("");
-  const [status, pickStatus] = useState("");
+  const [status, pickStatus] = useState(initialStatus);
   const [order, sort] = useState("newest");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [page, turn] = useState(0);

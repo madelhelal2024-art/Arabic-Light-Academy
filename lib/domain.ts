@@ -17,6 +17,7 @@ import {
 } from "./assessment.ts";
 export type { Question } from "./assessment.ts";
 import { cleanItems, type BankItem } from "./bank.ts";
+import { fulfil, cleanBookStore, cleanCoupon } from "./store.ts";
 export type Row = {
   id: string;
   kind: string;
@@ -83,6 +84,22 @@ export type Row = {
   keywords?: string;
   // Question bank rows: the bank's questions, keys included (staff only).
   bankItems?: BankItem[];
+  // Store: book details, multi-book orders and coupons.
+  bookSeries?: string;
+  // How a book is read: "html" (sandboxed viewer), "pdf" or "link".
+  format?: string;
+  ageGroup?: string;
+  cover?: string;
+  previews?: string[];
+  bundle?: string;
+  items?: string[];
+  coupon?: string;
+  discount?: number;
+  code?: string;
+  limit?: number;
+  paidVia?: string;
+  paidAt?: string;
+  session?: string;
   sourceId?: number;
   required?: boolean;
   needsReview?: boolean;
@@ -219,7 +236,9 @@ export function entitled(s: State, id: string, b: Row) {
       s.rows.some(
         (r) =>
           r.student === id &&
-          ((r.kind === "order" && r.ref === b.id && r.status === "Approved") ||
+          ((r.kind === "order" &&
+            (r.ref === b.id || r.items?.includes(b.id)) &&
+            r.status === "Approved") ||
             (r.kind === "subscription" &&
               r.status === "Active" &&
               r.mode === "Library" &&
@@ -890,6 +909,85 @@ export function operate(s: State, u: User, p: any) {
     }
     return;
   }
+  if (p.action === "saveBook") {
+    check(admin);
+    const old = p.id ? find(p.id, "book") : undefined;
+    check(
+      !old || p.updated === old.updated,
+      "Book changed. Refresh before editing.",
+      409,
+    );
+    const image = (id: unknown) => {
+      const f = find(String(id), "file");
+      check(/^image\//.test(f.mode || ""), "Choose an image", 400);
+      return f.id;
+    };
+    const file = p.file ? attach(p.file, old?.file) : "";
+    if (file)
+      check(
+        ["application/pdf", "text/html"].includes(find(file).mode || ""),
+        "Upload the book as an HTML or PDF file",
+        400,
+      );
+    const link = url();
+    check(!!file || !!link, "Upload the book or give an interactive link", 400);
+    const paid = p.amount != null && p.amount !== "" && Number(p.amount) > 0;
+    const amount = paid ? num(p.amount, 100000, 0.01) : 0;
+    const salePrice =
+      paid && p.salePrice != null && p.salePrice !== ""
+        ? num(p.salePrice, 100000, 0)
+        : undefined;
+    check(
+      salePrice == null || salePrice < amount,
+      "The sale price must be lower than the full price.",
+      400,
+    );
+    const bundle = p.bundle ? find(String(p.bundle), "course").id : "";
+    const fields = {
+      title: title(),
+      body: body(),
+      level: str(p.level, 90),
+      file,
+      url: link,
+      amount,
+      salePrice,
+      saleStart:
+        salePrice != null && p.saleStart ? date(p.saleStart) : undefined,
+      saleEnd: salePrice != null && p.saleEnd ? date(p.saleEnd) : undefined,
+      mode: choice(p.mode || "Purchase", ["Purchase", "Included"]),
+      status: choice(p.status || "Published", [
+        "Published",
+        "Draft",
+        "Archived",
+      ]),
+      format: file
+        ? find(file).mode === "text/html"
+          ? "html"
+          : "pdf"
+        : "link",
+      bundle,
+      ...cleanBookStore(p, image),
+    };
+    if (old) patch(old, fields);
+    else add("book", fields.title, fields.status, fields);
+    return;
+  }
+  if (p.action === "saveCoupon") {
+    check(admin);
+    const old = p.id ? find(p.id, "coupon") : undefined;
+    const fields = cleanCoupon(p);
+    check(
+      !s.rows.some(
+        (r) =>
+          r.kind === "coupon" && r.code === fields.code && r.id !== old?.id,
+      ),
+      "This code already exists.",
+      409,
+    );
+    if (old) patch(old, { ...fields, title: fields.code });
+    else add("coupon", fields.code, fields.status, fields);
+    return;
+  }
   if (p.action === "saveBank") {
     check(admin);
     const old = p.id ? find(p.id, "bank") : undefined;
@@ -1061,6 +1159,10 @@ export function operate(s: State, u: User, p: any) {
         r.title + " · " + status,
         r.kind === "ticket" ? r.level : "",
       );
+    if (r.kind === "order" && status === "Approved") {
+      fulfil(s, r, "Manual approval");
+      return;
+    }
     patch(r, { status });
     return;
   }

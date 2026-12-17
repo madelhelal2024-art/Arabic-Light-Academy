@@ -1,0 +1,306 @@
+// Store pages: filters, cart (kept in this browser), checkout and order
+// status. Prices and totals always come from the server.
+(() => {
+  const $ = (s, el = document) => el.querySelector(s),
+    $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const ar = document.documentElement.lang === "ar",
+    t = (en, arabic) => (ar ? arabic : en),
+    base = ar ? "/ar" : "";
+  const KEY = "ala-cart";
+  const cart = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) || "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  const keep = (ids) => {
+    localStorage.setItem(KEY, JSON.stringify([...new Set(ids)].slice(0, 20)));
+    count();
+  };
+  const count = () =>
+    $$("[data-cart-count]").forEach((el) => (el.textContent = cart().length));
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+  const call = async (body) => {
+    const res = await fetch("/api/store", {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-Academy": "1" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const e = new Error(
+        data.error || t("Please try again.", "حاول مرة أخرى."),
+      );
+      e.status = res.status;
+      throw e;
+    }
+    return data;
+  };
+  const money = (n, c) =>
+    (Number(n) % 1 ? Number(n).toFixed(2) : Number(n)) + " " + c;
+  count();
+
+  // Add to cart
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-add]");
+    if (!b) return;
+    keep([...cart(), b.dataset.add]);
+    b.outerHTML =
+      '<a class="btn in-cart" href="' +
+      base +
+      '/bookstore/cart">' +
+      t("In your cart · Checkout", "في السلة · إتمام الشراء") +
+      "</a>";
+  });
+  for (const id of cart())
+    $$('[data-add="' + CSS.escape(id) + '"]').forEach(
+      (b) =>
+        (b.outerHTML =
+          '<a class="btn in-cart" href="' +
+          base +
+          '/bookstore/cart">' +
+          t("In your cart · Checkout", "في السلة · إتمام الشراء") +
+          "</a>"),
+    );
+
+  // Catalogue filters
+  const catalogue = $('[data-store="catalogue"]');
+  if (catalogue) {
+    const apply = () => {
+      const q = ($("#store-search")?.value || "").trim().toLowerCase(),
+        age = $("#store-age")?.value,
+        level = $("#store-level")?.value,
+        series = $("#store-series")?.value;
+      let shown = 0;
+      for (const card of $$(".book-card", catalogue)) {
+        const ok =
+          (!q || card.dataset.text.includes(q)) &&
+          (!age || card.dataset.age === age) &&
+          (!level || card.dataset.level === level) &&
+          (!series || card.dataset.series === series);
+        card.hidden = !ok;
+        shown += ok ? 1 : 0;
+      }
+      const empty = $("#store-empty");
+      if (empty)
+        empty.hidden = shown > 0 || !$$(".book-card", catalogue).length;
+    };
+    $$("input,select", catalogue).forEach((el) =>
+      el.addEventListener("input", apply),
+    );
+  }
+
+  // Product pages: a larger view of each preview page
+  const viewer = $("#page-view");
+  if (viewer) {
+    $$(".page-thumb").forEach((b) =>
+      b.addEventListener("click", () => {
+        $("img", viewer).src = $("img", b).src;
+        viewer.showModal();
+      }),
+    );
+    $(".close", viewer).addEventListener("click", () => viewer.close());
+    viewer.addEventListener(
+      "click",
+      (e) => e.target === viewer && viewer.close(),
+    );
+  }
+
+  // Cart and checkout
+  const cartRoot = $('[data-store="cart"]');
+  if (cartRoot) {
+    const form = $("#checkout"),
+      lines = $("#cart-lines"),
+      totals = $("#totals"),
+      error = $("#checkout-error");
+    let code = "";
+    const show = (msg) => {
+      error.hidden = !msg;
+      error.innerHTML = msg;
+    };
+    const render = async () => {
+      const ids = cart();
+      show("");
+      if (!ids.length) {
+        form.hidden = true;
+        lines.innerHTML =
+          "<p>" +
+          t("Your cart is empty.", "السلة فارغة.") +
+          ' <a href="' +
+          base +
+          '/bookstore">' +
+          t("Browse the books", "تصفح الكتب") +
+          "</a></p>";
+        return;
+      }
+      try {
+        const q = await call({ action: "quote", items: ids, code });
+        lines.innerHTML =
+          '<ul class="cart-list">' +
+          q.lines
+            .map(
+              (l) =>
+                "<li><span>" +
+                esc(l.title) +
+                "</span><b>" +
+                '<bdi dir="ltr">' +
+                esc(money(l.amount, q.currency)) +
+                "</bdi>" +
+                '</b><button type="button" class="remove" data-remove="' +
+                esc(l.id) +
+                '">' +
+                t("Remove", "حذف") +
+                "</button></li>",
+            )
+            .join("") +
+          "</ul>";
+        totals.innerHTML =
+          "<p>" +
+          t("Subtotal", "المجموع") +
+          ": " +
+          '<bdi dir="ltr">' +
+          esc(money(q.subtotal, q.currency)) +
+          "</bdi>" +
+          "</p>" +
+          (q.discount
+            ? "<p>" +
+              t("Discount", "الخصم") +
+              " (" +
+              esc(q.code) +
+              "): −" +
+              '<bdi dir="ltr">' +
+              esc(money(q.discount, q.currency)) +
+              "</bdi>" +
+              "</p>"
+            : "") +
+          '<p class="total">' +
+          t("Total", "الإجمالي") +
+          ": " +
+          '<bdi dir="ltr">' +
+          esc(money(q.total, q.currency)) +
+          "</bdi>" +
+          "</p>";
+        form.hidden = false;
+      } catch (e) {
+        if (code) {
+          // A refused code: show why and price without it.
+          code = "";
+          $('[name="code"]', form).value = "";
+          await render();
+          show(esc(e.message));
+          return;
+        }
+        form.hidden = true;
+        lines.innerHTML =
+          '<p role="alert">' +
+          esc(e.message) +
+          '</p><p><button type="button" id="clear-cart">' +
+          t("Empty the cart", "تفريغ السلة") +
+          "</button></p>";
+      }
+    };
+    lines.addEventListener("click", (e) => {
+      const r = e.target.closest("[data-remove]");
+      if (r) {
+        keep(cart().filter((x) => x !== r.dataset.remove));
+        render();
+      }
+      if (e.target.id === "clear-cart") {
+        keep([]);
+        render();
+      }
+    });
+    $("#apply-code").addEventListener("click", () => {
+      code = $('[name="code"]', form).value.trim();
+      render();
+    });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pay = $("#pay");
+      pay.disabled = true;
+      show("");
+      try {
+        const r = await call({
+          action: "checkout",
+          items: cart(),
+          code,
+          name: $('[name="name"]', form)?.value,
+          email: $('[name="email"]', form)?.value,
+        });
+        keep([]);
+        if (r.url) location.assign(r.url);
+        else
+          location.assign(
+            base +
+              "/bookstore/order/" +
+              r.order +
+              (r.manual ? "?manual=1" : ""),
+          );
+      } catch (err) {
+        pay.disabled = false;
+        show(
+          esc(err.message) +
+            (err.status === 409 && /account/i.test(err.message)
+              ? ' <a href="/login?next=' +
+                base +
+                '/bookstore/cart">' +
+                t("Sign in", "تسجيل الدخول") +
+                "</a>"
+              : ""),
+        );
+      }
+    });
+    render();
+  }
+
+  // Order status after payment
+  const orderRoot = $('[data-store="order"]');
+  if (orderRoot) {
+    const status = $("#order-status"),
+      open = $("#open-library");
+    const manual = location.search.includes("manual=1");
+    let tries = 0;
+    const check = async () => {
+      try {
+        const r = await call({
+          action: "status",
+          order: orderRoot.dataset.order,
+        });
+        if (r.status === "Approved") {
+          status.textContent = t(
+            "Payment confirmed. Your books are in your library.",
+            "تم تأكيد الدفع، والكتب في مكتبتك.",
+          );
+          open.hidden = false;
+          return;
+        }
+        if (r.status === "Rejected" || r.status === "Revoked") {
+          status.textContent = t(
+            "The payment was not completed. You can try again from the store.",
+            "لم يكتمل الدفع. يمكنك المحاولة مرة أخرى من المتجر.",
+          );
+          return;
+        }
+        status.textContent = manual
+          ? t(
+              "Your order is recorded. The academy will confirm it and the books will appear in your library.",
+              "تم تسجيل طلبك، وستؤكده الأكاديمية لتظهر الكتب في مكتبتك.",
+            )
+          : t(
+              "Waiting for the payment confirmation…",
+              "في انتظار تأكيد الدفع…",
+            );
+        if (!manual && ++tries < 40) setTimeout(check, 3000);
+      } catch (e) {
+        status.textContent =
+          e.status === 401
+            ? t("Sign in to see this order.", "سجّل الدخول لرؤية هذا الطلب.")
+            : e.message;
+      }
+    };
+    check();
+  }
+})();

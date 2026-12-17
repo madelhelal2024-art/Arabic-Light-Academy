@@ -15,12 +15,17 @@ export async function GET(
       u = await identify(state),
       file = state.rows.find((r) => r.id === id && r.kind === "file");
     check(file, "No such file", 404);
+    // Pictures on published pages, and covers and preview pages of books on
+    // sale, are public. The books themselves are not.
     const isPublished =
       file.mode?.startsWith("image/") &&
       state.rows.some(
         (r) =>
-          r.kind === "publication" &&
-          JSON.stringify(r.page).includes("/api/files/" + id),
+          (r.kind === "publication" &&
+            JSON.stringify(r.page).includes("/api/files/" + id)) ||
+          (r.kind === "book" &&
+            r.status === "Published" &&
+            (r.cover === id || r.previews?.includes(id))),
       );
     check(
       isPublished ||

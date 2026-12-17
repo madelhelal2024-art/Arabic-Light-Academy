@@ -47,6 +47,7 @@ import { api } from "./api";
 import CourseBuilder, { Outline, HtmlLesson } from "./CourseBuilder";
 import CourseGallery from "./CourseGallery";
 import QuestionBank from "./QuestionBank";
+import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -93,7 +94,15 @@ const nav: Record<Role, Section[]> = {
     [
       "Learning Content",
       BookOpen,
-      ["Courses", "Curriculum", "Resources", "Certificates"],
+      [
+        "All courses",
+        "Create a new course",
+        "Published courses",
+        "Drafts",
+        "Curriculum",
+        "Resources",
+        "Certificates",
+      ],
     ],
     [
       "Enrollments & Progress",
@@ -113,7 +122,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Finance & Commerce",
       Wallet,
-      ["Subscriptions", "Payments", "Books", "Orders"],
+      ["Subscriptions", "Payments", "Books", "Coupons", "Orders"],
     ],
     ["Reports & Analytics", BarChart3, ["Reports", "Audit log"]],
     ["Platform Settings", Settings, ["Roles & Permissions", "Settings"]],
@@ -197,6 +206,13 @@ const nav: Record<Role, Section[]> = {
     ["Billing", Wallet, ["Subscriptions", "Payments"]],
     ["Communication", MessageSquare, ["Announcements"]],
   ],
+};
+// Administrator menu shortcuts that open the Courses page in a given state.
+const courseViews: Record<string, string> = {
+  "All courses": "",
+  "Create a new course": "new",
+  "Published courses": "Published",
+  Drafts: "Draft",
 };
 const kinds: Record<string, string> = {
   "Placement requests": "placement",
@@ -777,6 +793,8 @@ export default function Portal({
   const tr = (text: string) => translate(lang, text);
   const [d, update] = useState(initial),
     [page, setPage] = useState("Dashboard"),
+    [shortcut, setShortcut] = useState(""),
+    [courseStatus, setCourseStatus] = useState(""),
     [hide, collapse] = useState(false),
     [mobile, toggle] = useState(false),
     [menu, group] = useState(""),
@@ -1070,9 +1088,21 @@ export default function Portal({
       try {
         label = decodeURIComponent(location.hash.slice(1));
       } catch {}
+      // The administrator menu lists courses as shortcuts; older links to
+      // Courses open All courses.
+      if (
+        label === "Courses" &&
+        sections.some((a) => a[2].includes("All courses"))
+      )
+        label = "All courses";
       let g = sections.find((a) => a[2].includes(label));
       build(undefined);
-      setPage(g ? label : "Dashboard");
+      const view =
+        g && Object.hasOwn(courseViews, label) ? courseViews[label] : null;
+      setShortcut(view == null ? "" : label);
+      setCourseStatus(view && view !== "new" ? view : "");
+      setPage(g ? (view == null ? label : "Courses") : "Dashboard");
+      if (view === "new") build(null);
       group(g?.[0] || "");
       toggle(false);
       dialog("");
@@ -1184,6 +1214,16 @@ export default function Portal({
         {r.kind === "lesson" && r.mode === "HTML" && r.file && (
           <HtmlLesson file={r.file} />
         )}
+        {r.kind === "book" && r.file && r.format === "html" && (
+          <HtmlLesson file={r.file} />
+        )}
+        {r.kind === "book" && r.file && r.format === "pdf" && (
+          <iframe
+            className="book-pdf"
+            title={r.title}
+            src={"/api/files/" + r.file + "#toolbar=0"}
+          />
+        )}
         {r.questions?.length ? (
           <p>
             {r.questions.length} {tx("questions ·")} {r.mode || tx("Quiz")}
@@ -1243,7 +1283,7 @@ export default function Portal({
               <ArrowUpRight />
             </a>
           )}
-          {r.file && (
+          {r.file && r.kind !== "book" && (
             <a
               className="button primary"
               href={"/api/files/" + r.file}
@@ -1880,10 +1920,18 @@ export default function Portal({
                     items.map((v) => (
                       <button
                         key={v}
-                        className={"sub " + (page === v ? "active" : "")}
+                        className={
+                          "sub " +
+                          ((shortcut ? shortcut === v : page === v)
+                            ? "active"
+                            : "")
+                        }
                         onClick={() => go(v)}
                       >
                         {tr(v)}
+                        {v === "Create a new course" && (
+                          <span className="wizard-badge">{tx("Wizard")}</span>
+                        )}
                         {v === "Placement requests" && pending.length > 0 && (
                           <b>{pending.length}</b>
                         )}
@@ -1981,9 +2029,9 @@ export default function Portal({
               <i>
                 <LayoutDashboard />
               </i>
-              <h1>{tr(page)}</h1>
+              <h1>{tr(shortcut || page)}</h1>
               <small>
-                {tx("Home")} / {tr(page)}
+                {tx("Home")} / {tr(shortcut || page)}
               </small>
               {["Attendance", "Class schedule"].includes(page) && (
                 <button disabled={busy || olderDone} onClick={loadOlder}>
@@ -2110,10 +2158,16 @@ export default function Portal({
                   })}
                 </div>
               </div>
+            ) : page === "Books" && admin ? (
+              <BooksAdmin rows={rows} busy={busy} send={send} />
+            ) : page === "Coupons" && admin ? (
+              <CouponsAdmin rows={rows} busy={busy} send={send} />
             ) : page === "Question bank" && admin ? (
               <QuestionBank rows={rows} busy={busy} send={send} />
             ) : page === "Courses" && staff ? (
               <CourseGallery
+                key={courseStatus}
+                initialStatus={courseStatus}
                 rows={rows}
                 canEdit={canBuild}
                 open={(r) => show("details", r)}

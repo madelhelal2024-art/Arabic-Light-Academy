@@ -239,7 +239,10 @@ test("Arabic & English site map, links, images and viewport widths", async ({
     )
       errors.push(path + " corrupt text");
     for (const url of inspect.links)
-      if (![...paths, "/ar", "/login"].includes(url))
+      if (
+        ![...paths, "/ar", "/login"].includes(url) &&
+        !/^(\/ar)?\/bookstore\/(cart|[0-9a-f-]{36})$/.test(url)
+      )
         errors.push(path + " → " + url);
     if (path === "/ar/")
       await expect(page.locator("h1")).toContainText("العربية");
@@ -364,7 +367,7 @@ test("Admin navigation, placement follow-up, scoped course edits and logout", as
   await page.getByRole("button", { name: "Learning Content" }).click();
   await page
     .locator("nav")
-    .getByRole("button", { name: "Courses", exact: true })
+    .getByRole("button", { name: "All courses", exact: true })
     .click();
   await page
     .locator(".course-card")
@@ -924,7 +927,7 @@ test("Admin course wizard preserves drafts and publishes to enrolled learners", 
     .click();
   await page
     .locator("nav")
-    .getByRole("button", { name: "Courses", exact: true })
+    .getByRole("button", { name: "All courses", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Create a new course", exact: true })
@@ -1230,4 +1233,87 @@ test("HTML lessons run sandboxed: no cookies, no portal access", async ({
   await expect(body).toHaveAttribute("data-cookie", "blocked");
   await expect(body).toHaveAttribute("data-api", /failed|401/);
   await learner.close();
+});
+
+test("Bookstore: a visitor buys with a coupon, gets an account and reads the book after approval", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const up = async (name: string, mimeType: string, buffer: Buffer) =>
+    (
+      await (
+        await page.request.post("/api/academy", {
+          headers: { Origin: base, "X-Academy": "1" },
+          multipart: { file: { name, mimeType, buffer } },
+        })
+      ).json()
+    ).fileId;
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const cover = await up("c.png", "image/png", png);
+  const file = await up(
+    "book.html",
+    "text/html",
+    Buffer.from("<!doctype html><h1 id='b'>Book inside</h1>"),
+  );
+  await act(page, {
+    action: "saveBook",
+    title: "Store test book",
+    body: "A test book.",
+    file,
+    cover,
+    previews: [cover],
+    amount: "20",
+    currency: "USD",
+    ageGroup: "5–7",
+    level: "Level 1",
+    bookSeries: "Series A",
+  });
+  await act(page, {
+    action: "saveCoupon",
+    code: "TEST25",
+    mode: "Percent",
+    amount: "25",
+  });
+  const visitor = await browser.newPage({ baseURL: base });
+  await visitor.goto("/bookstore");
+  const card = visitor.locator(".book-card", { hasText: "Store test book" });
+  await card.locator("[data-add]").click();
+  await visitor.goto("/bookstore/cart");
+  await visitor.locator('[name="code"]').fill("test25");
+  await visitor.locator("#apply-code").click();
+  await expect(visitor.locator("#totals")).toContainText("15 USD");
+  await visitor.locator('[name="name"]').fill("Store Buyer");
+  await visitor.locator('[name="email"]').fill("buyer@example.test");
+  await visitor.locator("#pay").click();
+  await expect(visitor).toHaveURL(/bookstore\/order\//);
+  const order = visitor.url().match(/order\/([0-9a-f-]{36})/)![1];
+  // Without XPay keys the order waits for the academy; the book stays closed.
+  const before = await (await visitor.request.get("/api/academy")).json();
+  const book = before.rows.find(
+    (r: any) => r.kind === "book" && r.title === "Store test book",
+  );
+  expect(book.file || "").toBe("");
+  expect((await visitor.request.get("/api/files/" + file)).status()).toBe(403);
+  await act(page, { action: "status", id: order, status: "Approved" });
+  await visitor.reload();
+  await expect(visitor.locator("#order-status")).toContainText(
+    "Payment confirmed",
+  );
+  const after = await (await visitor.request.get("/api/academy")).json();
+  expect(after.rows.find((r: any) => r.id === book.id).file).toBe(file);
+  // The webhook refuses unsigned calls.
+  const forged = await visitor.request.post("/api/store/xpay", {
+    data: {
+      type: "checkout.session.completed",
+      data: {
+        object: { id: "cs_x", metadata: { order }, paymentStatus: "paid" },
+      },
+    },
+  });
+  expect(forged.status()).toBe(400);
+  await visitor.close();
 });

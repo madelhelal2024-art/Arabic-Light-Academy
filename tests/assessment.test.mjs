@@ -622,3 +622,70 @@ test("Bank CSV round trip, exam papers and AI question checks", async () => {
   assert.equal(ai[0].correct, 1);
   assert.deepEqual(ai[0].tags, ["tag"]);
 });
+
+test("Store: prices, coupons, fulfilment once, bundles and the reading right", async () => {
+  const { quote, placeOrder, fulfil, fail, couponUses } = await import("../lib/store.ts");
+  const { entitled } = await import("../lib/domain.ts");
+  const w = world();
+  const file = record("file", "book.html", "Private", w.admin.id, { mode: "text/html" });
+  const cover = record("file", "cover.png", "Private", w.admin.id, { mode: "image/png" });
+  w.s.rows.push(file, cover);
+  const book = (title, extra) => {
+    w.run(w.admin, { action: "saveBook", title, body: "Desc", file: file.id, amount: "10", currency: "USD", cover: cover.id, ageGroup: "5–7", bookSeries: "Letters", ...extra });
+    return w.s.rows.find((r) => r.kind === "book" && r.title === title);
+  };
+  // Only administrators edit the catalogue; a book needs HTML or PDF content.
+  assert.throws(() => w.run(w.teacher, { action: "saveBook", title: "x", file: file.id }));
+  assert.throws(() => w.run(w.admin, { action: "saveBook", title: "x", file: cover.id }), /HTML or PDF/);
+  const a = book("Book A", { bundle: w.course.id });
+  const b = book("Book B", { amount: "20", salePrice: "15" });
+  const egp = book("Book E", { currency: "EGP" });
+  assert.equal(a.cover, cover.id);
+  assert.equal(a.bookSeries, "Letters");
+  w.run(w.admin, { action: "saveCoupon", code: "welcome10", mode: "Percent", amount: "10", limit: "1" });
+  assert.throws(() => w.run(w.admin, { action: "saveCoupon", code: "WELCOME10", mode: "Amount", amount: "5" }), /already exists/);
+  const learner = w.second;
+  let q = quote(w.s, learner, [a.id, b.id, a.id], "welcome10");
+  assert.equal(q.subtotal, 25); // 10 + sale price 15, duplicates once
+  assert.equal(q.discount, 2.5);
+  assert.equal(q.total, 22.5);
+  assert.throws(() => quote(w.s, learner, [a.id, egp.id]), /different currencies/);
+  assert.throws(() => quote(w.s, learner, [a.id], "NOPE"), /not valid/);
+  // Before payment the book is masked; after fulfilment it opens.
+  const order = placeOrder(w.s, learner, q);
+  assert.ok(!entitled(w.s, learner.id, a));
+  const masked = view(w.s, learner).rows.find((r) => r.id === a.id);
+  assert.equal(masked.file, "");
+  assert.equal(fulfil(w.s, order, "XPay"), true);
+  assert.equal(fulfil(w.s, order, "XPay"), false, "a retried webhook changes nothing");
+  assert.ok(entitled(w.s, learner.id, a) && entitled(w.s, learner.id, b));
+  assert.equal(view(w.s, learner).rows.find((r) => r.id === a.id).file, file.id);
+  // The bundled course enrolled the buyer, once.
+  assert.equal(w.s.rows.filter((r) => r.kind === "enrollment" && r.course === w.course.id && r.student === learner.id).length, 1);
+  // The coupon is used up, and a closed order cannot be paid later.
+  assert.equal(couponUses(w.s, q.coupon.id), 1);
+  assert.throws(() => quote(w.s, w.outsider, [b.id], "WELCOME10"), /used up/);
+  assert.throws(() => quote(w.s, learner, [a.id]), /already own/);
+  const other = placeOrder(w.s, w.outsider, quote(w.s, w.outsider, [b.id]));
+  assert.equal(fail(other), true);
+  assert.throws(() => fulfil(w.s, other, "XPay"), /closed/);
+  // An administrator approving a pending order fulfils it the same way.
+  const manual = placeOrder(w.s, w.outsider, quote(w.s, w.outsider, [a.id]));
+  w.run(w.admin, { action: "status", id: manual.id, status: "Approved" });
+  assert.equal(manual.status, "Approved");
+  assert.ok(entitled(w.s, w.outsider.id, a));
+});
+
+test("XPay signatures: valid, tampered, stale and malformed", async () => {
+  const { verifySignature, sign, minor } = await import("../lib/xpay.ts");
+  const body = JSON.stringify({ id: "evt_1", type: "checkout.session.completed" });
+  const now = Date.now(), t = Math.floor(now / 1000);
+  assert.ok(verifySignature(body, sign(body, "whsec_x", t), "whsec_x", now));
+  assert.ok(!verifySignature(body + " ", sign(body, "whsec_x", t), "whsec_x", now));
+  assert.ok(!verifySignature(body, sign(body, "whsec_y", t), "whsec_x", now));
+  assert.ok(!verifySignature(body, sign(body, "whsec_x", t - 301), "whsec_x", now));
+  assert.ok(!verifySignature(body, "v1=abc", "whsec_x", now));
+  assert.ok(!verifySignature(body, null, "whsec_x", now));
+  assert.equal(minor(14.99), 1499);
+  assert.equal(minor(0.1 + 0.2), 30);
+});

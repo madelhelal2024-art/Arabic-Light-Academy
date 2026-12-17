@@ -34,6 +34,8 @@
         ]
       : codes;
   for (let f of document.forms) {
+    // Store forms run their own script.
+    if (f.hasAttribute("data-own")) continue;
     const contact = f.id === "contact-form";
     const field = (name, title, type = "text") =>
       "<label>" +

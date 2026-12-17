@@ -20,6 +20,7 @@ import {
   welcomeMail,
   placementConfirmation,
   academyAlert,
+  storeReceipt,
 } from "../../../lib/mail";
 import { savePage } from "../../../lib/site";
 import {
@@ -244,7 +245,41 @@ export async function POST(req: NextRequest) {
         );
     } else if (["draft", "publication", "remove"].includes(p.action))
       savePage(s, u, p);
-    else operate(s, u, p);
+    else {
+      const before =
+        p.action === "status"
+          ? s.rows.find((r) => r.id === p.id && r.kind === "order")?.status
+          : undefined;
+      operate(s, u, p);
+      // An order approved by hand gets the same receipt as a paid one.
+      const order = s.rows.find((r) => r.id === p.id && r.kind === "order");
+      const buyer = order && s.users.find((x) => x.id === order.student);
+      if (
+        order &&
+        buyer &&
+        before !== "Approved" &&
+        order.status === "Approved"
+      )
+        after(() =>
+          sendMail(
+            storeReceipt(
+              buyer.email,
+              buyer.name,
+              {
+                id: order.id,
+                titles: (order.items || [order.ref!]).map(
+                  (id) => s.rows.find((r) => r.id === id)?.title || "",
+                ),
+                amount: order.amount || 0,
+                currency: order.currency || "USD",
+                discount: order.discount,
+                via: "Manual approval",
+              },
+              site + "/lms",
+            ),
+          ),
+        );
+    }
     s.rows.unshift(
       record("audit", str(p.action, 25, true), "Recorded", u.id, {
         body: str(p.role || p.kind || p.page?.slug || p.id, 80),

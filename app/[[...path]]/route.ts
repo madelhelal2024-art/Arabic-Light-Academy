@@ -1,6 +1,13 @@
 import { builtins, render, published, esc } from "../../lib/site";
 import { load, identify } from "../../lib/server";
-import { type State } from "../../lib/domain";
+import { type State, type User, entitled } from "../../lib/domain";
+import {
+  catalogue,
+  product,
+  cartPage,
+  orderPage,
+  bookList,
+} from "../../lib/storefront";
 export const dynamic = "force-dynamic";
 export async function GET(
   req: Request,
@@ -15,10 +22,12 @@ export async function GET(
   if (slug === "studio") return Response.redirect(new URL("/lms", req.url));
   let state: State = { version: 0, rows: [], users: [] },
     member = false,
+    user: User | undefined,
     offline = false;
   try {
     state = (await load()).state;
-    member = !!(await identify(state));
+    user = await identify(state);
+    member = !!user;
   } catch {
     offline = true;
   }
@@ -53,8 +62,57 @@ export async function GET(
       { headers: { "Content-Type": "application/xml" } },
     );
   }
+  // Store pages under /bookstore/…: product, cart and order status.
+  let store = "";
+  let storePage: { title: string; description: string; share: string } | null =
+    null;
+  if (slug.startsWith("bookstore/")) {
+    const rest = slug.slice("bookstore/".length);
+    if (rest === "cart") {
+      store = cartPage(lang, member);
+      storePage = {
+        title: ar ? "سلة الكتب" : "Cart",
+        description: "",
+        share: "",
+      };
+    } else if (/^order\/[0-9a-f-]{36}$/i.test(rest)) {
+      store = orderPage(lang, rest.slice(6));
+      storePage = {
+        title: ar ? "حالة الطلب" : "Order",
+        description: "",
+        share: "",
+      };
+    } else {
+      const owned = new Set(
+        user
+          ? bookList(state)
+              .filter((b) => entitled(state, user!.id, b))
+              .map((b) => b.id)
+          : [],
+      );
+      const found = /^[0-9a-f-]{36}$/i.test(rest)
+        ? product(state, lang, rest, owned)
+        : null;
+      if (found) {
+        store = found.html;
+        storePage = found;
+      }
+    }
+    if (storePage) slug = "bookstore";
+  }
   let page = published(state, slug),
     layout = published(state, "layout")!;
+  if (page && storePage)
+    page = {
+      ...page,
+      blocks: [],
+      title: storePage.title,
+      arTitle: storePage.title,
+      description: storePage.description,
+      arDescription: storePage.description,
+      share: storePage.share || page.share,
+      canonical: "",
+    };
   if (!page || slug === "layout")
     return new Response('<a href="/">Arabic Light Academy · Home</a>', {
       status: 404,
@@ -125,35 +183,20 @@ export async function GET(
           .join("") +
         "</div></section>";
   }
-  if (slug === "bookstore") {
-    const items = state.rows.filter(
-      (r) => r.kind === "book" && r.status === "Published",
-    );
-    extra =
-      '<div class="wrap grid">' +
-      items
-        .map(
-          (r) =>
-            '<article class="card"><small>' +
-            (r.file ? "PDF" : ar ? "تفاعلي" : "Interactive") +
-            "</small><h2>" +
-            esc(r.title) +
-            "</h2><p>" +
-            esc(r.body) +
-            '</p><a class="btn" href="/login?books=1">' +
-            esc(r.amount) +
-            " USD · " +
-            (ar ? "افتح المكتبة" : "Open library") +
-            "</a></article>",
-        )
-        .join("") +
-      (!items.length
-        ? "<p>" +
-          (ar ? "لا توجد كتب منشورة بعد." : "No published books yet.") +
-          "</p>"
-        : "") +
-      "</div>";
-  }
+  if (slug === "bookstore")
+    extra = storePage
+      ? store
+      : catalogue(
+          state,
+          lang,
+          new Set(
+            user
+              ? bookList(state)
+                  .filter((b) => entitled(state, user!.id, b))
+                  .map((b) => b.id)
+              : [],
+          ),
+        );
   const notice = offline
     ? '<p class="offline">' +
       (ar
@@ -162,7 +205,12 @@ export async function GET(
       "</p>"
     : "";
   return new Response(
-    render(page, layout, lang, member, false, extra + notice, dates),
+    render(page, layout, lang, member, false, extra + notice, dates).replace(
+      "</body>",
+      slug === "bookstore"
+        ? '<script src="/store.js"></script></body>'
+        : "</body>",
+    ),
     {
       headers: {
         "Content-Type": "text/html; charset=utf-8",

@@ -1,0 +1,290 @@
+// The digital bookstore: prices, coupons, orders and fulfilment. Fulfilment
+// is one function, used by the payment webhook, by free orders and by an
+// administrator approving an order by hand, and it is safe to run twice.
+import {
+  check,
+  str,
+  record,
+  enrolled,
+  currencies,
+  type Row,
+  type State,
+  type User,
+} from "./domain.ts";
+
+export const ageGroups = [
+  "3–5",
+  "5–7",
+  "7–9",
+  "9–12",
+  "Teens",
+  "Adults",
+  "All ages",
+];
+export type Line = { book: Row; amount: number };
+export type Quote = {
+  lines: Line[];
+  currency: string;
+  subtotal: number;
+  discount: number;
+  total: number;
+  coupon?: Row;
+};
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+// A book's price now, with its sale when one is running.
+export function priceOf(b: Row, now = Date.now()) {
+  const sale =
+    b.salePrice != null &&
+    (!b.saleStart || Date.parse(b.saleStart) <= now) &&
+    (!b.saleEnd || Date.parse(b.saleEnd) > now);
+  return cents(sale ? b.salePrice! : b.amount || 0);
+}
+export function owns(s: State, userId: string, bookId: string) {
+  return s.rows.some(
+    (r) =>
+      r.kind === "order" &&
+      r.student === userId &&
+      r.status === "Approved" &&
+      (r.ref === bookId || r.items?.includes(bookId)),
+  );
+}
+export function findCoupon(s: State, code: unknown) {
+  const c = String(code ?? "")
+    .trim()
+    .toUpperCase();
+  if (!c) return undefined;
+  return s.rows.find((r) => r.kind === "coupon" && r.code === c);
+}
+// How many approved orders used a coupon.
+export function couponUses(s: State, id: string) {
+  return s.rows.filter(
+    (r) => r.kind === "order" && r.coupon === id && r.status === "Approved",
+  ).length;
+}
+function couponFits(s: State, c: Row | undefined, currency: string) {
+  check(c && c.status === "Active", "This code is not valid.", 400);
+  check(
+    !c.end || Date.parse(c.end) > Date.now(),
+    "This code has expired.",
+    400,
+  );
+  check(
+    !c.limit || couponUses(s, c.id) < c.limit,
+    "This code has been used up.",
+    400,
+  );
+  check(
+    c.mode === "Percent" || c.currency === currency,
+    "This code is for another currency.",
+    400,
+  );
+  return c;
+}
+// Price a cart for a buyer: published books for sale, one currency, none
+// already owned, and an optional coupon.
+export function quote(
+  s: State,
+  buyer: User | undefined,
+  ids: unknown,
+  code?: unknown,
+): Quote {
+  check(
+    Array.isArray(ids) && ids.length >= 1 && ids.length <= 20,
+    "Your cart is empty.",
+    400,
+  );
+  const unique = [...new Set(ids as string[])];
+  const lines = unique.map((id) => {
+    const book = s.rows.find(
+      (r) => r.kind === "book" && r.id === id && r.status === "Published",
+    );
+    check(book, "A book in your cart is no longer available.", 409);
+    check(
+      !buyer || !owns(s, buyer.id, book.id),
+      "You already own «" + book.title + "».",
+      409,
+    );
+    return { book, amount: priceOf(book) };
+  });
+  const currency = lines[0].book.currency || "USD";
+  check(
+    lines.every((l) => (l.book.currency || "USD") === currency),
+    "Buy books in different currencies separately.",
+    400,
+  );
+  const subtotal = cents(lines.reduce((n, l) => n + l.amount, 0));
+  let discount = 0,
+    coupon: Row | undefined;
+  if (String(code ?? "").trim()) {
+    coupon = couponFits(s, findCoupon(s, code), currency);
+    discount = cents(
+      coupon.mode === "Percent"
+        ? (subtotal * (coupon.amount || 0)) / 100
+        : Math.min(subtotal, coupon.amount || 0),
+    );
+  }
+  return {
+    lines,
+    currency,
+    subtotal,
+    discount,
+    total: cents(Math.max(0, subtotal - discount)),
+    coupon,
+  };
+}
+// A pending order for what the buyer is about to pay.
+export function placeOrder(s: State, buyer: User, q: Quote) {
+  check(
+    buyer.role === "student" || buyer.role === "parent",
+    "Sign in with a learner or parent account to buy.",
+    403,
+  );
+  const order = record(
+    "order",
+    q.lines
+      .map((l) => l.book.title)
+      .join(" · ")
+      .slice(0, 160),
+    "Pending",
+    buyer.id,
+    {
+      student: buyer.id,
+      ref: q.lines[0].book.id,
+      items: q.lines.map((l) => l.book.id),
+      amount: q.total,
+      currency: q.currency,
+      discount: q.discount || undefined,
+      coupon: q.coupon?.id,
+      mode: "Store",
+    },
+  );
+  s.rows.unshift(order);
+  return order;
+}
+// Approve an order once: the books open in the buyer's library, bundled
+// courses enrol the buyer, and the buyer is told. Returns false when the
+// order was already approved.
+export function fulfil(s: State, order: Row, via: string) {
+  check(order.kind === "order", "Unknown order", 404);
+  if (order.status === "Approved") return false;
+  check(
+    order.status === "Pending",
+    "This order was closed and cannot be paid.",
+    409,
+  );
+  const now = new Date().toISOString();
+  Object.assign(order, {
+    status: "Approved",
+    updated: now,
+    paidVia: via,
+    paidAt: now,
+  });
+  const items = order.items?.length ? order.items : [order.ref!];
+  for (const id of items) {
+    const book = s.rows.find((r) => r.kind === "book" && r.id === id);
+    const course = book?.bundle
+      ? s.rows.find(
+          (r) =>
+            r.kind === "course" &&
+            r.id === book.bundle &&
+            r.status === "Published",
+        )
+      : undefined;
+    if (course && !enrolled(s, course.id, order.student))
+      s.rows.unshift(
+        record("enrollment", course.title, "Active", order.author, {
+          course: course.id,
+          student: order.student,
+        }),
+      );
+  }
+  s.rows.unshift(
+    record(
+      "notice",
+      "Your books are ready · " + order.title,
+      "Unread",
+      order.author,
+      {
+        ref: order.student,
+        body: "Open My library to read them.",
+      },
+    ),
+  );
+  return true;
+}
+// Close a pending order whose payment failed.
+export function fail(order: Row) {
+  if (order.status !== "Pending") return false;
+  Object.assign(order, {
+    status: "Rejected",
+    updated: new Date().toISOString(),
+  });
+  return true;
+}
+
+// ——— Administrator editing ———
+export function cleanBookStore(p: any, attachImage: (id: unknown) => string) {
+  const previews = (Array.isArray(p.previews) ? p.previews : [])
+    .slice(0, 8)
+    .map(attachImage);
+  return {
+    bookSeries: str(p.bookSeries, 120),
+    ageGroup: p.ageGroup
+      ? ageGroups.includes(p.ageGroup)
+        ? p.ageGroup
+        : ""
+      : "",
+    cover: p.cover ? attachImage(p.cover) : "",
+    previews,
+    currency: currencies.includes(p.currency) ? p.currency : "USD",
+  };
+}
+export function cleanCoupon(p: any) {
+  const code = String(p.code ?? "")
+    .trim()
+    .toUpperCase();
+  check(
+    /^[A-Z0-9_-]{3,30}$/.test(code),
+    "Use 3 to 30 letters, digits, - or _ for the code.",
+    400,
+  );
+  const mode = p.mode === "Amount" ? "Amount" : "Percent";
+  const amount = Number(p.amount);
+  check(
+    Number.isFinite(amount) &&
+      amount > 0 &&
+      (mode === "Percent" ? amount <= 100 : amount <= 100000),
+    mode === "Percent"
+      ? "Use a percentage from 1 to 100."
+      : "Enter the discount amount.",
+    400,
+  );
+  const limit =
+    p.limit == null || p.limit === "" ? 0 : Math.round(Number(p.limit));
+  check(
+    Number.isFinite(limit) && limit >= 0 && limit <= 100000,
+    "Check the usage limit.",
+    400,
+  );
+  let end: string | undefined;
+  if (p.end) {
+    const d = new Date(String(p.end));
+    check(Number.isFinite(d.valueOf()), "Check the end date.", 400);
+    end = d.toISOString();
+  }
+  return {
+    code,
+    mode,
+    amount,
+    currency:
+      mode === "Amount"
+        ? currencies.includes(p.currency)
+          ? p.currency
+          : "USD"
+        : undefined,
+    limit: limit || undefined,
+    end,
+    status: p.status === "Disabled" ? "Disabled" : "Active",
+  };
+}
