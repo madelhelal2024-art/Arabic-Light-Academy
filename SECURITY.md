@@ -16,3 +16,7 @@ Before rollout test concurrent approvals, expired sessions, revoked roster acces
 # Archive · 17 December 2026
 - `academy_archive` has RLS enabled with no policy: signed-in users cannot read it. Only the academy server reads it, through `academy_archive_read`, after `historyScope()` limits courses and learners. Archived rows are returned read-only and every write still goes through `operate()`, which cannot find them.
 - Before launch, enable leaked-password protection in Supabase Auth.
+
+# Email and password links · 17 December 2026
+- Password links are HMAC-signed with `ACADEMY_SESSION_SECRET`, expire (60 minutes, or 7 days for new accounts) and work once because they carry the account epoch. Forgot-password answers the same for every address. Links are never logged on Vercel; `ACADEMY_MAIL_LOG_BODY=1` prints bodies only outside Vercel for local testing.
+- Set `ACADEMY_SITE_URL` in production so links always use the public address.

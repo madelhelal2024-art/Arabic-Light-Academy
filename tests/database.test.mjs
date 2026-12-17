@@ -1264,3 +1264,35 @@ test("Administrators get a compact view and page through large lists", async () 
     (e) => e.status === 400,
   );
 });
+
+test("Academy emails escape user text and stay silent without a provider", async () => {
+  const mail = await import("../lib/mail.ts");
+  delete process.env.RESEND_API_KEY;
+  assert.equal(mail.mailConfigured(), false);
+  const evil = '<script>alert(1)</script>"&';
+  const m = mail.placementConfirmation(
+    "x@example.test",
+    evil,
+    "Arabic Language",
+    "ar",
+  );
+  assert(!m.html.includes("<script>") && m.html.includes("&lt;script&gt;"));
+  assert(m.subject.startsWith("استلمنا"));
+  const r = mail.resetMail(
+    "x@example.test",
+    "Sara",
+    "https://academy.example/reset?token=a.b",
+    60,
+  );
+  assert(
+    r.html.includes("https://academy.example/reset?token=a.b") &&
+      r.text.includes("60"),
+  );
+  assert(r.html.includes('dir="rtl"') && r.html.includes('dir="ltr"'));
+  const alert = mail.academyAlert("inbox@example.test", "placement", [
+    ["Name", evil],
+    ["Country", ""],
+  ]);
+  assert(!alert.html.includes("<script>") && !alert.text.includes("Country"));
+  assert.equal(await mail.sendMail(r), false, "nothing is sent without a key");
+});

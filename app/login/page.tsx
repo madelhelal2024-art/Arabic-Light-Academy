@@ -67,6 +67,9 @@ export default function Login() {
               </button>
             </div>
           </label>
+          <a href="/forgot" className="forgot">
+            Forgot password? · نسيت كلمة المرور؟
+          </a>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}

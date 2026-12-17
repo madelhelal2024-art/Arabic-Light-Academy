@@ -10,7 +10,17 @@ import {
   storeFile,
   limit,
   errorResponse,
+  passwordToken,
+  readPasswordToken,
+  setPassword,
 } from "../../../lib/server";
+import {
+  sendMail,
+  resetMail,
+  welcomeMail,
+  placementConfirmation,
+  academyAlert,
+} from "../../../lib/mail";
 import { savePage } from "../../../lib/site";
 import {
   check,
@@ -23,7 +33,7 @@ import {
   compactView,
   listRows,
 } from "../../../lib/domain";
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
 export const dynamic = "force-dynamic";
 export async function GET() {
   try {
@@ -66,14 +76,61 @@ export async function POST(req: NextRequest) {
       await logout();
       return Response.json({ ok: true });
     }
-    if (p.action === "login" || p.action === "request")
-      limit(ip + p.action, 25);
+    if (["login", "request", "forgot", "reset"].includes(p.action))
+      limit(ip + p.action, p.action === "forgot" ? 5 : 25);
+    // Links in emails point at the public site address when it is set.
+    const site = (
+      process.env.ACADEMY_SITE_URL || new URL(req.url).origin
+    ).replace(/\/$/, "");
     let snapshot = await load(),
       s = snapshot.state;
     if (p.action === "login") return Response.json({ role: await login(s, p) });
     if (p.action === "request") {
       publicRequest(s, p);
       await save(snapshot);
+      const r = s.rows[0],
+        inbox = process.env.ADMIN_NOTIFICATION_EMAIL;
+      after(async () => {
+        if (inbox)
+          await sendMail(
+            academyAlert(inbox, r.kind as "placement" | "contact", [
+              ["Name", r.title],
+              ["Email", r.email],
+              ["Program", r.program],
+              ["Country", r.country],
+              ["Time zone", r.zone],
+              ["Preferred time", r.period],
+              ["Message", r.body],
+            ]),
+          );
+        if (r.kind === "placement")
+          await sendMail(
+            placementConfirmation(
+              r.email!,
+              r.title,
+              r.program!,
+              p.lang === "ar" ? "ar" : "en",
+            ),
+          );
+      });
+      return Response.json({ ok: true });
+    }
+    if (p.action === "forgot") {
+      // Same answer whether or not the address has an account.
+      const email = String(p.email || "")
+        .trim()
+        .toLowerCase();
+      limit("forgot:" + email, 3);
+      const u = s.users.find((x) => x.email === email && x.enabled);
+      if (u) {
+        const url = site + "/reset?token=" + passwordToken(u, 60);
+        after(() => sendMail(resetMail(u.email, u.name, url, 60)));
+      }
+      return Response.json({ ok: true });
+    }
+    if (p.action === "reset") {
+      const u = readPasswordToken(s, p.token);
+      await setPassword(snapshot, u, p.password);
       return Response.json({ ok: true });
     }
     let u = await identify(s);
@@ -138,6 +195,11 @@ export async function POST(req: NextRequest) {
       );
       await createUser(s, p);
       const created = s.users.at(-1)!;
+      const welcome =
+        site + "/reset?token=" + passwordToken(created, 7 * 24 * 60);
+      after(() =>
+        sendMail(welcomeMail(created.email, created.name, welcome, 7)),
+      );
       if (course)
         operate(
           s,

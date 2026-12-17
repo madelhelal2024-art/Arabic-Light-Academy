@@ -28,6 +28,11 @@ Deno.serve(async req=>{
    if(error)return deny(502)
    return Response.json(data,{headers:{'cache-control':'no-store'}})
   }
+  if(action==='password'){
+   if(!/^[0-9a-f-]{36}$/i.test(payload.id)||typeof payload.password!=='string'||payload.password.length<12)return deny(400)
+   const {error}=await db.auth.admin.updateUserById(payload.id,{password:payload.password})
+   return error?deny(409):Response.json(true)
+  }
   if(action==='create'){
    const {data,error}=await db.auth.admin.createUser({email:payload.email,password:payload.password,email_confirm:true})
    if(error)return deny(409)

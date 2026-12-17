@@ -113,6 +113,7 @@
           body: JSON.stringify({
             action: "request",
             kind: contact ? "contact" : "placement",
+            lang: ar ? "ar" : "en",
             ...Object.fromEntries(new FormData(f)),
           }),
         });

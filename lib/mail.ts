@@ -1,0 +1,186 @@
+// Transactional email through Resend's HTTP API. Without RESEND_API_KEY and
+// EMAIL_FROM nothing is sent: the message is logged with its recipient and
+// subject only, never its links.
+const env = process.env;
+
+export type Mail = { to: string; subject: string; html: string; text: string };
+
+export function mailConfigured() {
+  return !!(env.RESEND_API_KEY && env.EMAIL_FROM);
+}
+
+export async function sendMail(m: Mail): Promise<boolean> {
+  if (!mailConfigured()) {
+    console.info("[mail:log]", m.to, "·", m.subject);
+    // Local development only: print the body so links can be followed.
+    if (env.ACADEMY_MAIL_LOG_BODY === "1" && !env.VERCEL)
+      console.info("[mail:body]", m.text);
+    return false;
+  }
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + env.RESEND_API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.EMAIL_FROM,
+        to: [m.to],
+        subject: m.subject,
+        html: m.html,
+        text: m.text,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) console.error("[mail] Resend refused", res.status, m.subject);
+    return res.ok;
+  } catch (e) {
+    console.error("[mail] send failed", m.subject, String(e));
+    return false;
+  }
+}
+
+const esc = (v: unknown) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
+
+// One message, Arabic first, then English, in the academy's colours.
+function layout(
+  ar: string[],
+  en: string[],
+  action?: { url: string; ar: string; en: string },
+) {
+  const block = (lines: string[], dir: "rtl" | "ltr") =>
+    `<div dir="${dir}" style="text-align:${dir === "rtl" ? "right" : "left"};margin:0 0 18px">` +
+    lines
+      .map((l) => `<p style="margin:0 0 10px;line-height:1.7">${l}</p>`)
+      .join("") +
+    "</div>";
+  const button = action
+    ? `<p style="text-align:center;margin:22px 0"><a href="${esc(action.url)}" style="background:#a0522d;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;display:inline-block;font-weight:bold">${esc(action.ar)} · ${esc(action.en)}</a></p>` +
+      `<p dir="ltr" style="font-size:12px;color:#6b7280;word-break:break-all">${esc(action.url)}</p>`
+    : "";
+  return (
+    `<div style="font-family:Tahoma,Arial,sans-serif;background:#f6f3ee;padding:24px">` +
+    `<div style="max-width:560px;margin:auto;background:#fff;border-radius:14px;padding:26px;color:#2f3640">` +
+    `<p style="margin:0 0 18px;font-weight:bold;color:#a0522d">أكاديمية نور العربية · Arabic Light Academy</p>` +
+    block(ar, "rtl") +
+    block(en, "ltr") +
+    button +
+    `</div></div>`
+  );
+}
+const plain = (ar: string[], en: string[], url?: string) =>
+  [...ar, "", ...en, ...(url ? ["", url] : [])]
+    .join("\n")
+    .replace(/<[^>]+>/g, "");
+
+export function resetMail(
+  to: string,
+  name: string,
+  url: string,
+  minutes: number,
+): Mail {
+  const ar = [
+      `مرحبًا ${esc(name)}،`,
+      `وصلنا طلب لتغيير كلمة المرور لحسابك. الرابط صالح لمدة ${minutes} دقيقة ويُستخدم مرة واحدة.`,
+      "إن لم تطلب ذلك فتجاهل هذه الرسالة، وستبقى كلمة المرور كما هي.",
+    ],
+    en = [
+      `Hello ${esc(name)},`,
+      `We received a request to change your password. The link works once, for ${minutes} minutes.`,
+      "If you did not ask for this, ignore this email and your password stays the same.",
+    ];
+  return {
+    to,
+    subject: "تغيير كلمة المرور · Reset your password",
+    html: layout(ar, en, {
+      url,
+      ar: "تعيين كلمة مرور جديدة",
+      en: "Set a new password",
+    }),
+    text: plain(ar, en, url),
+  };
+}
+
+export function welcomeMail(
+  to: string,
+  name: string,
+  url: string,
+  days: number,
+): Mail {
+  const ar = [
+      `مرحبًا ${esc(name)}،`,
+      "تم إنشاء حسابك في منصة أكاديمية نور العربية.",
+      `اختر كلمة مرور خاصة بك من الرابط التالي، وهو صالح لمدة ${days} أيام ويُستخدم مرة واحدة.`,
+    ],
+    en = [
+      `Hello ${esc(name)},`,
+      "Your Arabic Light Academy account is ready.",
+      `Choose your own password with the link below. It works once, for ${days} days.`,
+    ];
+  return {
+    to,
+    subject: "حسابك جاهز · Your academy account is ready",
+    html: layout(ar, en, {
+      url,
+      ar: "اختيار كلمة المرور",
+      en: "Choose your password",
+    }),
+    text: plain(ar, en, url),
+  };
+}
+
+export function placementConfirmation(
+  to: string,
+  name: string,
+  program: string,
+  lang: "ar" | "en",
+): Mail {
+  const ar = [
+      `مرحبًا ${esc(name)}،`,
+      `استلمنا طلب تحديد المستوى لبرنامج «${esc(program)}».`,
+      "سيتواصل معك فريق الأكاديمية لترتيب موعد تحديد المستوى في الوقت المناسب لك.",
+    ],
+    en = [
+      `Hello ${esc(name)},`,
+      `We received your placement request for ${esc(program)}.`,
+      "Our team will contact you to arrange the assessment at a time that suits you.",
+    ];
+  return {
+    to,
+    subject:
+      lang === "ar"
+        ? "استلمنا طلبك · We received your request"
+        : "We received your request · استلمنا طلبك",
+    html: layout(ar, en),
+    text: plain(ar, en),
+  };
+}
+
+export function academyAlert(
+  to: string,
+  kind: "placement" | "contact",
+  details: [string, unknown][],
+): Mail {
+  const rows = details.filter(([, v]) => v != null && v !== "");
+  const lines = rows.map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v)}`);
+  const title =
+    kind === "placement" ? "طلب تحديد مستوى جديد" : "رسالة تواصل جديدة";
+  const titleEn =
+    kind === "placement" ? "New placement request" : "New contact message";
+  return {
+    to,
+    subject: `${title} · ${titleEn}`,
+    html: layout([`<b>${title}</b>`], [`<b>${titleEn}</b>`, ...lines]),
+    text: [title, titleEn, "", ...rows.map(([k, v]) => `${k}: ${v}`)].join(
+      "\n",
+    ),
+  };
+}

@@ -199,6 +199,55 @@ export async function login(s: State, p: any) {
   });
   return u.role;
 }
+// A signed, time-limited link to set a password. It names the account and
+// its epoch, so it works once: setting the password advances the epoch, which
+// also ends every existing session of that account.
+export function passwordToken(u: User, minutes: number) {
+  const data = Buffer.from(
+    JSON.stringify({
+      id: u.id,
+      epoch: u.epoch,
+      until: Date.now() + minutes * 60000,
+      purpose: "password",
+    }),
+  ).toString("base64url");
+  return data + "." + sign("password:" + data);
+}
+export function readPasswordToken(s: State, token: unknown) {
+  const expired = "Link expired or already used";
+  check(typeof token === "string" && token.length < 800, expired, 400);
+  const [data, mac] = (token as string).split(".");
+  check(data && mac && same(sign("password:" + data), mac), expired, 400);
+  let t: any;
+  try {
+    t = JSON.parse(Buffer.from(data, "base64url").toString());
+  } catch {
+    throw new Failure(expired, 400);
+  }
+  check(t.purpose === "password" && t.until > Date.now(), expired, 400);
+  const u = s.users.find(
+    (x) => x.id === t.id && x.enabled && x.epoch === t.epoch,
+  );
+  check(u, expired, 400);
+  return u;
+}
+// Spend the link first: the new epoch is saved before Auth changes, so a
+// failed save can never leave a used link working.
+export async function setPassword(snapshot: Snapshot, u: User, p: unknown) {
+  const password = str(p, 128, true);
+  check(password.length >= 12, "At least 12 characters required", 400);
+  if (!hosted) {
+    check(preview);
+    const salt = randomBytes(18).toString("hex");
+    u.hash = salt + ":" + scryptSync(password, salt, 64).toString("hex");
+  }
+  u.epoch++;
+  await save(snapshot);
+  if (hosted) {
+    const done = await gateway("password", { id: u.id, password });
+    check(done === true, "Password not changed. Request a new link.", 503);
+  }
+}
 export async function logout() {
   (await cookies()).delete(cookieName);
 }
