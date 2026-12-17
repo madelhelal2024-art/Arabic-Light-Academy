@@ -22,6 +22,21 @@ import {
   ChevronRight,
   Send,
   X,
+  GripVertical,
+  EllipsisVertical,
+  Pencil,
+  Lightbulb,
+  Eye,
+  ListTree,
+  Clock,
+  FolderPlus,
+  Award,
+  MessagesSquare,
+  Star,
+  PenLine,
+  Droplets,
+  Lock,
+  Search as SearchIcon,
 } from "lucide-react";
 import {
   currencies,
@@ -31,18 +46,20 @@ import {
   type User,
 } from "../lib/domain";
 import { CourseCard } from "./CourseGallery";
+import RichText, { RichView, textOf } from "./RichText";
+import {
+  LessonDrawer,
+  Modal,
+  TypePicker,
+  UnitModal,
+  blankLesson,
+  duration,
+  typeOf,
+  type Lesson,
+  type Unit,
+} from "./LessonStudio";
+import { embedUrl } from "../lib/embed";
 
-type Lesson = Pick<
-  Row,
-  "title" | "status" | "mode" | "body" | "url" | "minutes" | "required"
-> &
-  Partial<Pick<Row, "id" | "updated" | "file" | "start">>;
-type Unit = {
-  title: string;
-  body?: string;
-  hidden?: boolean;
-  lessons: Lesson[];
-};
 function organize(c: Row | null, rows: Row[]) {
   const list: Unit[] = (c?.units || []).map((title, i) => ({
     title,
@@ -55,24 +72,32 @@ function organize(c: Row | null, rows: Row[]) {
     .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
   for (const l of lessons) {
     if (!list.length) list.push({ title: "Curriculum", lessons: [] });
-    const { id, updated, title, body, url, file, minutes, status, start } = l;
     const mode = lessonModes.includes(l.mode || "")
       ? l.mode
-      : url
+      : l.url
         ? "Link"
         : "Text";
     (list[l.unitIndex ?? 0] || list[0]).lessons.push({
-      id,
+      id: l.id,
+      updated: l.updated,
       required: l.required,
-      updated,
-      title,
-      body,
-      url,
-      file,
-      minutes,
-      status,
+      title: l.title,
+      body: l.body,
+      rich: l.rich,
+      summary: l.summary,
+      url: l.url,
+      file: l.file,
+      minutes: l.minutes,
+      status: l.status,
       mode,
-      start,
+      start: l.start,
+      provider: l.provider,
+      thumb: l.thumb,
+      preview: l.preview,
+      release: l.release,
+      opens: l.opens,
+      days: l.days,
+      attachments: l.attachments || [],
     });
   }
   return list;
@@ -97,7 +122,95 @@ export function HtmlLesson({ file }: { file: string }) {
     </div>
   );
 }
-function ReadUnits({ units }: { units: Unit[] }) {
+function LessonBody({ l, locked }: { l: Lesson; locked?: boolean }) {
+  const frame = embedUrl(l.url);
+  const stop = locked
+    ? { onContextMenu: (e: React.MouseEvent) => e.preventDefault() }
+    : {};
+  return (
+    <div className="lesson-read" {...stop}>
+      {l.summary && <RichView html={l.summary} />}
+      {frame &&
+      ["Video", "Interactive", "Presentation"].includes(l.mode || "") ? (
+        <div className="embed-preview">
+          <iframe
+            src={frame}
+            title={l.title}
+            loading="lazy"
+            allow="fullscreen; encrypted-media"
+            sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
+          />
+        </div>
+      ) : (
+        l.url &&
+        l.mode === "Video" && (
+          <video
+            controls
+            preload="none"
+            controlsList={locked ? "nodownload" : undefined}
+            style={{ width: "100%" }}
+            src={l.url}
+          />
+        )
+      )}
+      {l.file && l.mode === "HTML" && <HtmlLesson file={l.file} />}
+      {l.file && ["PDF", "Presentation"].includes(l.mode || "") && (
+        <iframe
+          className="pdf-frame"
+          src={"/api/files/" + l.file + (locked ? "#toolbar=0" : "")}
+          title={l.title}
+        />
+      )}
+      {l.file && l.mode === "Audio" && (
+        <audio
+          controls
+          preload="none"
+          controlsList={locked ? "nodownload" : undefined}
+          src={"/api/files/" + l.file}
+        />
+      )}
+      {l.url && l.mode === "Audio" && (
+        <audio
+          controls
+          preload="none"
+          controlsList={locked ? "nodownload" : undefined}
+          src={l.url}
+        />
+      )}
+      <RichView html={l.rich} text={l.rich ? "" : l.body} />
+      {l.url &&
+        l.url.startsWith("https://") &&
+        !frame &&
+        l.mode !== "Video" &&
+        l.mode !== "Audio" && (
+          <a className="button" target="_blank" rel="noreferrer" href={l.url}>
+            {l.mode === "Live" ? tx("Join live lesson") : tx("Open link")}
+          </a>
+        )}
+      {l.file && (l.mode === "File" || !locked) && l.mode !== "HTML" && (
+        <a className="button" href={"/api/files/" + l.file}>
+          {l.mode === "File" ? tx("Download file") : tx("Open attachment")}
+        </a>
+      )}
+      {!!l.attachments?.length && (
+        <div className="row">
+          {l.attachments.map((f, i) => (
+            <a
+              key={f}
+              className="button"
+              href={"/api/files/" + f}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {tx("Attachment")} {i + 1}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+function ReadUnits({ units, locked }: { units: Unit[]; locked?: boolean }) {
   return (
     <>
       {units.map((unit, i) =>
@@ -115,49 +228,23 @@ function ReadUnits({ units }: { units: Unit[] }) {
             {unit.lessons.map((l, j) => (
               <details key={j}>
                 <summary dir="auto">
-                  {l.title} {l.required ? tx(" · Required") : ""}{" "}
-                  {l.minutes ? " · " + l.minutes + " min" : ""}{" "}
-                  {l.status === "Draft" ? tx(" · Draft") : ""}
-                  {l.mode && l.mode !== "Text" ? " · " + l.mode : ""}
-                  {l.mode === "Live" && l.start
-                    ? " · " + new Date(l.start).toLocaleString()
-                    : ""}
+                  <b>{l.title}</b>{" "}
+                  <small>
+                    {[
+                      tx(typeOf(l.mode).label),
+                      l.minutes ? duration(l.minutes) : "",
+                      l.required ? tx("Required") : "",
+                      l.status === "Draft" ? tx("Draft") : "",
+                      l.preview ? tx("Free preview") : "",
+                      l.mode === "Live" && l.start
+                        ? new Date(l.start).toLocaleString()
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
                 </summary>
-                <p dir="auto" className="pre">
-                  {l.body}
-                </p>
-                {l.url && l.mode === "Video" && (
-                  <video
-                    controls
-                    preload="none"
-                    style={{ width: "100%" }}
-                    src={l.url}
-                  />
-                )}
-                {l.file && l.mode === "HTML" && <HtmlLesson file={l.file} />}
-                {l.file && l.mode === "Audio" && (
-                  <audio controls preload="none" src={"/api/files/" + l.file} />
-                )}
-                {l.url && l.mode === "Audio" && (
-                  <audio controls preload="none" src={l.url} />
-                )}
-                {l.url && l.url.startsWith("https://") && (
-                  <a
-                    className="button"
-                    target="_blank"
-                    rel="noreferrer"
-                    href={l.url}
-                  >
-                    {l.mode === "Live"
-                      ? tx("Join live lesson")
-                      : "Open " + l.mode}
-                  </a>
-                )}
-                {l.file && (
-                  <a className="button" href={"/api/files/" + l.file}>
-                    {tx("Open attachment")}
-                  </a>
-                )}
+                <LessonBody l={l} locked={locked} />
               </details>
             ))}
           </div>
@@ -170,6 +257,7 @@ export function Outline({ course, lessons }: { course: Row; lessons: Row[] }) {
   return (
     <>
       {course.titleAr && <h3 dir="rtl">{course.titleAr}</h3>}
+      {course.rich && <RichView html={course.rich} />}
       {course.goals && (
         <p className="pre" dir="auto">
           {course.goals}
@@ -183,7 +271,10 @@ export function Outline({ course, lessons }: { course: Row; lessons: Row[] }) {
           </p>
         </div>
       )}
-      <ReadUnits units={organize(course, lessons)} />
+      <ReadUnits
+        units={organize(course, lessons)}
+        locked={!!course.noDownload}
+      />
     </>
   );
 }
@@ -232,7 +323,9 @@ type Info = {
   titleAr: string;
   summary: string;
   body: string;
+  rich: string;
   program: string;
+  subcategory: string;
   level: string;
   language: string;
   mode: string;
@@ -251,6 +344,9 @@ type Info = {
   certificate: boolean;
   discussions: boolean;
   reviews: boolean;
+  blog: boolean;
+  watermark: boolean;
+  noDownload: boolean;
   seoTitle: string;
   seoDescription: string;
   keywords: string;
@@ -266,13 +362,25 @@ const localDate = (v?: string) => {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 };
+const escape = (v: string) =>
+  v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 function start(c: Row | null, me: string, admin: boolean): Info {
   return {
     title: c?.title || "",
     titleAr: c?.titleAr || "",
     summary: c?.summary || "",
     body: c?.body || "",
+    // Older courses had plain descriptions: open them as paragraphs.
+    rich:
+      c?.rich ||
+      (c?.body
+        ? c.body
+            .split(/\n{2,}/)
+            .map((p) => "<p>" + escape(p).replace(/\n/g, "<br>") + "</p>")
+            .join("")
+        : ""),
     program: c?.program || programs[0],
+    subcategory: c?.subcategory || "",
     level: c?.level || levels[0],
     language: c?.language || languages[0],
     mode: c?.mode || "Live",
@@ -291,6 +399,9 @@ function start(c: Row | null, me: string, admin: boolean): Info {
     certificate: c ? !!c.certificate : true,
     discussions: c ? !!c.discussions : true,
     reviews: c ? !!c.reviews : true,
+    blog: !!c?.blog,
+    watermark: !!c?.watermark,
+    noDownload: !!c?.noDownload,
     seoTitle: c?.seoTitle || "",
     seoDescription: c?.seoDescription || "",
     keywords: c?.keywords || "",
@@ -305,28 +416,38 @@ const steps = [
   ["Settings", Settings],
   ["Review and publish", CircleCheck],
 ] as const;
+const tips = [
+  "Choose an attractive, clear title that describes your course content accurately.",
+  "Write learning outcomes as actions the learner can do at the end, such as “read a short text”.",
+  "Short lessons of 5 to 15 minutes keep learners going. Mix videos, reading and quizzes.",
+  "A clear 16:9 cover and a short preview video raise enrolments noticeably.",
+  "A time-limited sale price creates urgency. Keep the full price realistic.",
+  "Search titles under 60 characters and descriptions under 160 show in full on Google.",
+  "Preview the course as a learner before publishing and check each lesson opens.",
+];
 export function readiness(info: Info, units: Unit[]) {
   const lessons = units.flatMap((u) => u.lessons);
-  const items: [string, boolean, boolean][] = [
-    ["Course title", !!info.title.trim(), true],
-    ["Short summary", info.summary.trim().length >= 20, true],
+  const items: [string, boolean, boolean, number][] = [
+    ["Course name", !!info.title.trim(), true, 0],
+    ["Detailed description", info.body.trim().length >= 100, true, 0],
+    ["Course category", !!info.program, true, 0],
     [
-      "Full description (100+ characters)",
-      info.body.trim().length >= 100,
+      "Learning points (at least 3)",
+      info.outcomes.filter((x) => x.trim()).length >= 3,
       true,
+      1,
     ],
-    ["Category", !!info.program, true],
     [
-      "Learning outcomes (at least 3)",
-      info.outcomes.filter(Boolean).length >= 3,
+      "Requirements",
+      info.requirements.filter((x) => x.trim()).length >= 1,
       true,
+      1,
     ],
-    ["Prerequisites", info.requirements.filter(Boolean).length >= 1, true],
-    ["At least one unit", units.length >= 1, true],
-    ["At least 3 lessons", lessons.length >= 3, true],
-    ["Course image", !!info.cover, true],
-    ["Preview video", !!info.video, false],
-    ["Pricing", !info.paid || Number(info.amount) > 0, true],
+    ["At least one unit", units.length >= 1, true, 2],
+    ["At least 3 lessons", lessons.length >= 3, true, 2],
+    ["Course image", !!info.cover, true, 3],
+    ["Preview video", !!info.video, false, 3],
+    ["Pricing", !info.paid || Number(info.amount) > 0, true, 4],
   ];
   const needed = items.filter((x) => x[2]);
   return {
@@ -339,31 +460,46 @@ export function readiness(info: Info, units: Unit[]) {
 }
 function ListEditor({
   label,
-  hint,
+  badge,
+  hints,
   items,
   min,
   set,
+  note,
 }: {
   label: string;
-  hint: string;
+  badge: string;
+  hints: string[];
   items: string[];
   min: number;
   set: (v: string[]) => void;
+  note?: string;
 }) {
   const shown =
-    items.length < min
-      ? [...items, ...Array(min - items.length).fill("")]
+    items.length < Math.max(min, 1)
+      ? [...items, ...Array(Math.max(min, 1) - items.length).fill("")]
       : items;
+  const filled = items.filter((x) => x.trim()).length;
   return (
-    <fieldset className="stack list-editor">
-      <legend>{tx(label)}</legend>
+    <section className="form-card stack list-editor">
+      <div className="row between">
+        <h3>{tx(label)}</h3>
+        <span
+          className={
+            "badge" + (min && filled >= min ? " good" : min ? " need" : "")
+          }
+        >
+          {tx(badge)}
+        </span>
+      </div>
+      {note && <small>{tx(note)}</small>}
       {shown.map((v, i) => (
         <div className="row" key={i}>
-          <span className="tag">{i + 1}</span>
+          <span className="num">{i + 1}</span>
           <input
             dir="auto"
             maxLength={200}
-            placeholder={tx(hint)}
+            placeholder={tx(hints[i] || hints[hints.length - 1])}
             value={v}
             onChange={(e) => {
               const next = [...shown];
@@ -387,12 +523,13 @@ function ListEditor({
         <button
           type="button"
           className="plain"
+          disabled={shown.length >= 20}
           onClick={() => set([...shown, ""])}
         >
-          <Plus /> {tx("Add item")}
+          <Plus /> {tx("Add another item")}
         </button>
       </div>
-    </fieldset>
+    </section>
   );
 }
 type Proposal = {
@@ -780,6 +917,10 @@ function Suggest({
     </div>
   );
 }
+// Where to return after "save now" from a lesson drawer: the builder opens
+// again on the saved course at the same step and lesson.
+let resume: { step: number; unit?: number; index?: number } | null = null;
+type Open = { unit: number; index: number | null; lesson: Lesson; key: number };
 export default function CourseBuilder({
   course: c,
   rows,
@@ -803,10 +944,29 @@ export default function CourseBuilder({
   const key = "course-draft:" + (c?.id || "new");
   const [info, setInfo] = useState(() => start(c, me, admin));
   const [units, set] = useState(() => organize(c, rows));
-  const [step, go] = useState(0);
+  // Read the return point once, when this builder opens.
+  const back = useRef<typeof resume | undefined>(undefined);
+  if (back.current === undefined) {
+    back.current = resume;
+    resume = null;
+  }
+  const [step, go] = useState(back.current?.step ?? 0);
   const [restore, offer] = useState<any>(null);
   const [savedAt, stamp] = useState("");
   const [architect, openArchitect] = useState(false);
+  const [unitWindow, openUnit] = useState<number | "new" | null>(null);
+  const [picker, openPicker] = useState<number | null>(null);
+  const [drawer, openDrawer] = useState<Open | null>(() => {
+    const r = back.current;
+    if (r?.unit == null || r.index == null) return null;
+    const l = organize(c, rows)[r.unit]?.lessons[r.index];
+    return l ? { unit: r.unit, index: r.index, lesson: l, key: 1 } : null;
+  });
+  const [category, openCategory] = useState<"main" | "sub" | null>(null);
+  const [newCategory, nameCategory] = useState("");
+  const [dragging, drag] = useState<{ unit: number; lesson?: number } | null>(
+    null,
+  );
   const quizzes = rows.filter(
     (q) => c && q.kind === "quiz" && q.course === c.id && q.ref,
   );
@@ -823,6 +983,7 @@ export default function CourseBuilder({
   // Unsaved work is kept on this device and offered back when the same
   // version of the course is opened again.
   useEffect(() => {
+    if (back.current) return;
     try {
       const d = JSON.parse(localStorage.getItem(key) || "null");
       if (d && d.base === (c?.updated || "")) offer(d);
@@ -865,27 +1026,47 @@ export default function CourseBuilder({
   );
   const studentName = (id?: string) =>
     users.find((u) => u.id === id)?.name || "";
+  const categories = rows.filter((r) => r.kind === "category");
+  const mains = [
+    ...programs,
+    ...categories.filter((r) => !r.parent).map((r) => r.title),
+  ];
+  const subs = categories
+    .filter((r) => r.parent === info.program)
+    .map((r) => r.title);
   function change(i: number, patch: Partial<Unit>) {
     set(units.map((u, k) => (k === i ? { ...u, ...patch } : u)));
   }
   const total = units.flatMap((u) => u.lessons);
+  const minutes = total.reduce((n, l) => n + (l.minutes || 0), 0);
   const ready = readiness(info, units);
   const published = c?.status === "Published";
-  function submit(status: string) {
+  function submit(
+    status: string,
+    opts: {
+      units?: Unit[];
+      stay?: { step: number; unit?: number; index?: number };
+    } = {},
+  ) {
     const clean = (v: string[]) =>
       v
         .map((x) => x.trim())
         .filter(Boolean)
         .join("\n");
-    send({
+    const list = opts.units || units;
+    if (opts.stay) resume = opts.stay;
+    return send({
       action: "buildCourse",
       id: c?.id,
       updated: c?.updated,
+      stay: !!opts.stay,
       title: info.title,
       titleAr: info.titleAr,
       summary: info.summary,
       body: info.body,
+      rich: info.rich,
       program: info.program,
+      subcategory: info.subcategory,
       level: info.level,
       language: info.language,
       mode: info.mode,
@@ -909,10 +1090,13 @@ export default function CourseBuilder({
       certificate: info.certificate,
       discussions: info.discussions,
       reviews: info.reviews,
+      blog: info.blog,
+      watermark: info.watermark,
+      noDownload: info.noDownload,
       seoTitle: info.seoTitle,
       seoDescription: info.seoDescription,
       keywords: info.keywords,
-      units: units.map((u) => ({
+      units: list.map((u) => ({
         ...u,
         lessons: u.lessons.map((l) => ({
           ...l,
@@ -923,15 +1107,20 @@ export default function CourseBuilder({
         })),
       })),
       visibleQuizzes: enabled.filter((id) =>
-        total.some(
-          (l) =>
-            l.id &&
-            l.status === "Published" &&
-            quizzes.some((q) => q.id === id && q.ref === l.id),
-        ),
+        list
+          .flatMap((u) => u.lessons)
+          .some(
+            (l) =>
+              l.id &&
+              l.status === "Published" &&
+              quizzes.some((q) => q.id === id && q.ref === l.id),
+          ),
       ),
       status,
       student: admin && status === "Published" ? student : "",
+    }).then((ok) => {
+      if (!ok) resume = null;
+      return ok;
     });
   }
   async function upload(file: File, done: (id: string) => void, tag: string) {
@@ -952,216 +1141,392 @@ export default function CourseBuilder({
     input: React.ReactNode,
     hint?: string,
     wide?: boolean,
+    required?: boolean,
   ) => (
     <label className={wide ? "wide" : ""}>
-      {tx(label)}
+      <span>
+        {tx(label)} {required && <em className="req">*</em>}
+      </span>
       {input}
       {hint && <small>{tx(hint)}</small>}
     </label>
   );
+  // Lessons: write one into its unit, at its place or at the end.
+  function placeLesson(
+    list: Unit[],
+    unit: number,
+    index: number | null,
+    l: Lesson,
+  ) {
+    return list.map((u, k) =>
+      k !== unit
+        ? u
+        : {
+            ...u,
+            lessons:
+              index == null
+                ? [...u.lessons, l]
+                : u.lessons.map((v, j) => (j === index ? l : v)),
+          },
+    );
+  }
+  function dropOn(unit: number, lesson?: number) {
+    if (!dragging) return;
+    if (dragging.lesson == null) {
+      if (lesson == null && dragging.unit !== unit)
+        set(move(units, dragging.unit, unit));
+    } else {
+      const from = units[dragging.unit].lessons[dragging.lesson];
+      let next = units.map((u, k) =>
+        k === dragging.unit
+          ? { ...u, lessons: u.lessons.filter((_, j) => j !== dragging.lesson) }
+          : u,
+      );
+      next = next.map((u, k) => {
+        if (k !== unit) return u;
+        const at = lesson == null ? u.lessons.length : lesson;
+        const ls = [...u.lessons];
+        ls.splice(at, 0, from);
+        return { ...u, lessons: ls };
+      });
+      set(next);
+    }
+    drag(null);
+  }
+  const statusNow = published ? "Published" : "Draft";
   const pages: React.ReactNode[] = [
     // 1. Basic information
     <div className="stack" key="info">
-      <div className="columns">
+      <section className="form-card stack">
         {field(
-          "Course title",
+          "Course name",
           <input
             dir="auto"
-            maxLength={160}
+            maxLength={300}
             value={info.title}
             required
             onChange={(e) => put({ title: e.target.value })}
             placeholder={tx("e.g. Learn Arabic from scratch – Level One")}
           />,
-          info.title.length + "/160",
+          undefined,
+          true,
+          true,
         )}
+        <div className="row between hint-row">
+          <small>
+            {tx(
+              "Choose a clear, attractive title that describes the course content",
+            )}
+          </small>
+          <small>{info.title.length}/300</small>
+        </div>
         {field(
-          "Arabic title",
-          <input
-            dir="rtl"
-            maxLength={160}
-            value={info.titleAr}
-            onChange={(e) => put({ titleAr: e.target.value })}
+          "Short description",
+          <textarea
+            dir="auto"
+            rows={3}
+            maxLength={500}
+            value={info.summary}
+            onChange={(e) => put({ summary: e.target.value })}
+            placeholder={tx(
+              "A short, clear summary shown on the course card and in search",
+            )}
           />,
+          undefined,
+          true,
         )}
-        {field(
-          "Category",
-          <select
-            value={info.program}
-            onChange={(e) => put({ program: e.target.value })}
+        <div className="row between hint-row">
+          <small>{tx("20 to 500 characters")}</small>
+          <small
+            className={
+              info.summary.length && info.summary.length < 20 ? "warn" : ""
+            }
           >
-            {programs.map((p) => (
-              <option key={p} value={p}>
-                {tx(p)}
-              </option>
-            ))}
-          </select>,
-        )}
-        {field(
-          "Level",
-          <select
-            value={info.level}
-            onChange={(e) => put({ level: e.target.value })}
-          >
-            {[...new Set([...levels, info.level])].map((x) => (
-              <option key={x} value={x}>
-                {tx(x)}
-              </option>
-            ))}
-          </select>,
-        )}
-        {field(
-          "Course language",
-          <select
-            value={info.language}
-            onChange={(e) => put({ language: e.target.value })}
-          >
-            {[...new Set([...languages, info.language])].map((x) => (
-              <option key={x} value={x}>
-                {tx(x)}
-              </option>
-            ))}
-          </select>,
-        )}
-        {field(
-          "Delivery",
-          <select
-            value={info.mode}
-            onChange={(e) => put({ mode: e.target.value })}
-          >
-            {["Live", "Self-paced", "Hybrid"].map((x) => (
-              <option key={x} value={x}>
-                {tx(x)}
-              </option>
-            ))}
-          </select>,
-        )}
-        {admin &&
-          field(
-            "Instructor",
-            <select
-              required
-              value={info.teacher}
-              onChange={(e) => put({ teacher: e.target.value })}
+            {info.summary.length}/500
+          </small>
+        </div>
+        <div className="stack">
+          <div className="row between">
+            <span className="field-label">
+              {tx("Detailed description")} <em className="req">*</em>
+            </span>
+            <span
+              className={
+                "badge" + (info.body.trim().length >= 100 ? " good" : " need")
+              }
             >
-              <option value="">{tx("Select instructor")}</option>
-              {active
-                .filter((u) => u.role === "teacher")
-                .map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
+              {tx("Minimum: 100 characters")}
+            </span>
+          </div>
+          <RichText
+            value={info.rich}
+            min={100}
+            max={8000}
+            rows={10}
+            placeholder={tx(
+              "Describe the course: who it is for, what it covers and how it is taught…",
+            )}
+            onChange={(rich, body) => put({ rich, body })}
+          />
+          <small>
+            {tx(
+              "Use headings to organise the content and bullet points to make it easy to read",
+            )}
+          </small>
+        </div>
+        <Suggest
+          task="details"
+          info={info}
+          render={(r) => (
+            <>
+              <b dir="auto">{r.summary}</b>
+              <p dir="auto" className="pre">
+                {r.description}
+              </p>
+              <small>
+                {tx("Also fills")}: {tx("Learning outcomes")} (
+                {r.outcomes.length}) · {tx("Prerequisites")} (
+                {r.requirements.length}) · {tx("Target learners")} (
+                {r.audience.length})
+              </small>
+            </>
+          )}
+          apply={(r) =>
+            put({
+              summary: r.summary || info.summary,
+              ...(r.description
+                ? {
+                    body: r.description,
+                    rich: r.description
+                      .split(/\n{2,}/)
+                      .map(
+                        (p: string) =>
+                          "<p>" + escape(p).replace(/\n/g, "<br>") + "</p>",
+                      )
+                      .join(""),
+                  }
+                : {}),
+              outcomes: r.outcomes.length ? r.outcomes : info.outcomes,
+              requirements: r.requirements.length
+                ? r.requirements
+                : info.requirements,
+              audience: r.audience.length ? r.audience : info.audience,
+            })
+          }
+        />
+      </section>
+      <section className="form-card stack">
+        <h3>{tx("Category and level")}</h3>
+        <div className="columns">
+          <label>
+            <span>
+              {tx("Main category")} <em className="req">*</em>
+            </span>
+            <span className="row tight">
+              <select
+                value={info.program}
+                onChange={(e) =>
+                  put({ program: e.target.value, subcategory: "" })
+                }
+              >
+                {mains.map((p) => (
+                  <option key={p} value={p}>
+                    {tx(p)}
                   </option>
                 ))}
-            </select>,
-          )}
-      </div>
-      {field(
-        "Short summary",
-        <textarea
-          dir="auto"
-          rows={2}
-          maxLength={500}
-          value={info.summary}
-          onChange={(e) => put({ summary: e.target.value })}
-          placeholder={tx(
-            "A short, clear summary shown on the course card and in search",
-          )}
-        />,
-        info.summary.length + "/500 · " + tx("20 to 500 characters"),
-        true,
-      )}
-      {field(
-        "Full description",
-        <textarea
-          dir="auto"
-          rows={8}
-          maxLength={8000}
-          value={info.body}
-          onChange={(e) => put({ body: e.target.value })}
-        />,
-        info.body.trim().split(/\s+/).filter(Boolean).length +
-          " " +
-          tx("words") +
-          " · " +
-          info.body.length +
-          " " +
-          tx("characters") +
-          " · " +
-          tx("at least 100 characters"),
-        true,
-      )}
-      <Suggest
-        task="details"
-        info={info}
-        render={(r) => (
-          <>
-            <b dir="auto">{r.summary}</b>
-            <p dir="auto" className="pre">
-              {r.description}
-            </p>
+              </select>
+              {admin && (
+                <button
+                  type="button"
+                  className="icon add"
+                  title={tx("Add a main category")}
+                  onClick={() => (nameCategory(""), openCategory("main"))}
+                >
+                  <Plus />
+                </button>
+              )}
+            </span>
+          </label>
+          <label>
+            <span>
+              {tx("Sub-category")} {tx("(optional)")}
+            </span>
+            <span className="row tight">
+              <select
+                value={info.subcategory}
+                disabled={!info.program}
+                onChange={(e) => put({ subcategory: e.target.value })}
+              >
+                <option value="">
+                  {subs.length
+                    ? tx("Choose a sub-category")
+                    : tx("No sub-categories yet")}
+                </option>
+                {subs.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+              {admin && (
+                <button
+                  type="button"
+                  className="icon add"
+                  disabled={!info.program}
+                  title={tx("Add a sub-category")}
+                  onClick={() => (nameCategory(""), openCategory("sub"))}
+                >
+                  <Plus />
+                </button>
+              )}
+            </span>
             <small>
-              {tx("Also fills")}: {tx("Learning outcomes")} ({r.outcomes.length}
-              ) · {tx("Prerequisites")} ({r.requirements.length}) ·{" "}
-              {tx("Target learners")} ({r.audience.length})
+              {tx("Choose the main category first to show its sub-categories")}
             </small>
-          </>
-        )}
-        apply={(r) =>
-          put({
-            summary: r.summary || info.summary,
-            body: r.description || info.body,
-            outcomes: r.outcomes.length ? r.outcomes : info.outcomes,
-            requirements: r.requirements.length
-              ? r.requirements
-              : info.requirements,
-            audience: r.audience.length ? r.audience : info.audience,
-          })
-        }
-      />
+          </label>
+          {field(
+            "Level",
+            <select
+              value={info.level}
+              onChange={(e) => put({ level: e.target.value })}
+            >
+              {[...new Set([...levels, info.level])].map((x) => (
+                <option key={x} value={x}>
+                  {tx(x)}
+                </option>
+              ))}
+            </select>,
+            "Set the difficulty that suits the target audience",
+            false,
+            true,
+          )}
+          {field(
+            "Course language",
+            <select
+              value={info.language}
+              onChange={(e) => put({ language: e.target.value })}
+            >
+              {[...new Set([...languages, info.language])].map((x) => (
+                <option key={x} value={x}>
+                  {x === "English"
+                    ? "English"
+                    : x === "French"
+                      ? "Français"
+                      : tx(x)}
+                </option>
+              ))}
+            </select>,
+            undefined,
+            false,
+            true,
+          )}
+        </div>
+      </section>
     </div>,
     // 2. Learning content
     <div className="stack" key="content">
       <ListEditor
-        label="Learning outcomes (at least 3)"
-        hint="e.g. Greet people and introduce yourself in Arabic"
+        label="What the learner will learn"
+        badge="Required (at least 3)"
+        hints={[
+          "e.g. Read and write the Arabic letters correctly",
+          "e.g. Greet people and introduce yourself in Arabic",
+          "e.g. Understand short everyday conversations",
+          "e.g. Another skill the learner will gain",
+        ]}
         items={info.outcomes}
         min={3}
         set={(v) => put({ outcomes: v })}
       />
       <ListEditor
-        label="Prerequisites"
-        hint="e.g. No previous Arabic needed"
+        label="Basic requirements"
+        badge="Required (at least 1)"
+        hints={[
+          "e.g. No previous Arabic needed",
+          "e.g. A computer or phone with internet",
+        ]}
         items={info.requirements}
         min={1}
         set={(v) => put({ requirements: v })}
       />
       <ListEditor
-        label="Target learners (optional)"
-        hint="e.g. Adult beginners"
+        label="Target audience"
+        badge="Optional"
+        hints={[
+          "e.g. Adult beginners",
+          "e.g. Parents who want to teach their children",
+        ]}
         items={info.audience}
-        min={1}
+        min={0}
         set={(v) => put({ audience: v })}
       />
+      <section className="form-card stack">
+        <div className="row between">
+          <h3>
+            <Clock /> {tx("Estimated duration")}
+          </h3>
+          <span className="badge">{tx("Calculated automatically")}</span>
+        </div>
+        <p className="big-number">{minutes ? duration(minutes) : "—"}</p>
+        <small>
+          {tx("The course duration is the sum of its lesson durations.")}{" "}
+          {total.length} {tx("lessons")}
+          {total.some((l) => !l.minutes)
+            ? " · " +
+              total.filter((l) => !l.minutes).length +
+              " " +
+              tx("lessons have no duration yet")
+            : ""}
+        </small>
+        {units.length > 0 && (
+          <ul className="unit-times">
+            {units.map((u, i) => (
+              <li key={i}>
+                <span dir="auto">{u.title}</span>
+                <b>
+                  {duration(
+                    u.lessons.reduce((n, l) => n + (l.minutes || 0), 0),
+                  ) || "—"}
+                </b>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>,
     // 3. Build the course
     <div className="stack" key="build">
-      <div className="row between">
-        <span className="tag">
-          {units.length} {tx("units ·")} {total.length} {tx("lessons ·")}{" "}
-          {quizzes.length} {tx("quizzes ·")}{" "}
-          {total.filter((l) => l.status === "Draft").length} {tx("hidden ·")}{" "}
-          {total.reduce((n, l) => n + (l.minutes || 0), 0)} {tx("min")}
-        </span>
-        {!architect && (
+      <section className="build-head row between">
+        <div>
+          <h3>{tx("Build the course content")}</h3>
+          <small>
+            {units.length} {tx("units")} · {total.length} {tx("lessons")} ·{" "}
+            {duration(minutes) || "0 " + tx("min")}
+          </small>
+        </div>
+        <div className="row">
+          {!architect && (
+            <button type="button" onClick={() => openArchitect(true)}>
+              <Sparkles /> {tx("Build with AI")}
+            </button>
+          )}
           <button
             type="button"
             className="primary"
-            onClick={() => openArchitect(true)}
+            onClick={() => openUnit("new")}
           >
-            <Sparkles /> {tx("Build with AI")}
+            <Plus /> {tx("Add a new unit")}
           </button>
-        )}
-      </div>
+        </div>
+      </section>
+      {total.length < 3 && (
+        <p className="notice warn">
+          {tx(
+            "The course needs at least 3 lessons across all units to publish – you currently have",
+          )}{" "}
+          {total.length}
+        </p>
+      )}
       {architect && (
         <Architect
           info={info}
@@ -1175,109 +1540,222 @@ export default function CourseBuilder({
           }}
         />
       )}
-      {units.map((u, i) => {
-        const lessons = u.lessons;
-        const write = (lessons: Lesson[]) => change(i, { lessons });
-        return (
-          <details
-            key={i}
-            className="box"
-            open={units.length <= 3 || !u.lessons.some((l) => l.id)}
+      {!units.length && !architect && (
+        <div className="empty-state big">
+          <ListTree />
+          <h3>{tx("Start building your course content")}</h3>
+          <p>
+            {tx(
+              "Organise the course into units, then add lessons of any type to each unit.",
+            )}
+          </p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => openUnit("new")}
           >
-            <summary dir="auto">
-              {i + 1}. {u.title || tx("New unit")} · {lessons.length}{" "}
-              {tx("lessons")}
-              {u.hidden ? tx(" · Hidden from learners") : ""}
-            </summary>
+            <Plus /> {tx("Add the first unit")}
+          </button>
+        </div>
+      )}
+      {units.map((u, i) => (
+        <section
+          key={i}
+          className={
+            "unit-card" +
+            (u.hidden ? " muted" : "") +
+            (dragging?.unit === i && dragging.lesson == null ? " dragging" : "")
+          }
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            dropOn(i);
+          }}
+        >
+          <header className="row between">
             <div className="row">
-              <label style={{ flex: 1 }}>
-                {tx("Unit")} {i + 1}
-                <input
-                  required
-                  dir="auto"
-                  value={u.title}
-                  onChange={(e) => change(i, { title: e.target.value })}
-                />
-              </label>
-              <Order
-                i={i}
-                count={units.length}
-                onMove={(to) => set(move(units, i, to))}
-              />
-              {!lessons.some((l) => l.id) && (
-                <button
-                  type="button"
-                  className="icon"
-                  title={tx("Remove unit")}
-                  onClick={() => set(units.filter((_, k) => k !== i))}
-                >
-                  <Trash2 />
-                </button>
-              )}
+              <span
+                className="grip"
+                draggable
+                onDragStart={() => drag({ unit: i })}
+                onDragEnd={() => drag(null)}
+                title={tx("Drag to reorder")}
+              >
+                <GripVertical />
+              </span>
+              <div>
+                <b dir="auto">
+                  {i + 1}. {u.title || tx("New unit")}
+                </b>
+                {u.body && (
+                  <small dir="auto" className="unit-desc">
+                    {u.body}
+                  </small>
+                )}
+              </div>
             </div>
-            <label>
-              {t("Unit description")} {t("(optional)")}
-              <textarea
-                dir="auto"
-                rows={2}
-                maxLength={2000}
-                value={u.body || ""}
-                onChange={(e) => change(i, { body: e.target.value })}
-              />
-            </label>
-            <label>
-              <input
-                style={{ width: "auto" }}
-                type="checkbox"
-                checked={!!u.hidden}
-                onChange={(e) => change(i, { hidden: e.target.checked })}
-              />{" "}
-              {t("Hide this unit from learners")}
-            </label>
-            {lessons.map((l, j) => {
-              const edit = (patch: Partial<Lesson>) =>
-                write(
-                  lessons.map((v, k) => (k === j ? { ...v, ...patch } : v)),
-                );
-              return (
-                <details className="box lesson-box" key={j} open={!l.id}>
-                  <summary dir="auto">
-                    {j + 1}. {l.title || tx("New lesson")} ·{" "}
-                    {t(l.mode || "Text")}
-                    {l.minutes ? " · " + l.minutes + " " + tx("min") : ""}
-                    {l.status === "Draft" ? tx(" · Hidden") : ""}
-                  </summary>
-                  <div className="row">
-                    <label style={{ flex: 1 }}>
-                      {tx("Lesson title")}
-                      <input
-                        required
-                        dir="auto"
-                        value={l.title}
-                        onChange={(e) => edit({ title: e.target.value })}
-                      />
-                    </label>
-                    <Order
-                      i={j}
-                      count={lessons.length}
-                      onMove={(to) => write(move(lessons, j, to))}
-                    />
+            <div className="row">
+              <span className="tag">
+                {u.lessons.length} {tx("lessons")}
+              </span>
+              {u.hidden && <span className="tag Draft">{tx("Hidden")}</span>}
+              <details className="menu">
+                <summary className="icon" title={tx("More")}>
+                  <EllipsisVertical />
+                </summary>
+                <div
+                  className="menu-list"
+                  onClick={(e) =>
+                    (
+                      e.currentTarget.parentElement as HTMLDetailsElement
+                    ).removeAttribute("open")
+                  }
+                >
+                  <button type="button" onClick={() => openUnit(i)}>
+                    <Pencil /> {tx("Edit unit")}
+                  </button>
+                  <button type="button" onClick={() => openPicker(i)}>
+                    <Plus /> {tx("Add lesson")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    onClick={() => set(move(units, i, i - 1))}
+                  >
+                    {tx("Move up")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === units.length - 1}
+                    onClick={() => set(move(units, i, i + 1))}
+                  >
+                    {tx("Move down")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => change(i, { hidden: !u.hidden })}
+                  >
+                    <Eye />{" "}
+                    {u.hidden
+                      ? tx("Show to learners")
+                      : tx("Hide from learners")}
+                  </button>
+                  {!u.lessons.some((l) => l.id) && (
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => {
+                        if (
+                          !u.lessons.length ||
+                          confirm(tx("Delete this unit and its new lessons?"))
+                        )
+                          set(units.filter((_, k) => k !== i));
+                      }}
+                    >
+                      <Trash2 /> {tx("Delete unit")}
+                    </button>
+                  )}
+                </div>
+              </details>
+            </div>
+          </header>
+          {!u.lessons.length ? (
+            <div className="empty-mini">
+              <p>{tx("No lessons in this unit")}</p>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => openPicker(i)}
+              >
+                <Plus /> {tx("Add the first lesson")}
+              </button>
+            </div>
+          ) : (
+            <ol className="lesson-list">
+              {u.lessons.map((l, j) => {
+                const lt = typeOf(l.mode);
+                return (
+                  <li
+                    key={j}
+                    className={
+                      dragging?.unit === i && dragging.lesson === j
+                        ? "dragging"
+                        : ""
+                    }
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      dropOn(i, j);
+                    }}
+                  >
+                    <span
+                      className="grip"
+                      draggable
+                      onDragStart={() => drag({ unit: i, lesson: j })}
+                      onDragEnd={() => drag(null)}
+                    >
+                      <GripVertical />
+                    </span>
+                    <i className={"type-ico t-" + lt.mode.toLowerCase()}>
+                      <lt.icon />
+                    </i>
+                    <button
+                      type="button"
+                      className="lesson-open"
+                      onClick={() =>
+                        openDrawer({
+                          unit: i,
+                          index: j,
+                          lesson: l,
+                          key: Date.now(),
+                        })
+                      }
+                    >
+                      <b dir="auto">{l.title || tx("New lesson")}</b>
+                      <small>
+                        {tx(lt.label)}
+                        {l.minutes ? " · " + duration(l.minutes) : ""}
+                        {l.preview ? " · " + tx("Free preview") : ""}
+                        {l.status === "Draft" ? " · " + tx("Hidden") : ""}
+                        {l.required ? " · " + tx("Required") : ""}
+                      </small>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon"
+                      title={tx("Edit lesson")}
+                      onClick={() =>
+                        openDrawer({
+                          unit: i,
+                          index: j,
+                          lesson: l,
+                          key: Date.now(),
+                        })
+                      }
+                    >
+                      <Pencil />
+                    </button>
                     <button
                       type="button"
                       className="icon"
                       title={tx("Duplicate lesson")}
                       onClick={() =>
-                        write([
-                          ...lessons,
-                          {
-                            ...l,
-                            id: undefined,
-                            updated: undefined,
-                            file: undefined,
-                            title: l.title + " (copy)",
-                            status: "Draft",
-                          },
-                        ])
+                        change(i, {
+                          lessons: [
+                            ...u.lessons,
+                            {
+                              ...l,
+                              id: undefined,
+                              updated: undefined,
+                              file: undefined,
+                              attachments: [],
+                              thumb: undefined,
+                              title: l.title + " (copy)",
+                              status: "Draft",
+                            },
+                          ],
+                        })
                       }
                     >
                       <Copy />
@@ -1287,276 +1765,102 @@ export default function CourseBuilder({
                         type="button"
                         className="icon"
                         title={tx("Remove new lesson")}
-                        onClick={() => write(lessons.filter((_, k) => k !== j))}
+                        onClick={() =>
+                          change(i, {
+                            lessons: u.lessons.filter((_, k) => k !== j),
+                          })
+                        }
                       >
                         <Trash2 />
                       </button>
                     )}
-                  </div>
-                  <div className="columns">
-                    <label>
-                      {tx("Content type")}
-                      <select
-                        value={l.mode}
-                        onChange={(e) => edit({ mode: e.target.value })}
-                      >
-                        {lessonModes.map((x) => (
-                          <option key={x} value={x}>
-                            {t(x)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {tx("Duration in minutes")}
-                      <input
-                        type="number"
-                        min={0}
-                        max={1440}
-                        value={l.minutes ?? 0}
-                        onChange={(e) =>
-                          edit({ minutes: Number(e.target.value) })
-                        }
-                      />
-                    </label>
-                    <label>
-                      {tx("Visibility")}
-                      <select
-                        value={l.status}
-                        onChange={(e) => edit({ status: e.target.value })}
-                      >
-                        <option value="Published">
-                          {tx("Visible on publication")}
-                        </option>
-                        <option value="Draft">{tx("Hidden")}</option>
-                      </select>
-                    </label>
-                    <label>
-                      {tx("Media URL")}
-                      <input
-                        dir="ltr"
-                        type="url"
-                        placeholder={tx("https://")}
-                        value={l.url || ""}
-                        onChange={(e) => edit({ url: e.target.value })}
-                      />
-                    </label>
-                    {l.mode === "Live" && (
-                      <label>
-                        {t("Live start")}
-                        <input
-                          type="datetime-local"
-                          value={localDate(l.start)}
-                          onChange={(e) =>
-                            edit({
-                              start: e.target.value
-                                ? new Date(e.target.value).toISOString()
-                                : undefined,
-                            })
-                          }
-                        />
-                      </label>
-                    )}
-                    {!["Text", "Article", "Live"].includes(l.mode || "") && (
-                      <label>
-                        {t("Upload file")} {t("(optional)")}
-                        <input
-                          type="file"
-                          accept={
-                            l.mode === "HTML"
-                              ? ".html,.htm,text/html"
-                              : l.mode === "Audio"
-                                ? "audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a"
-                                : "image/jpeg,image/webp,image/png,application/pdf"
-                          }
-                          onChange={(e) => {
-                            const chosen = e.target.files?.[0];
-                            if (chosen)
-                              upload(
-                                chosen,
-                                (file) => edit({ file }),
-                                i + "-" + j,
-                              );
-                          }}
-                        />
-                        {uploading === i + "-" + j
-                          ? tx("Uploading…")
-                          : l.file
-                            ? t("Uploaded file attached")
-                            : ""}
-                      </label>
-                    )}
-                  </div>
-                  <label>
-                    <input
-                      style={{ width: "auto" }}
-                      type="checkbox"
-                      checked={!!l.required}
-                      onChange={(e) => edit({ required: e.target.checked })}
-                    />{" "}
-                    {tx("Required lesson")}
-                  </label>
-                  {l.id &&
-                    quizzes
-                      .filter((q) => q.ref === l.id)
-                      .map((q) => (
-                        <details className="box" key={q.id}>
-                          <summary dir="auto">
-                            {q.title} · {q.questions?.length || 0}{" "}
-                            {tx("questions")}
-                          </summary>
-                          {q.needsReview || !q.questions?.length ? (
-                            <p>{tx("Needs review · quiz unavailable")}</p>
-                          ) : (
-                            <label>
-                              <input
-                                style={{ width: "auto" }}
-                                type="checkbox"
-                                disabled={l.status !== "Published"}
-                                checked={
-                                  l.status === "Published" &&
-                                  enabled.includes(q.id)
-                                }
-                                onChange={(e) =>
-                                  enable(
-                                    e.target.checked
-                                      ? [...enabled, q.id]
-                                      : enabled.filter((id) => id !== q.id),
-                                  )
-                                }
-                              />{" "}
-                              {tx("Show in Quizzes when lesson is visible")}
-                            </label>
-                          )}
-                          {q.questions?.map((item, n) => (
-                            <div key={n} dir="auto">
-                              <strong>
-                                {n + 1}. {item.prompt}
-                              </strong>
-                              <ol>
-                                {item.options.map((answer, k) => (
-                                  <li key={k}>
-                                    {answer}{" "}
-                                    {rows.find(
-                                      (a) =>
-                                        a.kind === "quiz-key" && a.ref === q.id,
-                                    )?.correct?.[n] === k
-                                      ? "✓"
-                                      : ""}
-                                  </li>
-                                ))}
-                              </ol>
-                            </div>
-                          ))}
-                        </details>
-                      ))}
-                  <label>
-                    {tx("Lesson content")}
-                    <textarea
-                      dir="auto"
-                      maxLength={8000}
-                      value={l.body || ""}
-                      onChange={(e) => edit({ body: e.target.value })}
-                    />
-                  </label>
-                </details>
-              );
-            })}
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  write([
-                    ...lessons,
-                    {
-                      title: "",
-                      mode: "Text",
-                      minutes: 0,
-                      status: "Published",
-                    },
-                  ])
-                }
-              >
-                <Plus />
-                {tx("Add lesson")}
-              </button>
-            </div>
-          </details>
-        );
-      })}
-      <div className="row">
-        <button
-          type="button"
-          onClick={() => set([...units, { title: "", lessons: [] }])}
-        >
-          <Plus />
-          {tx("Add unit")}
-        </button>
-        <button type="button" onClick={() => toggle(!preview)}>
-          {preview ? tx("Close preview") : tx("Preview curriculum")}
-        </button>
-      </div>
-      {preview && (
-        <section className="stack">
-          <h3 dir="auto">{info.title}</h3>
-          <ReadUnits
-            units={units.map((u) => ({
-              ...u,
-              lessons: u.lessons.filter((l) => l.status === "Published"),
-            }))}
-          />
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {u.lessons.length > 0 && (
+            <button
+              type="button"
+              className="plain add-lesson"
+              onClick={() => openPicker(i)}
+            >
+              <Plus /> {tx("Add lesson")}
+            </button>
+          )}
         </section>
+      ))}
+      {units.length > 0 && (
+        <div className="row">
+          <button type="button" onClick={() => toggle(true)}>
+            <Eye /> {tx("Preview curriculum")}
+          </button>
+        </div>
       )}
     </div>,
     // 4. Media
     <div className="stack" key="media">
-      <div className="media-pick">
-        <div className="cover-preview">
-          {info.cover ? (
-            <img src={"/api/files/" + info.cover} alt="" />
-          ) : (
-            <ImageIcon />
-          )}
+      <section className="form-card">
+        <div className="media-pick">
+          <div className="cover-preview">
+            {info.cover ? (
+              <img src={"/api/files/" + info.cover} alt="" />
+            ) : (
+              <ImageIcon />
+            )}
+          </div>
+          <div className="stack">
+            <b>{tx("Course image")}</b>
+            <small>
+              {tx("Recommended 1280×720 · PNG, JPEG or WebP under 4 MB")}
+            </small>
+            <input
+              type="file"
+              accept="image/jpeg,image/webp,image/png"
+              onChange={(e) => {
+                const chosen = e.target.files?.[0];
+                if (chosen) upload(chosen, (cover) => put({ cover }), "cover");
+              }}
+            />
+            {uploading === "cover" && <small>{tx("Uploading…")}</small>}
+            {info.cover && (
+              <div>
+                <button
+                  type="button"
+                  className="plain"
+                  onClick={() => put({ cover: "" })}
+                >
+                  {tx("Remove image")}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-        <div className="stack">
-          <b>{tx("Course image")}</b>
-          <small>
-            {tx("Recommended 1280×720 · PNG, JPEG or WebP under 4 MB")}
-          </small>
+      </section>
+      <section className="form-card stack">
+        {field(
+          "Preview video",
           <input
-            type="file"
-            accept="image/jpeg,image/webp,image/png"
-            onChange={(e) => {
-              const chosen = e.target.files?.[0];
-              if (chosen) upload(chosen, (cover) => put({ cover }), "cover");
-            }}
-          />
-          {uploading === "cover" && <small>{tx("Uploading…")}</small>}
-          {info.cover && (
-            <div>
-              <button
-                type="button"
-                className="plain"
-                onClick={() => put({ cover: "" })}
-              >
-                {tx("Remove image")}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-      {field(
-        "Preview video",
-        <input
-          dir="ltr"
-          type="url"
-          placeholder="https://youtube.com/watch?v=…"
-          value={info.video}
-          onChange={(e) => put({ video: e.target.value })}
-        />,
-        "Optional · a 1–3 minute introduction from YouTube, Vimeo or a direct link",
-        true,
-      )}
+            dir="ltr"
+            type="url"
+            placeholder="https://youtube.com/watch?v=…"
+            value={info.video}
+            onChange={(e) => put({ video: e.target.value })}
+          />,
+          "Optional · a 1–3 minute introduction from YouTube, Vimeo or a direct link",
+          true,
+        )}
+        {embedUrl(info.video) && (
+          <div className="embed-preview">
+            <iframe
+              src={embedUrl(info.video)}
+              title={tx("Preview video")}
+              allow="fullscreen; encrypted-media"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
+            />
+          </div>
+        )}
+      </section>
     </div>,
     // 5. Pricing
     <div className="stack" key="price">
@@ -1630,36 +1934,147 @@ export default function CourseBuilder({
             )}
         </div>
       )}
-      <small>
-        {tx(
-          "Prices are shown on the course card. Online checkout is not connected yet.",
-        )}
-      </small>
     </div>,
     // 6. Settings
     <div className="stack" key="settings">
-      <fieldset className="stack">
-        <legend>{tx("Learner features")}</legend>
-        {(
-          [
-            ["certificate", "Certificate of completion"],
-            ["discussions", "Course discussions"],
-            ["reviews", "Ratings and reviews"],
-          ] as const
-        ).map(([k, label]) => (
-          <label key={k} className="switch-row">
+      <section className="form-card stack">
+        <h3>{tx("Instructor and delivery")}</h3>
+        <div className="columns">
+          {admin &&
+            field(
+              "Instructor",
+              <select
+                value={info.teacher}
+                onChange={(e) => put({ teacher: e.target.value })}
+              >
+                <option value="">{tx("Select instructor")}</option>
+                {active
+                  .filter((u) => u.role === "teacher")
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+              </select>,
+              "Required before publishing",
+              false,
+              true,
+            )}
+          {field(
+            "Delivery",
+            <select
+              value={info.mode}
+              onChange={(e) => put({ mode: e.target.value })}
+            >
+              {["Live", "Self-paced", "Hybrid"].map((x) => (
+                <option key={x} value={x}>
+                  {tx(x)}
+                </option>
+              ))}
+            </select>,
+          )}
+          {field(
+            "Arabic title",
+            <input
+              dir="rtl"
+              maxLength={160}
+              value={info.titleAr}
+              onChange={(e) => put({ titleAr: e.target.value })}
+            />,
+            "Optional",
+          )}
+        </div>
+      </section>
+      <section className="form-card stack">
+        <h3>{tx("Learner features")}</h3>
+        <div className="toggle-grid">
+          {(
+            [
+              [
+                "certificate",
+                "Certificate of completion",
+                "Issued when the learner completes the course",
+                Award,
+              ],
+              [
+                "discussions",
+                "Discussions",
+                "Learners ask questions and discuss lessons",
+                MessagesSquare,
+              ],
+              [
+                "reviews",
+                "Ratings and reviews",
+                "Learners rate the course after studying",
+                Star,
+              ],
+              [
+                "blog",
+                "Instructor blog",
+                "Articles from the instructor on the course page",
+                PenLine,
+              ],
+            ] as const
+          ).map(([k, label, note, Icon]) => (
+            <label key={k} className="toggle-card">
+              <Icon />
+              <span>
+                <b>{tx(label)}</b>
+                <small>{tx(note)}</small>
+              </span>
+              <input
+                type="checkbox"
+                className="switch"
+                checked={info[k]}
+                onChange={(e) => put({ [k]: e.target.checked })}
+              />
+            </label>
+          ))}
+        </div>
+      </section>
+      <section className="form-card stack">
+        <h3>{tx("Content protection")}</h3>
+        <div className="toggle-grid">
+          <label className="toggle-card">
+            <Droplets />
+            <span>
+              <b>{tx("Watermark")}</b>
+              <small>
+                {tx(
+                  "Shows the learner's name over videos and files · being prepared",
+                )}
+              </small>
+            </span>
             <input
               type="checkbox"
-              style={{ width: "auto" }}
-              checked={info[k]}
-              onChange={(e) => put({ [k]: e.target.checked })}
-            />{" "}
-            {tx(label)}
+              className="switch"
+              checked={info.watermark}
+              onChange={(e) => put({ watermark: e.target.checked })}
+            />
           </label>
-        ))}
-      </fieldset>
-      <fieldset className="stack">
-        <legend>{tx("Search engines")}</legend>
+          <label className="toggle-card">
+            <Lock />
+            <span>
+              <b>{tx("Prevent downloads")}</b>
+              <small>
+                {tx(
+                  "Hides download buttons and the right-click menu in lessons",
+                )}
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              className="switch"
+              checked={info.noDownload}
+              onChange={(e) => put({ noDownload: e.target.checked })}
+            />
+          </label>
+        </div>
+      </section>
+      <section className="form-card stack">
+        <h3>
+          <SearchIcon /> {tx("Search engine optimisation (SEO)")}
+        </h3>
         {field(
           "Search title",
           <input
@@ -1669,7 +2084,9 @@ export default function CourseBuilder({
             placeholder={info.title}
             onChange={(e) => put({ seoTitle: e.target.value })}
           />,
-          "Leave empty to use the course title",
+          (info.seoTitle || info.title).length +
+            "/60 · " +
+            tx("Leave empty to use the course title"),
         )}
         {field(
           "Search description",
@@ -1681,6 +2098,7 @@ export default function CourseBuilder({
             placeholder={info.summary}
             onChange={(e) => put({ seoDescription: e.target.value })}
           />,
+          (info.seoDescription || info.summary).length + "/160",
         )}
         {field(
           "Keywords",
@@ -1693,9 +2111,14 @@ export default function CourseBuilder({
           "Separated by commas",
         )}
         <div className="serp">
-          <b dir="auto">{info.seoTitle || info.title || tx("Course title")}</b>
+          <small>{tx("Search results preview")}</small>
           <small dir="ltr">arabiclightacademy.com › courses</small>
-          <p dir="auto">{info.seoDescription || info.summary}</p>
+          <b dir="auto">
+            {(info.seoTitle || info.title || tx("Course title")).slice(0, 60)}
+          </b>
+          <p dir="auto">
+            {(info.seoDescription || info.summary).slice(0, 160)}
+          </p>
         </div>
         <Suggest
           task="seo"
@@ -1715,7 +2138,7 @@ export default function CourseBuilder({
             })
           }
         />
-      </fieldset>
+      </section>
     </div>,
     // 7. Review and publish
     <div className="stack" key="review">
@@ -1747,8 +2170,17 @@ export default function CourseBuilder({
         />
         <div className="stack">
           {[
+            [
+              "Category",
+              tx(info.program) +
+                (info.subcategory ? " › " + info.subcategory : ""),
+            ],
             ["Level", tx(info.level)],
             ["Course language", tx(info.language)],
+            [
+              "Instructor",
+              users.find((u) => u.id === info.teacher)?.name || "—",
+            ],
             [
               "Pricing",
               info.paid ? info.currency + " " + info.amount : tx("Free"),
@@ -1761,15 +2193,20 @@ export default function CourseBuilder({
                 " " +
                 total.length +
                 " " +
-                tx("lessons"),
+                tx("lessons") +
+                (minutes ? " · " + duration(minutes) : ""),
             ],
-            ["Learning outcomes", String(info.outcomes.filter(Boolean).length)],
+            [
+              "Learning outcomes",
+              String(info.outcomes.filter((x) => x.trim()).length),
+            ],
             [
               "Features",
               [
                 info.certificate && tx("Certificate"),
                 info.discussions && tx("Discussions"),
                 info.reviews && tx("Reviews"),
+                info.blog && tx("Instructor blog"),
               ]
                 .filter(Boolean)
                 .join(" · ") || "—",
@@ -1780,16 +2217,6 @@ export default function CourseBuilder({
               <b dir="auto">{v}</b>
             </div>
           ))}
-          {info.outcomes.filter(Boolean).length > 0 && (
-            <div>
-              <strong>{tx("What learners will learn")}</strong>
-              <ul dir="auto">
-                {info.outcomes.filter(Boolean).map((x, i) => (
-                  <li key={i}>{x}</li>
-                ))}
-              </ul>
-            </div>
-          )}
         </div>
       </div>
       <p className={ready.ready ? "notice good" : "notice"}>
@@ -1799,6 +2226,11 @@ export default function CourseBuilder({
               "Complete the required items in the checklist before publishing.",
             )}
       </p>
+      {admin && !info.teacher && (
+        <p className="notice warn">
+          {tx("Choose the course instructor in Settings before publishing.")}
+        </p>
+      )}
       {admin && c && (
         <section className="box stack">
           <h3>{t("Course roster")}</h3>
@@ -1893,6 +2325,11 @@ export default function CourseBuilder({
     </div>,
   ];
   const finish = published ? "Save changes" : "Publish course";
+  const visible = (list: Unit[]) =>
+    list.map((u) => ({
+      ...u,
+      lessons: u.lessons.filter((l) => l.status === "Published"),
+    }));
   return (
     <div className="wizard">
       <div className="panel wizard-head">
@@ -1977,21 +2414,23 @@ export default function CourseBuilder({
           {pages[step]}
           {problem && <p role="alert">{problem}</p>}
           <div className="row between wizard-nav">
-            <button
-              type="button"
-              disabled={step === 0}
-              onClick={() => go(step - 1)}
-            >
-              <ChevronLeft /> {tx("Previous step")}
-            </button>
+            {step === 0 ? (
+              <button type="button" onClick={cancel}>
+                {tx("Cancel")}
+              </button>
+            ) : (
+              <button type="button" onClick={() => go(step - 1)}>
+                <ChevronLeft /> {tx("Previous")}
+              </button>
+            )}
             <div className="row">
               {!published && (
                 <button
                   type="button"
                   disabled={busy || !info.title.trim()}
-                  onClick={() => submit("Draft")}
+                  onClick={() => submit("Draft", { stay: { step } })}
                 >
-                  {tx("Save draft")}
+                  {tx("Save as draft")}
                 </button>
               )}
               {admin && published && (
@@ -2018,7 +2457,7 @@ export default function CourseBuilder({
                   className="primary"
                   onClick={() => go(step + 1)}
                 >
-                  {tx("Next step")} <ChevronRight />
+                  {step === 0 ? tx("Next step") : tx("Next")} <ChevronRight />
                 </button>
               ) : (
                 <button
@@ -2050,15 +2489,169 @@ export default function CourseBuilder({
               : tx("Complete the required items")}
           </small>
           <ul>
-            {ready.items.map(([label, ok, needed]) => (
+            {ready.items.map(([label, ok, needed, at]) => (
               <li key={label} className={ok ? "ok" : ""}>
-                {ok ? <CircleCheck /> : <CircleX />} <span>{tx(label)}</span>
+                <button type="button" className="link" onClick={() => go(at)}>
+                  {ok ? <CircleCheck /> : <CircleX />} <span>{tx(label)}</span>
+                </button>
                 {!ok && <em>{needed ? tx("Required") : tx("Optional")}</em>}
               </li>
             ))}
           </ul>
+          <div className="tip">
+            <b>
+              <Lightbulb /> {tx("Tip")}
+            </b>
+            <p>{tx(tips[step])}</p>
+          </div>
+          <div className="stack quick">
+            <b>{tx("Quick actions")}</b>
+            <button type="button" onClick={() => toggle(true)}>
+              <Eye /> {tx("Preview the course")}
+            </button>
+            <button type="button" onClick={() => go(2)}>
+              <ListTree /> {tx("Manage detailed content")}
+            </button>
+          </div>
         </aside>
       </div>
+      {unitWindow !== null && (
+        <UnitModal
+          unit={unitWindow === "new" ? undefined : units[unitWindow]}
+          onClose={() => openUnit(null)}
+          onSave={(title, body) => {
+            if (unitWindow === "new") {
+              set([...units, { title, body, lessons: [] }]);
+              openUnit(null);
+              openPicker(null);
+            } else {
+              change(unitWindow, { title, body });
+              openUnit(null);
+            }
+          }}
+        />
+      )}
+      {picker !== null && (
+        <TypePicker
+          unitTitle={units[picker]?.title || ""}
+          onClose={() => openPicker(null)}
+          onPick={(mode) => {
+            openDrawer({
+              unit: picker,
+              index: null,
+              lesson: blankLesson(mode),
+              key: Date.now(),
+            });
+            openPicker(null);
+          }}
+          onQuick={(mode, titles) => {
+            change(picker, {
+              lessons: [
+                ...units[picker].lessons,
+                ...titles.map((title) => ({ ...blankLesson(mode), title })),
+              ],
+            });
+            openPicker(null);
+          }}
+        />
+      )}
+      {drawer && (
+        <LessonDrawer
+          key={drawer.key}
+          lesson={drawer.lesson}
+          course={c}
+          rows={rows}
+          busy={busy}
+          uploading={uploading}
+          upload={upload}
+          send={send}
+          onClose={() => openDrawer(null)}
+          onSave={(l, again) => {
+            const next = placeLesson(units, drawer.unit, drawer.index, l);
+            set(next);
+            openDrawer(
+              again
+                ? {
+                    unit: drawer.unit,
+                    index: null,
+                    lesson: blankLesson(l.mode || "Text"),
+                    key: Date.now(),
+                  }
+                : null,
+            );
+          }}
+          onSaveNow={(l) => {
+            const next = placeLesson(units, drawer.unit, drawer.index, {
+              ...l,
+              title: l.title.trim(),
+            });
+            const index = drawer.index ?? next[drawer.unit].lessons.length - 1;
+            set(next);
+            submit(statusNow, {
+              units: next,
+              stay: { step, unit: drawer.unit, index },
+            });
+          }}
+        />
+      )}
+      {category && (
+        <Modal
+          title={
+            category === "main"
+              ? tx("Add a main category")
+              : tx("Add a sub-category") + " · " + tx(info.program)
+          }
+          onClose={() => openCategory(null)}
+          foot={
+            <>
+              <button type="button" onClick={() => openCategory(null)}>
+                {tx("Cancel")}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy || !newCategory.trim()}
+                onClick={async () => {
+                  const name = newCategory.trim();
+                  const ok = await send({
+                    action: "saveCategory",
+                    title: name,
+                    parent: category === "sub" ? info.program : "",
+                  });
+                  if (ok) {
+                    put(
+                      category === "main"
+                        ? { program: name, subcategory: "" }
+                        : { subcategory: name },
+                    );
+                    openCategory(null);
+                  }
+                }}
+              >
+                <FolderPlus /> {tx("Add category")}
+              </button>
+            </>
+          }
+        >
+          <label>
+            {tx("Category name")}
+            <input
+              autoFocus
+              dir="auto"
+              maxLength={120}
+              value={newCategory}
+              onChange={(e) => nameCategory(e.target.value)}
+            />
+          </label>
+        </Modal>
+      )}
+      {preview && (
+        <Modal title={tx("Course preview")} onClose={() => toggle(false)}>
+          <h3 dir="auto">{info.title || tx("Course title")}</h3>
+          <RichView html={info.rich} />
+          <ReadUnits units={visible(units)} locked={info.noDownload} />
+        </Modal>
+      )}
     </div>
   );
 }

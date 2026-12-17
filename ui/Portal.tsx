@@ -1179,9 +1179,21 @@ export default function Portal({
         try {
           localStorage.removeItem("course-draft:" + (p.id || "new"));
         } catch {}
-        build(undefined);
-        filter("");
-        limit("");
+        if (p.stay) {
+          // "Save as draft" keeps the builder open on the saved course.
+          const saved = ((data?.rows || []) as Row[])
+            .filter(
+              (r) =>
+                r.kind === "course" &&
+                (p.id ? r.id === p.id : r.title === p.title.trim()),
+            )
+            .sort((a, b) => b.updated.localeCompare(a.updated))[0];
+          build(saved || undefined);
+        } else {
+          build(undefined);
+          filter("");
+          limit("");
+        }
       }
       dialog("");
       return true;
@@ -2076,7 +2088,7 @@ export default function Portal({
             {error && !modal && <p role="alert">{error}</p>}
             {author && page === "Courses" && building !== undefined ? (
               <CourseBuilder
-                key={building?.id || "new"}
+                key={(building?.id || "new") + (building?.updated || "")}
                 me={me.id}
                 admin={admin}
                 course={building}

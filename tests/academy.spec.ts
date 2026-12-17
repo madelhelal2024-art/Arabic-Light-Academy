@@ -917,11 +917,25 @@ test("Mobile scheduling request and administrative decision", async ({
   await learner.close();
 });
 
-test("Admin course wizard preserves drafts and publishes to enrolled learners", async ({
+test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, publish", async ({
   page,
   browser,
 }) => {
   await sign(page, "admin");
+  await act(page, {
+    action: "saveBank",
+    title: "Wizard bank",
+    program: "Arabic Language",
+    items: [
+      {
+        type: "single",
+        prompt: "Hello means?",
+        options: ["مرحبا", "شكرا"],
+        correct: 0,
+      },
+      { type: "truefalse", prompt: "سلام is a greeting", correct: 0 },
+    ],
+  });
   await page
     .getByRole("button", { name: "Learning Content", exact: true })
     .click();
@@ -935,24 +949,42 @@ test("Admin course wizard preserves drafts and publishes to enrolled learners", 
   const form = page.locator(".wizard");
   const step = (name: string) =>
     form.locator(".stepper").getByRole("button", { name }).click();
-  await form.getByLabel("Course title").fill("My Arabic course");
-  await form.getByLabel("Instructor").selectOption({ index: 1 });
+  await expect(form.locator(".readiness li")).toHaveCount(10);
+  await form.getByLabel("Course name").fill("My Arabic course");
+  // Saving a draft keeps the builder open on the saved course.
+  await form.getByRole("button", { name: "Save as draft" }).click();
+  await expect(form.locator(".wizard-head h2")).toContainText("Edit course");
+  await expect(form.locator(".wizard-head .tag")).toContainText("Draft");
   await step("Build the course");
-  await form.getByText("Add unit").click();
-  await form.getByLabel("Unit 1").fill("Unit one");
-  await form.getByText("Add lesson").click();
-  await form.getByLabel("Lesson title").fill("Greetings");
-  await form.getByLabel("Lesson content").fill("مَرْحَبًا");
-  await form.getByText("Save draft").click();
+  await form.getByRole("button", { name: "Add the first unit" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Unit title").fill("Unit one");
+  await dialog.getByRole("button", { name: "Add unit" }).click();
+  await form.getByRole("button", { name: "Add the first lesson" }).click();
+  await page
+    .locator(".type-card")
+    .filter({ hasText: "A short written explanation" })
+    .click();
+  const drawer = page.locator(".drawer");
+  await drawer.getByLabel("Lesson title").fill("Greetings");
+  await drawer.getByRole("tab", { name: "Content" }).click();
+  await drawer.locator(".rich-area").nth(1).fill("مَرْحَبًا");
+  await drawer.getByRole("button", { name: "Save lesson" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(form.locator(".lesson-list li")).toHaveCount(1);
+  await form.getByRole("button", { name: "Save as draft" }).click();
+  await expect(form.locator(".lesson-list li")).toHaveCount(1);
+  await page.reload();
   const card = page
     .locator(".course-card")
     .filter({ hasText: "My Arabic course" });
   await expect(card).toContainText("Draft");
-  await page.reload();
   await card.getByText("Build").click();
   await step("Build the course");
-  await form.locator("details.lesson-box summary").first().click();
-  await expect(form.getByLabel("Lesson content")).toHaveValue("مَرْحَبًا");
+  await form.locator(".lesson-open").first().click();
+  await drawer.getByRole("tab", { name: "Content" }).click();
+  await expect(drawer.locator(".rich-area").nth(1)).toContainText("مَرْحَبًا");
+  await drawer.getByRole("button", { name: "Cancel" }).click();
   // Publishing waits for the readiness checklist.
   await step("Review and publish");
   await expect(
@@ -960,10 +992,11 @@ test("Admin course wizard preserves drafts and publishes to enrolled learners", 
   ).toBeDisabled();
   await step("Basic information");
   await form
-    .getByLabel("Short summary")
+    .getByLabel("Short description")
     .fill("A short course on Arabic greetings.");
   await form
-    .getByLabel("Full description")
+    .locator(".rich-area")
+    .first()
     .fill(
       "Learners greet people, introduce themselves and practise short everyday conversations in Arabic, with guided listening and speaking.",
     );
@@ -978,14 +1011,41 @@ test("Admin course wizard preserves drafts and publishes to enrolled learners", 
     .first()
     .fill("None");
   await step("Build the course");
-  for (const title of ["Introductions", "Farewells"]) {
-    await form.getByText("Add lesson").click();
-    await form.getByLabel("Lesson title").last().fill(title);
-    await form
-      .getByLabel("Lesson content")
-      .last()
-      .fill(title + " text");
-  }
+  await form.locator(".add-lesson").click();
+  await page
+    .locator(".type-card")
+    .filter({ hasText: "A short written explanation" })
+    .click();
+  await drawer.getByLabel("Lesson title").fill("Introductions");
+  await drawer.getByLabel("Lesson duration").fill("1:30");
+  await drawer.getByRole("tab", { name: "Content" }).click();
+  await drawer.locator(".rich-area").nth(1).fill("Introductions text");
+  await drawer.getByRole("button", { name: "Save and add another" }).click();
+  await drawer.getByLabel("Lesson title").fill("Farewells");
+  await drawer.getByRole("tab", { name: "Content" }).click();
+  await drawer.locator(".rich-area").nth(1).fill("Farewells text");
+  await drawer.getByRole("button", { name: "Save lesson" }).click();
+  await expect(form.locator(".lesson-list li")).toHaveCount(3);
+  await step("Learning content");
+  await expect(form.locator(".big-number")).toContainText("1:30");
+  // A quiz lesson: save it, then pick its questions from the bank.
+  await step("Build the course");
+  await form.locator(".add-lesson").click();
+  await page
+    .locator(".type-card")
+    .filter({ hasText: "Questions chosen from the question bank" })
+    .first()
+    .click();
+  await drawer.getByLabel("Lesson title").fill("Greetings quiz");
+  await drawer.getByRole("tab", { name: "Questions" }).click();
+  await drawer.getByRole("button", { name: "Save the lesson now" }).click();
+  await drawer
+    .getByLabel("Question bank")
+    .selectOption({ label: "Wizard bank (2)" });
+  await drawer.getByRole("button", { name: "Select all shown" }).click();
+  await drawer.getByRole("button", { name: /Create the quiz with 2/ }).click();
+  await expect(drawer.locator(".box")).toContainText("2 questions");
+  await drawer.getByRole("button", { name: "Save lesson" }).click();
   await step("Media");
   await form.locator(".media-pick input[type=file]").setInputFiles({
     name: "cover.png",
@@ -996,11 +1056,27 @@ test("Admin course wizard preserves drafts and publishes to enrolled learners", 
     ),
   });
   await expect(form.locator(".cover-preview img")).toBeVisible();
+  await step("Settings");
+  await form
+    .getByRole("combobox", { name: "Instructor" })
+    .selectOption({ index: 1 });
   await step("Review and publish");
   await expect(form.locator(".ring")).toContainText("100%");
   await form.getByLabel("Enroll on publication").selectOption({ index: 1 });
   await form.getByRole("button", { name: "Publish course" }).click();
   await expect(card).toContainText("Published");
+  const data = await (await page.request.get("/api/academy")).json();
+  const quizLesson = data.rows.find(
+    (r: any) => r.kind === "lesson" && r.title === "Greetings quiz",
+  );
+  expect(quizLesson.mode).toBe("Quiz");
+  expect(
+    data.rows.some((r: any) => r.kind === "quiz" && r.ref === quizLesson.id),
+  ).toBe(true);
+  const course = data.rows.find(
+    (r: any) => r.kind === "course" && r.title === "My Arabic course",
+  );
+  expect(course.rich).toContain("Learners greet");
   const learner = await browser.newPage({ baseURL: base });
   await sign(learner, "student");
   await act(learner, { action: "buildCourse" }, 403);
@@ -1016,6 +1092,82 @@ test("Admin course wizard preserves drafts and publishes to enrolled learners", 
   await learner.getByText("Greetings", { exact: true }).click();
   await expect(learner.getByText("مَرْحَبًا", { exact: true })).toBeVisible();
   await learner.close();
+});
+
+test("Rich text is sanitised on the server", async ({ page }) => {
+  await sign(page, "admin");
+  await act(page, {
+    action: "buildCourse",
+    title: "Sanitised course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    status: "Draft",
+    rich: '<h2 style="color:#123456;position:fixed">Title</h2><p onclick="x()">Safe <b>bold</b></p><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">bad</a><iframe src="https://evil.test"></iframe>',
+    units: [
+      {
+        title: "Unit",
+        lessons: [
+          {
+            title: "Lesson",
+            mode: "Article",
+            status: "Published",
+            rich: '<p>Hi<img src="https://example.com/a.png" onerror="x()"></p>',
+          },
+        ],
+      },
+    ],
+  });
+  const data = await (await page.request.get("/api/academy")).json();
+  const c = data.rows.find(
+    (r: any) => r.kind === "course" && r.title === "Sanitised course",
+  );
+  expect(c.rich).toContain("<b>bold</b>");
+  expect(c.rich).toContain("color:#123456");
+  for (const bad of [
+    "script",
+    "onclick",
+    "onerror",
+    "javascript:",
+    "iframe",
+    "position",
+  ])
+    expect(c.rich).not.toContain(bad);
+  expect(c.body).toContain("Safe bold");
+  expect(c.teacher).toBeFalsy();
+  const l = data.rows.find(
+    (r: any) => r.kind === "lesson" && r.course === c.id,
+  );
+  expect(l.rich).toContain('src="https://example.com/a.png"');
+  expect(l.rich).not.toContain("onerror");
+  // Publishing still needs an instructor.
+  await act(
+    page,
+    {
+      action: "buildCourse",
+      id: c.id,
+      updated: c.updated,
+      title: c.title,
+      program: c.program,
+      mode: c.mode,
+      status: "Published",
+      units: [
+        {
+          title: "Unit",
+          lessons: [
+            {
+              id: l.id,
+              updated: l.updated,
+              title: "Lesson",
+              mode: "Article",
+              status: "Published",
+              rich: l.rich,
+            },
+          ],
+        },
+      ],
+    },
+    400,
+  );
 });
 
 test("Administrators draft a blog article with the assistant and publish it", async ({

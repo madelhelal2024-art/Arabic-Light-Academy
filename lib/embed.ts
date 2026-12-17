@@ -1,0 +1,50 @@
+// Embeds a lesson may show in a frame: known video and activity providers
+// only. Anything else is shown as a link that opens in a new tab.
+const providers: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [
+    /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,20})/i,
+    (m) => "https://www.youtube-nocookie.com/embed/" + m[1],
+  ],
+  [
+    /^https:\/\/(?:www\.)?vimeo\.com\/(\d{4,12})/i,
+    (m) => "https://player.vimeo.com/video/" + m[1],
+  ],
+  [/^(https:\/\/player\.vimeo\.com\/video\/\d{4,12})/i, (m) => m[1]],
+  [/^(https:\/\/h5p\.org\/h5p\/embed\/\d+)/i, (m) => m[1]],
+  [/^(https:\/\/[\w-]+\.h5p\.com\/content\/\d+\/embed)/i, (m) => m[1]],
+  [/^(https:\/\/wordwall\.net\/embed\/[\w?=&-]+)/i, (m) => m[1]],
+  [/^(https:\/\/view\.genial\.ly\/[\w/-]+)/i, (m) => m[1]],
+  [
+    /^(https:\/\/docs\.google\.com\/(?:presentation|document|forms)\/d\/(?:e\/)?[\w-]+)/i,
+    (m) => m[1] + (/presentation/.test(m[1]) ? "/embed" : "/preview"),
+  ],
+  [
+    /^(https:\/\/www\.canva\.com\/design\/[\w-]+\/[\w-]+\/view)/i,
+    (m) => m[1] + "?embed",
+  ],
+];
+// Frame hosts, for the Content-Security-Policy frame-src list.
+export const embedHosts = [
+  "https://www.youtube-nocookie.com",
+  "https://player.vimeo.com",
+  "https://h5p.org",
+  "https://*.h5p.com",
+  "https://wordwall.net",
+  "https://view.genial.ly",
+  "https://docs.google.com",
+  "https://www.canva.com",
+];
+// A pasted <iframe src="…"> or a plain link, reduced to its address.
+export function linkFromEmbed(input: string) {
+  const v = input.trim();
+  const m = /<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(v);
+  return (m ? m[1] : v).replace(/&amp;/g, "&");
+}
+export function embedUrl(url?: string) {
+  if (!url) return "";
+  for (const [re, make] of providers) {
+    const m = url.match(re);
+    if (m) return make(m);
+  }
+  return "";
+}

@@ -82,6 +82,25 @@ export type Row = {
   seoTitle?: string;
   seoDescription?: string;
   keywords?: string;
+  // Formatted text (cleaned HTML) for course descriptions and lesson content.
+  // `body` keeps its plain text for search, cards and older screens.
+  rich?: string;
+  subcategory?: string;
+  // Category rows: the main category's name for a sub-category.
+  parent?: string;
+  // Lesson builder: media source, thumbnail, free preview, release rule
+  // ("now", "date" with `opens`, "days" after enrolment) and attachments.
+  provider?: string;
+  thumb?: string;
+  preview?: boolean;
+  release?: string;
+  opens?: string;
+  days?: number;
+  attachments?: string[];
+  // Course extras: instructor blog and content protection.
+  blog?: boolean;
+  watermark?: boolean;
+  noDownload?: boolean;
   // Question bank rows: the bank's questions, keys included (staff only).
   bankItems?: BankItem[];
   // Store: book details, multi-book orders and coupons.
@@ -132,6 +151,33 @@ export const programs = [
   "Qur’anic Arabic",
   "Qur’an & Tajweed",
 ];
+// Rich text is cleaned by a server-side cleaner (lib/richtext.ts) installed
+// by the server. Without one, only plain text is kept, never raw HTML.
+export type RichCleaner = (
+  html: unknown,
+  max?: number,
+) => { html: string; text: string };
+export const richText: { clean: RichCleaner } = {
+  clean: (html, max = 60000) => {
+    const text = String(html ?? "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, max);
+    const safe = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    return { html: text ? "<p>" + safe + "</p>" : "", text };
+  },
+};
+function rich(v: unknown, max = 60000) {
+  try {
+    return richText.clean(v, max);
+  } catch {
+    throw new Failure("The formatted text is too long", 400);
+  }
+}
 export class Failure extends Error {
   status: number;
   constructor(message: string, status = 400) {
@@ -763,17 +809,42 @@ export function operate(s: State, u: User, p: any) {
       "The sale must end after it starts.",
       400,
     );
+    const described = p.rich ? rich(p.rich) : null;
+    const program = str(p.program, 120, true);
+    check(
+      programs.includes(program) ||
+        s.rows.some(
+          (r) => r.kind === "category" && !r.parent && r.title === program,
+        ),
+      "Choose a category from the list",
+      400,
+    );
+    const subcategory = str(p.subcategory, 120);
+    check(
+      !subcategory ||
+        s.rows.some(
+          (r) =>
+            r.kind === "category" &&
+            r.title === subcategory &&
+            r.parent === program,
+        ),
+      "Choose a sub-category of the main category",
+      400,
+    );
     const fields = {
-      title: title(),
-      body: body(),
+      title: str(p.title, 300, true),
+      body: described ? described.text.slice(0, 8000) : body(),
+      rich: described?.html || "",
+      subcategory,
       titleAr: str(p.titleAr, 160),
       summary: str(p.summary, 500),
       goals: str(p.goals, 1500),
       language: str(p.language, 80),
       requirements: str(p.requirements, 2000),
       audience: str(p.audience, 1500),
-      teacher: account(p.teacher, "teacher").id,
-      program: choice(p.program, programs),
+      // A draft may wait for its instructor; publishing needs one.
+      teacher: p.teacher ? account(p.teacher, "teacher").id : old?.teacher,
+      program,
       level: str(p.level, 90),
       mode: choice(p.mode, ["Live", "Self-paced", "Hybrid"]),
       file: p.cover ? attach(p.cover, old?.file) : "",
@@ -786,11 +857,19 @@ export function operate(s: State, u: User, p: any) {
       certificate: p.certificate === true,
       discussions: p.discussions === true,
       reviews: p.reviews === true,
+      blog: p.blog === true,
+      watermark: p.watermark === true,
+      noDownload: p.noDownload === true,
       seoTitle: str(p.seoTitle, 200),
       seoDescription: str(p.seoDescription, 500),
       keywords: str(p.keywords, 300),
       status,
     };
+    check(
+      status === "Draft" || !!fields.teacher,
+      "Choose the course instructor before publishing.",
+      400,
+    );
     check(Array.isArray(p.units), "Invalid units", 400);
     const previous = s.rows.filter(
       (r) => old && r.kind === "lesson" && r.course === old.id,
@@ -821,7 +900,27 @@ export function operate(s: State, u: User, p: any) {
         );
         const mode = choice(l.mode, lessonModes);
         const url = safeUrl(l.url, false);
-        const body = str(l.body, 8000);
+        const content = l.rich ? rich(l.rich) : null;
+        const body = content ? content.text.slice(0, 8000) : str(l.body, 8000);
+        const about = l.summary ? rich(l.summary, 20000) : null;
+        check(
+          !about || about.text.length <= 5000,
+          "The lesson description is longer than 5000 characters",
+          400,
+        );
+        const release = choice(l.release || "now", ["now", "date", "days"]);
+        check(
+          l.attachments == null ||
+            (Array.isArray(l.attachments) && l.attachments.length <= 20),
+          "Attach up to 20 files",
+          400,
+        );
+        const attachments = (l.attachments || []).map((f: unknown) =>
+          attach(
+            f,
+            existing?.attachments?.find((x) => x === f),
+          ),
+        );
         const visibility = choice(l.status, ["Published", "Draft"]);
         const file = l.file ? attach(l.file, existing?.file) : "";
         const start = l.start ? date(l.start) : undefined;
@@ -829,10 +928,12 @@ export function operate(s: State, u: User, p: any) {
           status === "Draft" ||
             visibility === "Draft" ||
             (["Text", "Article"].includes(mode)
-              ? !!body
+              ? !!body || !!content?.html
               : mode === "Live"
                 ? !!url && !!start
-                : !!url || !!file),
+                : ["Quiz", "Assignment"].includes(mode)
+                  ? true
+                  : !!url || !!file),
           mode === "Live"
             ? "Add the meeting link and start time before publishing."
             : "Add lesson text or a media link before publishing.",
@@ -843,6 +944,15 @@ export function operate(s: State, u: User, p: any) {
           props: {
             title: str(l.title, 160, true),
             body,
+            rich: content?.html || "",
+            summary: about?.html || "",
+            provider: str(l.provider, 40),
+            thumb: l.thumb ? attach(l.thumb, existing?.thumb) : "",
+            preview: l.preview === true,
+            release,
+            opens: release === "date" && l.opens ? date(l.opens) : undefined,
+            days: release === "days" ? num(l.days ?? 0, 3650) : undefined,
+            attachments,
             url,
             unitIndex,
             position: lessons.length,
@@ -861,8 +971,9 @@ export function operate(s: State, u: User, p: any) {
       "Existing lessons must be retained. Hide them instead.",
       409,
     );
-    const teacherChange = !!old && old.teacher !== fields.teacher;
-    if (teacherChange) moveSessions(s, old!, fields.teacher);
+    const teacherChange =
+      !!old && !!fields.teacher && old.teacher !== fields.teacher;
+    if (teacherChange) moveSessions(s, old!, fields.teacher!);
     const c = old
       ? patch(old, { ...fields, units, unitNotes, unitHidden })
       : add("course", fields.title, status, {
@@ -871,7 +982,7 @@ export function operate(s: State, u: User, p: any) {
           unitNotes,
           unitHidden,
         });
-    if (teacherChange) notify(fields.teacher, "Course assigned · " + c.title);
+    if (teacherChange) notify(fields.teacher!, "Course assigned · " + c.title);
     for (const { existing, props } of lessons) {
       if (existing) patch(existing, props);
       else add("lesson", props.title, props.status, { ...props, course: c.id });
@@ -986,6 +1097,32 @@ export function operate(s: State, u: User, p: any) {
     );
     if (old) patch(old, { ...fields, title: fields.code });
     else add("coupon", fields.code, fields.status, fields);
+    return;
+  }
+  if (p.action === "saveCategory") {
+    // Course categories: custom main categories, and sub-categories of any
+    // main category (stored with the main category's name as `parent`).
+    check(admin);
+    const name = str(p.title, 120, true);
+    const parent = str(p.parent, 120);
+    const mains = [
+      ...programs,
+      ...s.rows
+        .filter((r) => r.kind === "category" && !r.parent)
+        .map((r) => r.title),
+    ];
+    check(!parent || mains.includes(parent), "Choose the main category", 400);
+    check(
+      parent
+        ? !s.rows.some(
+            (r) =>
+              r.kind === "category" && r.parent === parent && r.title === name,
+          )
+        : !mains.includes(name),
+      "This category already exists",
+      409,
+    );
+    add("category", name, "Active", { parent: parent || undefined });
     return;
   }
   if (p.action === "saveBank") {
@@ -1453,7 +1590,12 @@ export function operate(s: State, u: User, p: any) {
   const c = find(p.course, "course"),
     course = c.id;
   check(admin || (teacher && active(s, u, course)));
-  check(c.status === "Published", "Course unavailable", 409);
+  check(
+    c.status === "Published" ||
+      (admin && ["quiz", "assignment"].includes(k) && !!p.lesson),
+    "Course unavailable",
+    409,
+  );
   if (k === "enrollment") {
     check(admin);
     let id = account(p.student, "student").id;
@@ -1575,12 +1717,23 @@ export function operate(s: State, u: User, p: any) {
   if (
     ["lesson", "assignment", "quiz", "resource", "announcement"].includes(k)
   ) {
+    // An assignment can belong to an assignment lesson, with its top mark.
+    const lesson =
+      k === "assignment" && p.lesson ? find(p.lesson, "lesson") : undefined;
+    check(
+      !lesson || lesson.course === course,
+      "Choose a lesson from this course",
+      400,
+    );
     add(k, title(), "Published", {
       course,
       body: str(p.body, 8000, true),
       url: url(),
       file: media(),
       end: p.end ? date(p.end) : undefined,
+      ...(lesson
+        ? { ref: lesson.id, score: num(p.score ?? 100, 1000, 1) }
+        : {}),
     });
     return;
   }
@@ -1598,6 +1751,8 @@ export const lessonModes = [
   "Interactive",
   "Live",
   "HTML",
+  "Quiz",
+  "Assignment",
 ];
 function quizSettings(p: any): Partial<Row> {
   const minutes =

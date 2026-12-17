@@ -239,7 +239,7 @@ const ar: Record<string, string> = {
   Course: "الكورس",
   "Course Builder": "منشئ الكورسات",
   "Course activity": "نشاط الكورس",
-  "Course language": "لغة الكورس",
+  "Course language": "لغة الدورة",
   "Course title": "عنوان الكورس",
   "Courses & Content": "الكورسات والمحتوى",
   "Courses & content": "الكورسات والمحتوى",
@@ -1187,6 +1187,303 @@ const ar: Record<string, string> = {
   "Choose an image": "اختر صورة",
   "Book changed. Refresh before editing.":
     "تغيّر الكتاب. حدّث الصفحة قبل التعديل.",
+  // Course wizard, lesson studio and writing editor
+  "Download file": "تحميل الملف",
+  Attachment: "مرفق",
+  "Free preview": "معاينة مجانية",
+  "Add another item": "إضافة عنصر آخر",
+  "Choose a clear, attractive title that describes the course content":
+    "اختر عنواناً واضحاً وجذاباً يصف محتوى الدورة",
+  "Detailed description": "الوصف التفصيلي",
+  "Minimum: 100 characters": "الحد الأدنى: 100 حرف",
+  "Describe the course: who it is for, what it covers and how it is taught…":
+    "صف الدورة: لمن هي، وماذا تغطي، وكيف تُدرَّس…",
+  "Use headings to organise the content and bullet points to make it easy to read":
+    "استخدم العناوين لتنظيم المحتوى والنقاط لتسهيل القراءة",
+  "Category and level": "التصنيف والمستوى",
+  "Main category": "التصنيف الرئيسي",
+  "Add a main category": "إضافة تصنيف رئيسي",
+  "Sub-category": "التصنيف الفرعي",
+  "Choose a sub-category": "اختر تصنيفاً فرعياً",
+  "No sub-categories yet": "لا توجد تصنيفات فرعية بعد",
+  "Add a sub-category": "إضافة تصنيف فرعي",
+  "Choose the main category first to show its sub-categories":
+    "اختر التصنيف الرئيسي أولاً لإظهار التصنيفات الفرعية",
+  "Set the difficulty that suits the target audience":
+    "حدد مستوى الصعوبة المناسب للجمهور المستهدف",
+  "Estimated duration": "المدة المقدرة",
+  "Calculated automatically": "تُحسب تلقائياً",
+  "The course duration is the sum of its lesson durations.":
+    "مدة الدورة هي مجموع مدد دروسها.",
+  "lessons have no duration yet": "دروس بلا مدة بعد",
+  "Build the course content": "بناء محتوى الدورة",
+  "Add a new unit": "إضافة وحدة جديدة",
+  "The course needs at least 3 lessons across all units to publish – you currently have":
+    "الدورة تحتاج إلى 3 دروس على الأقل عبر كل الوحدات للنشر – لديك حالياً",
+  "Start building your course content": "ابدأ ببناء محتوى دورتك",
+  "Organise the course into units, then add lessons of any type to each unit.":
+    "نظّم الدورة في وحدات، ثم أضف إلى كل وحدة دروساً من أي نوع.",
+  "Add the first unit": "إضافة أول وحدة",
+  "Drag to reorder": "اسحب لإعادة الترتيب",
+  More: "المزيد",
+  "Edit unit": "تعديل الوحدة",
+  "Show to learners": "إظهار للطلاب",
+  "Hide from learners": "إخفاء عن الطلاب",
+  "Delete this unit and its new lessons?": "حذف هذه الوحدة ودروسها الجديدة؟",
+  "Delete unit": "حذف الوحدة",
+  "No lessons in this unit": "لا توجد دروس في هذه الوحدة",
+  "Add the first lesson": "إضافة أول درس",
+  "Edit lesson": "تعديل الدرس",
+  "Instructor and delivery": "المعلم وطريقة التقديم",
+  "Content protection": "حماية المحتوى",
+  Watermark: "العلامة المائية",
+  "Shows the learner's name over videos and files · being prepared":
+    "تُظهر اسم الطالب فوق الفيديوهات والملفات · قيد التجهيز",
+  "Prevent downloads": "منع التحميل",
+  "Hides download buttons and the right-click menu in lessons":
+    "تخفي أزرار التحميل وقائمة الزر الأيمن داخل الدروس",
+  "Search engine optimisation (SEO)": "تحسين محركات البحث (SEO)",
+  "Search results preview": "معاينة نتائج البحث",
+  "Instructor blog": "مدونة المعلم",
+  "Articles from the instructor on the course page":
+    "مقالات المعلم في صفحة الدورة",
+  "Issued when the learner completes the course":
+    "تُمنح عند إتمام الطالب للدورة",
+  "Learners ask questions and discuss lessons":
+    "يسأل الطلاب ويتناقشون حول الدروس",
+  "Learners rate the course after studying": "يقيّم الطلاب الدورة بعد دراستها",
+  "Choose the course instructor in Settings before publishing.":
+    "اختر معلم الدورة من الإعدادات قبل النشر.",
+  "Choose the course instructor before publishing.":
+    "اختر معلم الدورة قبل النشر.",
+  "Required before publishing": "مطلوب قبل النشر",
+  Previous: "السابق",
+  "Save as draft": "حفظ كمسودة",
+  Next: "التالي",
+  Tip: "نصيحة",
+  "Preview the course": "معاينة الدورة",
+  "Manage detailed content": "إدارة المحتوى التفصيلي",
+  "Add category": "إضافة التصنيف",
+  "Category name": "اسم التصنيف",
+  "Course preview": "معاينة الدورة",
+  "Choose an attractive, clear title that describes your course content accurately.":
+    "اختر عنواناً جذاباً وواضحاً يصف محتوى دورتك بدقة.",
+  "Write learning outcomes as actions the learner can do at the end, such as “read a short text”.":
+    "اكتب نقاط التعلم أفعالاً يقدر عليها الطالب في النهاية، مثل «يقرأ نصاً قصيراً».",
+  "Short lessons of 5 to 15 minutes keep learners going. Mix videos, reading and quizzes.":
+    "الدروس القصيرة من 5 إلى 15 دقيقة تحافظ على حماس الطلاب. نوّع بين الفيديو والقراءة والاختبارات.",
+  "A clear 16:9 cover and a short preview video raise enrolments noticeably.":
+    "صورة غلاف واضحة بمقاس 16:9 وفيديو معاينة قصير يرفعان التسجيل بوضوح.",
+  "A time-limited sale price creates urgency. Keep the full price realistic.":
+    "سعر الخصم لفترة محدودة يشجع على الشراء. اجعل السعر الأصلي واقعياً.",
+  "Search titles under 60 characters and descriptions under 160 show in full on Google.":
+    "العنوان الأقل من 60 حرفاً والوصف الأقل من 160 حرفاً يظهران كاملين في جوجل.",
+  "Preview the course as a learner before publishing and check each lesson opens.":
+    "عاين الدورة كطالب قبل النشر وتأكد من فتح كل درس.",
+  "Course name": "عنوان الدورة",
+  "Course category": "التصنيف",
+  "Learning points (at least 3)": "نقاط التعلم (3 على الأقل)",
+  Requirements: "المتطلبات",
+  "Short description": "الوصف المختصر",
+  "What the learner will learn": "ما سيتعلمه الطالب",
+  "Required (at least 3)": "مطلوب (3 على الأقل)",
+  "Basic requirements": "المتطلبات الأساسية",
+  "Required (at least 1)": "مطلوب (1 على الأقل)",
+  "Target audience": "الجمهور المستهدف",
+  "e.g. Read and write the Arabic letters correctly":
+    "مثال: قراءة الحروف العربية وكتابتها بشكل صحيح",
+  "e.g. Understand short everyday conversations":
+    "مثال: فهم المحادثات اليومية القصيرة",
+  "e.g. Another skill the learner will gain":
+    "مثال: مهارة أخرى سيكتسبها الطالب",
+  "e.g. A computer or phone with internet":
+    "مثال: حاسوب أو هاتف متصل بالإنترنت",
+  "e.g. Parents who want to teach their children":
+    "مثال: أولياء الأمور الراغبون في تعليم أبنائهم",
+  "Save unit": "حفظ الوحدة",
+  "Unit title": "عنوان الوحدة",
+  "e.g. Introduction and course basics": "مثال: المقدمة وأساسيات الدورة",
+  "A short description of what this unit covers":
+    "وصف مختصر لما تغطيه هذه الوحدة",
+  "Lesson studio – what do you want to add?":
+    "مساحة صناعة الدروس – ماذا تريد أن تضيف؟",
+  "Search lesson types…": "ابحث في أنواع الدروس…",
+  "Most used": "الأكثر استخداماً",
+  "All lesson types": "كل أنواع الدروس",
+  "No lesson type matches your search.": "لا يوجد نوع درس يطابق بحثك.",
+  "Quick add for several lessons": "إضافة سريعة لعدة دروس",
+  "Write one lesson title per line. You can complete each lesson later.":
+    "اكتب عنوان درس في كل سطر، ويمكنك استكمال كل درس لاحقاً.",
+  "Lesson type": "نوع الدرس",
+  "Lesson 1: The alphabet\nLesson 2: Short vowels\nLesson 3: Long vowels":
+    "الدرس 1: الحروف الهجائية\nالدرس 2: الحركات القصيرة\nالدرس 3: المدود",
+  "Add up to 50 lessons at a time.": "أضف 50 درساً على الأكثر في المرة الواحدة.",
+  "Write the lesson title.": "اكتب عنوان الدرس.",
+  "Add the link address.": "أضف عنوان الرابط.",
+  "File attached – drop another to replace it":
+    "تم إرفاق الملف – أفلت ملفاً آخر لاستبداله",
+  "Drag the file here or click to choose · up to 4 MB":
+    "اسحب الملف هنا أو اضغط للاختيار · حتى 4 ميجابايت",
+  "Coming soon: video files are larger than the 4 MB upload limit":
+    "قريباً: ملفات الفيديو أكبر من حد الرفع الحالي (4 ميجابايت)",
+  soon: "قريباً",
+  "This link cannot be shown inside the lesson. Check the address.":
+    "لا يمكن عرض هذا الرابط داخل الدرس. تحقق من العنوان.",
+  "Session start": "موعد بدء الجلسة",
+  "You set the marks and the due date after saving the lesson.":
+    "ستضبط الدرجات وموعد التسليم بعد حفظ الدرس",
+  "You add the questions right after saving the lesson.":
+    "ستضيف الأسئلة بعد حفظ الدرس مباشرة",
+  "Write the lesson content in the Content tab.":
+    "اكتب محتوى الدرس في قسم المحتوى",
+  "Embed code or link": "كود التضمين أو الرابط",
+  "H5P, Wordwall, Genially, Google Slides or Canva. Other sites open as a link.":
+    "H5P أو Wordwall أو Genially أو Google Slides أو Canva. المواقع الأخرى تُفتح كرابط.",
+  "Or upload an HTML activity. It runs in a sealed frame with no access to accounts.":
+    "أو ارفع نشاط HTML، ويعمل داخل إطار معزول لا يصل إلى الحسابات.",
+  "Save lesson": "حفظ الدرس",
+  "Lesson readiness": "جاهزية الدرس",
+  "e.g. Explaining the object of the verb": "مثال: شرح قاعدة المفعول به",
+  "Lesson duration": "مدة الدرس",
+  "Minutes, or h:mm such as 1:30": "بالدقائق، أو س:د مثل 1:30",
+  "Counts toward the course's estimated duration":
+    "تُحسب ضمن المدة المقدرة للدورة",
+  "Lesson description": "وصف الدرس",
+  "What will the learner learn in this lesson?":
+    "ماذا سيتعلم الطالب في هذا الدرس؟",
+  "Write the explanation, examples and exercises…":
+    "اكتب الشرح والأمثلة والتدريبات…",
+  "Attachments and resources": "المرفقات والموارد",
+  "Availability and scheduling": "الإتاحة والجدولة",
+  "Available as soon as the learner enrols": "متاح فور تسجيل الطالب",
+  "Available from a set date": "متاح من تاريخ محدد",
+  "Available some days after enrolment": "متاح بعد عدد من الأيام من التسجيل",
+  "Days after enrolment": "عدد الأيام بعد التسجيل",
+  "Free preview: visitors can open this lesson before enrolling":
+    "معاينة مجانية: يستطيع الزوار فتح هذا الدرس قبل التسجيل",
+  "Required lesson for completing the course": "درس إلزامي لإتمام الدورة",
+  "Hide this lesson from learners": "إخفاء هذا الدرس عن الطلاب",
+  "Lesson thumbnail (16:9 picture)": "الصورة المصغرة للدرس (مقاس 16:9)",
+  "Remove picture": "إزالة الصورة",
+  "Save the lesson now": "احفظ الدرس الآن",
+  "Write the lesson title first.": "اكتب عنوان الدرس أولاً.",
+  "Add questions from the question bank": "إضافة أسئلة من بنك الأسئلة",
+  "The question bank is empty. Add a bank first.":
+    "بنك الأسئلة فارغ. أضف بنكاً أولاً.",
+  "Clear selection": "إلغاء التحديد",
+  "Select all shown": "تحديد كل المعروض",
+  "Answer the questions, then submit.": "أجب عن الأسئلة ثم أرسل.",
+  "Create the quiz with": "إنشاء الاختبار بـ",
+  "Full mark": "الدرجة الكاملة",
+  Due: "موعد التسليم",
+  "Assignment details": "تفاصيل التكليف",
+  "Create the assignment": "إنشاء التكليف",
+  Basics: "الأساسيات",
+  Attachments: "المرفقات",
+  Availability: "الإتاحة",
+  Questions: "الأسئلة",
+  Assignment: "تكليف",
+  "A video lesson from YouTube, Vimeo or a direct link":
+    "درس فيديو من يوتيوب أو فيميو أو رابط مباشر",
+  "Video source": "مصدر الفيديو",
+  "PDF file": "ملف PDF",
+  "A PDF document learners read inside the lesson":
+    "مستند PDF يقرؤه الطالب داخل الدرس",
+  "Live session": "بث مباشر",
+  "A Zoom, Google Meet or Teams class at a set time":
+    "حصة على Zoom أو Google Meet أو Teams في موعد محدد",
+  "Meeting link and time": "رابط الاجتماع وموعده",
+  "A task learners submit for marking": "مهمة يسلّمها الطالب للتصحيح",
+  "A listening lesson, dictation or recitation": "درس استماع أو إملاء أو تلاوة",
+  "Audio file": "ملف صوتي",
+  "Questions chosen from the question bank": "أسئلة مختارة من بنك الأسئلة",
+  "Quiz questions": "أسئلة الاختبار",
+  "A long reading with headings, images and tables":
+    "قراءة مطولة بعناوين وصور وجداول",
+  "A short written explanation": "شرح مكتوب قصير",
+  "Downloadable file": "ملف للتحميل",
+  "A worksheet or file learners download": "ورقة عمل أو ملف يحمّله الطالب",
+  "File to download": "الملف المراد تحميله",
+  "External link": "رابط خارجي",
+  "A page on another website": "صفحة على موقع آخر",
+  "Link address": "عنوان الرابط",
+  "Interactive content": "محتوى تفاعلي",
+  "H5P, Wordwall, Genially or an HTML activity":
+    "H5P أو Wordwall أو Genially أو نشاط HTML",
+  "Slides as a PDF, Google Slides or Canva link":
+    "شرائح PDF أو رابط Google Slides أو Canva",
+  "Presentation file": "ملف العرض",
+  "A clear lesson title": "عنوان واضح للدرس",
+  "A description of what the learner will learn": "وصف يشرح ما سيتعلمه الطالب",
+  "Free preview of the lesson": "إتاحة الدرس كمعاينة مجانية",
+  "Lesson thumbnail": "صورة مصغرة للدرس",
+  "YouTube link": "رابط يوتيوب",
+  "Vimeo link": "رابط فيميو",
+  "Video link (MP4)": "رابط الفيديو (MP4)",
+  "Direct link": "رابط مباشر",
+  Upload: "رفع ملف",
+  "Media library": "المكتبة",
+  Other: "أخرى",
+  "Meeting link": "رابط الاجتماع",
+  "Or a Google Slides or Canva link": "أو رابط Google Slides أو Canva",
+  "Or an audio link": "أو رابط ملف صوتي",
+  "Drop the PDF file here": "أفلت ملف PDF هنا",
+  "Drop the presentation as a PDF": "أفلت العرض بصيغة PDF",
+  "Drop the audio file here (MP3, WAV or M4A)":
+    "أفلت الملف الصوتي هنا (MP3 أو WAV أو M4A)",
+  "Drop the file learners will download": "أفلت الملف الذي سيحمّله الطالب",
+  "Drop the HTML file here": "أفلت ملف HTML هنا",
+  "Drop a worksheet, picture or audio file":
+    "أفلت ورقة عمل أو صورة أو ملفاً صوتياً",
+  "Link address (https://…)": "عنوان الرابط (https://…)",
+  "Links must start with https://": "يجب أن تبدأ الروابط بـ https://",
+  Rows: "عدد الصفوف",
+  Columns: "عدد الأعمدة",
+  "Paragraph format": "تنسيق الفقرة",
+  Paragraph: "فقرة",
+  "Heading 2": "عنوان 2",
+  "Heading 3": "عنوان 3",
+  "Heading 4": "عنوان 4",
+  Quote: "اقتباس",
+  Font: "الخط",
+  "Font size": "حجم الخط",
+  Small: "صغير",
+  Normal: "عادي",
+  Large: "كبير",
+  "Extra large": "كبير جداً",
+  "Text colour": "لون النص",
+  Highlight: "تظليل",
+  Bold: "عريض",
+  Italic: "مائل",
+  Underline: "تسطير",
+  Strikethrough: "يتوسطه خط",
+  "Align right": "محاذاة لليمين",
+  "Align centre": "توسيط",
+  "Align left": "محاذاة لليسار",
+  Justify: "ضبط",
+  "Right to left": "من اليمين لليسار",
+  "Left to right": "من اليسار لليمين",
+  "Bulleted list": "قائمة نقطية",
+  "Numbered list": "قائمة رقمية",
+  "Increase indent": "زيادة المسافة البادئة",
+  "Decrease indent": "تقليل المسافة البادئة",
+  "Insert link": "إدراج رابط",
+  "Insert image": "إدراج صورة",
+  "Insert table": "إدراج جدول",
+  "Clear formatting": "مسح التنسيق",
+  "Code view": "عرض الكود",
+  "Full screen": "ملء الشاشة",
+  "Exit full screen": "الخروج من ملء الشاشة",
+  minimum: "الحد الأدنى",
+  "Choose a category from the list": "اختر تصنيفاً من القائمة",
+  "Choose a sub-category of the main category":
+    "اختر تصنيفاً فرعياً من التصنيف الرئيسي",
+  "Choose the main category": "اختر التصنيف الرئيسي",
+  "This category already exists": "هذا التصنيف موجود بالفعل",
+  "The formatted text is too long": "النص المنسّق أطول من المسموح",
+  "The lesson description is longer than 5000 characters":
+    "وصف الدرس أطول من 5000 حرف",
+  "Attach up to 20 files": "أرفق 20 ملفاً على الأكثر",
 };
 
 export function translate(lang: Lang, text: string) {

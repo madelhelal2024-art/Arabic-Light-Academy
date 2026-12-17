@@ -19,7 +19,11 @@ import {
   type User,
   type State,
   type Role,
+  richText,
 } from "./domain";
+import { cleanRich } from "./richtext";
+// Formatted text is cleaned with the full HTML sanitizer on the server.
+richText.clean = cleanRich;
 const env = process.env;
 export const hosted = !!env.SUPABASE_URL;
 export const local = env.ACADEMY_LOCAL === "1" && !env.VERCEL;
