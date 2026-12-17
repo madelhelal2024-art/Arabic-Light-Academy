@@ -4,6 +4,7 @@
 - The server loads these per request after identifying the user (100 notices, or 500 with audit for administrators) and records them in the baseline, so unchanged ones are never sent back.
 - `npm test`: 16 of 16 passed. New test: notices and audit go to the events table and not the snapshot; each user gets only their own notices; marking one read is sent as one upsert and updates the event; direct reads show own notices only, administrators all events; the RPC is closed to signed-in users. The change-only save test now compares the snapshot without these kinds.
 - `npx tsc --noEmit` and `npm run build` passed. Hosted `noor-academy`: migration applied, the three stored audit rows moved; `academy-server` version 3 accepts `events`.
+- Hosted preview il7s2q5mt: admin recorded a payment for Demo Learner from the UI. The payment was stored in `academy_records`, its notice and audit entry in `academy_events`. The student saw the unread badge and the notice, marked it read, and the event's status became Read. The admin audit log listed the entries.
 
 # Verification · 17 December 2026 · saving only changes
 - Load simulation, 300 one-to-one learners, 25 teachers, three classes a week with attendance, fortnightly grades, assignments, submissions, notices and audit rows. Full state: 4.8 MB after 4 weeks, 15.1 MB after 13, 29.5 MB after 26, 58.6 MB after 52 (172,502 rows). Every save used to send the whole state, and the Edge Function refuses bodies over 6.5 MB, so saves would have stopped after about six weeks at this size.
