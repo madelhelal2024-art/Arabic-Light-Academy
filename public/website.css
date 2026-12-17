@@ -513,3 +513,110 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
     grid-template-columns: 1fr;
   }
 }
+/* Series packages and related books */
+.book-card.pack {
+  border: 2px solid #c9a227;
+  box-shadow: 0 10px 26px #c9a22722;
+}
+.cover-stack {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 18px;
+}
+.cover-stack img {
+  width: 42%;
+  height: auto !important;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  box-shadow: 0 8px 18px #0003;
+  margin-inline-start: -14%;
+  border: 2px solid #fff;
+}
+.cover-stack img:first-child {
+  margin-inline-start: 0;
+}
+.pack-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #0f5e5a;
+  font-weight: 700;
+}
+.video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #111;
+  margin: 12px 0;
+}
+.video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.related {
+  margin-top: 36px;
+}
+.related h2 {
+  font-size: 1.2rem;
+}
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+.mini-book {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #ece4da;
+  border-radius: 14px;
+  padding: 10px;
+  transition: transform 0.2s;
+}
+.mini-book:hover {
+  transform: translateY(-2px);
+}
+.mini-book img,
+.mini-book > span {
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: #f7f1ea;
+  font-size: 2rem;
+}
+.mini-book small {
+  color: #9e512c;
+  font-weight: 700;
+}
+.pack-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  border: 2px solid #c9a227;
+  background: #fffaf0;
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+.store.product .details h1 {
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  line-height: 1.35;
+}
+.pack-cover {
+  border-radius: 18px;
+  aspect-ratio: 4 / 3;
+}

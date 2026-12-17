@@ -110,11 +110,13 @@ export function BooksAdmin({
                     {sold(b.id)} {tx("sold")}
                   </span>
                   <span>
-                    {b.format === "html"
-                      ? "HTML"
-                      : b.format === "pdf"
-                        ? "PDF"
-                        : tx("Link")}
+                    {b.format === "pack"
+                      ? tx("Series package") + " · " + (b.items?.length || 0)
+                      : b.format === "html"
+                        ? "HTML"
+                        : b.format === "pdf"
+                          ? "PDF"
+                          : tx("Link")}
                   </span>
                   <span>
                     {(b.previews || []).length} {tx("preview pages")}
@@ -182,7 +184,14 @@ function BookEditor({
     mode: b?.mode || "Purchase",
     status: b?.status || "Published",
     bundle: b?.bundle || "",
+    position: b?.position != null ? String(b.position) : "",
+    video: b?.video || "",
+    pack: b?.format === "pack" ? b.items || [] : ([] as string[]),
   });
+  const [kind, setKind] = useState(b?.format === "pack" ? "pack" : "book");
+  const books = rows.filter(
+    (r) => r.kind === "book" && r.format !== "pack" && r.id !== b?.id,
+  );
   const [loading, load] = useState("");
   const [problem, fail] = useState("");
   const put = (patch: Partial<typeof f>) => set({ ...f, ...patch });
@@ -213,6 +222,9 @@ function BookEditor({
           id: b?.id,
           updated: b?.updated,
           ...f,
+          pack: kind === "pack" ? f.pack : undefined,
+          file: kind === "pack" ? "" : f.file,
+          url: kind === "pack" ? "" : f.url,
           salePrice: f.amount ? f.salePrice : "",
           saleStart:
             f.salePrice && f.saleStart
@@ -229,6 +241,26 @@ function BookEditor({
         <button type="button" onClick={done}>
           <ArrowRight /> {tx("Back")}
         </button>
+      </div>
+      <div className="choice-cards">
+        {[
+          ["book", "A single book", "One book with its own file or link"],
+          [
+            "pack",
+            "Series package",
+            "Several books sold together at a lower price",
+          ],
+        ].map(([k, title, note]) => (
+          <button
+            type="button"
+            key={k}
+            className={kind === k ? "selected" : ""}
+            onClick={() => setKind(k)}
+          >
+            <b>{tx(title)}</b>
+            <small>{tx(note)}</small>
+          </button>
+        ))}
       </div>
       <div className="columns">
         <label>
@@ -249,6 +281,17 @@ function BookEditor({
             value={f.bookSeries}
             placeholder={tx("e.g. Attakallum")}
             onChange={(e) => put({ bookSeries: e.target.value })}
+          />
+        </label>
+        <label>
+          {tx("Order in the series")}
+          <input
+            type="number"
+            min={0}
+            max={999}
+            value={f.position}
+            placeholder="1"
+            onChange={(e) => put({ position: e.target.value })}
           />
         </label>
         <label>
@@ -315,38 +358,102 @@ function BookEditor({
           onChange={(e) => put({ body: e.target.value })}
         />
       </label>
-      <fieldset className="stack">
-        <legend>{tx("The book")}</legend>
-        <label>
-          {tx("Book file (interactive HTML or PDF)")}
-          <input
-            type="file"
-            accept=".html,.htm,text/html,application/pdf"
-            onChange={(e) =>
-              pick("file", e.target.files?.[0], (file) => put({ file }))
-            }
-          />
+      {kind === "pack" ? (
+        <fieldset className="stack">
+          <legend>{tx("Books in the package")}</legend>
+          {books.length < 2 ? (
+            <small>{tx("Add at least two books first.")}</small>
+          ) : (
+            books
+              .filter(
+                (x) =>
+                  !f.bookSeries ||
+                  x.bookSeries === f.bookSeries ||
+                  f.pack.includes(x.id),
+              )
+              .sort((x, y) => (x.position ?? 999) - (y.position ?? 999))
+              .map((x) => (
+                <label key={x.id} className="check">
+                  <input
+                    type="checkbox"
+                    style={{ width: "auto" }}
+                    checked={f.pack.includes(x.id)}
+                    onChange={(e) =>
+                      put({
+                        pack: e.target.checked
+                          ? [...f.pack, x.id]
+                          : f.pack.filter((id) => id !== x.id),
+                      })
+                    }
+                  />{" "}
+                  <span dir="auto">{x.title}</span>{" "}
+                  <small>
+                    {x.amount
+                      ? x.amount + " " + (x.currency || "USD")
+                      : tx("Free")}
+                    {x.status !== "Published" ? " · " + tx(x.status) : ""}
+                  </small>
+                </label>
+              ))
+          )}
           <small>
-            {loading === "file"
-              ? tx("Uploading…")
-              : f.file
-                ? tx("Uploaded file attached")
-                : tx(
-                    "HTML books are read in a protected viewer inside the platform.",
-                  )}
+            {f.pack.length} {tx("books")} · {tx("Price apart")}:{" "}
+            {books
+              .filter((x) => f.pack.includes(x.id))
+              .reduce((n, x) => n + (x.amount || 0), 0)}{" "}
+            {f.currency}
+            {f.bookSeries ? " · " + tx("Showing books of this series") : ""}
           </small>
-        </label>
-        <label>
-          {tx("Or an interactive link")}
-          <input
-            type="url"
-            dir="ltr"
-            placeholder="https://"
-            value={f.url}
-            onChange={(e) => put({ url: e.target.value })}
-          />
-        </label>
-      </fieldset>
+        </fieldset>
+      ) : (
+        <fieldset className="stack">
+          <legend>{tx("The book")}</legend>
+          <label>
+            {tx("Book file (interactive HTML or PDF)")}
+            <input
+              type="file"
+              accept=".html,.htm,text/html,application/pdf"
+              onChange={(e) =>
+                pick("file", e.target.files?.[0], (file) => put({ file }))
+              }
+            />
+            <small>
+              {loading === "file"
+                ? tx("Uploading…")
+                : f.file
+                  ? tx("Uploaded file attached")
+                  : tx(
+                      "HTML books are read in a protected viewer inside the platform.",
+                    )}
+            </small>
+          </label>
+          <label>
+            {tx("Or an interactive link")}
+            <input
+              type="url"
+              dir="ltr"
+              placeholder="https://"
+              value={f.url}
+              onChange={(e) => put({ url: e.target.value })}
+            />
+          </label>
+        </fieldset>
+      )}
+      <label>
+        {tx("Preview video (optional)")}
+        <input
+          type="url"
+          dir="ltr"
+          placeholder="https://muse.ai/v/…  ·  https://youtube.com/watch?v=…"
+          value={f.video}
+          onChange={(e) => put({ video: e.target.value })}
+        />
+        <small>
+          {tx(
+            "Use the link of one video (muse.ai/v/…, YouTube or Vimeo). Collection links cannot be shown.",
+          )}
+        </small>
+      </label>
       <fieldset className="stack">
         <legend>{tx("Cover and preview pages")}</legend>
         <div className="media-pick">

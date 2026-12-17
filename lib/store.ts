@@ -107,6 +107,22 @@ export function quote(
     );
     return { book, amount: priceOf(book) };
   });
+  // A package and one of its own books cannot be bought together, and a
+  // package is pointless when the buyer already owns every book in it.
+  for (const l of lines) {
+    const inside = l.book.items || [];
+    const twice = lines.find((x) => inside.includes(x.book.id));
+    check(
+      !twice,
+      "«" + twice?.book.title + "» is already in «" + l.book.title + "».",
+      409,
+    );
+    check(
+      !buyer || !inside.length || !inside.every((id) => owns(s, buyer.id, id)),
+      "You already own every book in «" + l.book.title + "».",
+      409,
+    );
+  }
   const currency = lines[0].book.currency || "USD";
   check(
     lines.every((l) => (l.book.currency || "USD") === currency),
@@ -151,7 +167,12 @@ export function placeOrder(s: State, buyer: User, q: Quote) {
     {
       student: buyer.id,
       ref: q.lines[0].book.id,
-      items: q.lines.map((l) => l.book.id),
+      // A package brings its books with it.
+      items: [
+        ...new Set(
+          q.lines.flatMap((l) => [l.book.id, ...(l.book.items || [])]),
+        ),
+      ],
       amount: q.total,
       currency: q.currency,
       discount: q.discount || undefined,

@@ -3,6 +3,7 @@
 import { esc } from "./site";
 import { priceOf, ageGroups } from "./store";
 import type { Row, State } from "./domain";
+import { embedUrl } from "./embed";
 
 type Lang = "en" | "ar";
 const ageAr: Record<string, string> = {
@@ -18,8 +19,55 @@ const money = (n: number, currency = "USD") =>
   '<bdi dir="ltr">' + esc(n.toFixed(n % 1 ? 2 : 0) + " " + currency) + "</bdi>";
 const img = (id?: string) => (id ? "/api/files/" + encodeURIComponent(id) : "");
 
+// Published books, grouped by series: each series' package first, then its
+// books in their set order.
 export function bookList(s: State) {
-  return s.rows.filter((r) => r.kind === "book" && r.status === "Published");
+  return s.rows
+    .filter((r) => r.kind === "book" && r.status === "Published")
+    .sort(
+      (a, b) =>
+        (a.bookSeries || "\uffff").localeCompare(b.bookSeries || "\uffff") ||
+        Number(b.format === "pack") - Number(a.format === "pack") ||
+        (a.position ?? 999) - (b.position ?? 999) ||
+        a.title.localeCompare(b.title),
+    );
+}
+// The books inside a package that are on sale, and what they cost apart.
+function packBooks(s: State, b: Row) {
+  const inside = bookList(s).filter((x) => b.items?.includes(x.id));
+  const apart = inside.reduce((n, x) => n + priceOf(x), 0);
+  return { inside, apart };
+}
+function savings(s: State, b: Row, ar: boolean) {
+  if (b.format !== "pack") return "";
+  const { inside, apart } = packBooks(s, b);
+  const now = priceOf(b);
+  return (
+    '<p class="pack-note">' +
+    (ar ? "السلسلة كاملة · " : "The whole series · ") +
+    inside.length +
+    (ar ? " كتب" : " books") +
+    (apart > now
+      ? (ar ? " · بدلاً من " : " · instead of ") +
+        money(apart, b.currency) +
+        (ar ? " — وفّر " : " — save ") +
+        money(Math.round((apart - now) * 100) / 100, b.currency)
+      : "") +
+    "</p>"
+  );
+}
+function stack(s: State, b: Row) {
+  const covers = packBooks(s, b)
+    .inside.map((x) => x.cover)
+    .filter(Boolean)
+    .slice(0, 4);
+  return covers.length
+    ? '<span class="cover-stack">' +
+        covers
+          .map((c) => '<img loading="lazy" alt="" src="' + img(c) + '"/>')
+          .join("") +
+        "</span>"
+    : '<span aria-hidden="true">📚</span>';
 }
 function priceTag(b: Row, ar: boolean) {
   if (b.mode === "Included" && !b.amount)
@@ -111,7 +159,9 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
     books
       .map(
         (b) =>
-          '<article class="book-card" data-age="' +
+          '<article class="book-card' +
+          (b.format === "pack" ? " pack" : "") +
+          '" data-age="' +
           esc(b.ageGroup) +
           '" data-level="' +
           esc(b.level) +
@@ -134,7 +184,9 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
           '">' +
           (b.cover
             ? '<img loading="lazy" alt="" src="' + img(b.cover) + '"/>'
-            : '<span aria-hidden="true">📖</span>') +
+            : b.format === "pack"
+              ? stack(s, b)
+              : '<span aria-hidden="true">📖</span>') +
           '</a><div class="book-body"><small>' +
           esc(
             [
@@ -154,6 +206,7 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
           '</a></h2><p class="price">' +
           priceTag(b, ar) +
           "</p>" +
+          savings(s, b, ar) +
           addButton(b, ar, owned.has(b.id)) +
           "</div></article>",
       )
@@ -190,13 +243,17 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
       [ar ? "المستوى" : "Level", b.level || ""],
       [
         ar ? "الصيغة" : "Format",
-        b.file
+        b.format === "pack"
           ? ar
-            ? "كتاب رقمي يُقرأ داخل المنصة"
-            : "Digital book, read inside the platform"
-          : ar
-            ? "كتاب تفاعلي"
-            : "Interactive book",
+            ? "مجموعة كتب رقمية تُقرأ داخل المنصة"
+            : "A set of digital books, read inside the platform"
+          : b.file
+            ? ar
+              ? "كتاب رقمي يُقرأ داخل المنصة"
+              : "Digital book, read inside the platform"
+            : ar
+              ? "كتاب تفاعلي"
+              : "Interactive book",
       ],
     ] as [string, string][]
   ).filter(([, v]) => v);
@@ -218,7 +275,11 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
       (ar ? "السلة" : "Cart") +
       " <b data-cart-count>0</b></a></p>" +
       '<div class="product-grid"><div class="gallery">' +
-      (b.cover ? '<img class="main" alt="" src="' + img(b.cover) + '"/>' : "") +
+      (b.cover
+        ? '<img class="main" alt="" src="' + img(b.cover) + '"/>'
+        : b.format === "pack"
+          ? '<div class="book-cover pack-cover">' + stack(s, b) + "</div>"
+          : "") +
       (pages.length
         ? "<h3>" +
           (ar ? "صفحات من الكتاب" : "Pages from the book") +
@@ -251,6 +312,14 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
           esc(course.title) +
           "</b></p>"
         : "") +
+      savings(s, b, ar) +
+      (embedUrl(b.video)
+        ? '<div class="video-frame"><iframe loading="lazy" title="' +
+          esc(b.title) +
+          '" src="' +
+          esc(embedUrl(b.video)) +
+          '" allow="fullscreen; encrypted-media" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe></div>'
+        : "") +
       '<p class="pre">' +
       esc(b.body) +
       "</p><dl>" +
@@ -262,11 +331,82 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
         ? "متجر رقمي: الكتاب يظهر في مكتبتك على المنصة بعد الدفع مباشرة، ويُقرأ بحسابك."
         : "Digital store: the book appears in your platform library right after payment and is read with your account.") +
       "</p></div></div>" +
+      related(s, b, ar, base, owned) +
       '<dialog id="page-view"><button type="button" class="close" aria-label="' +
       (ar ? "إغلاق" : "Close") +
       '">×</button><img alt=""/></dialog>' +
       "</section>",
   };
+}
+
+// Under a package, its books; under a book, the rest of its series and the
+// package that holds it.
+function related(
+  s: State,
+  b: Row,
+  ar: boolean,
+  base: string,
+  owned: Set<string>,
+) {
+  const card = (x: Row) =>
+    '<a class="mini-book" href="' +
+    base +
+    "/bookstore/" +
+    esc(x.id) +
+    '">' +
+    (x.cover
+      ? '<img loading="lazy" alt="" src="' + img(x.cover) + '"/>'
+      : '<span aria-hidden="true">📖</span>') +
+    "<b>" +
+    esc(x.title) +
+    "</b><small>" +
+    (owned.has(x.id)
+      ? ar
+        ? "في مكتبتك"
+        : "In your library"
+      : priceTag(x, ar)) +
+    "</small></a>";
+  if (b.format === "pack") {
+    const { inside } = packBooks(s, b);
+    return inside.length
+      ? '<section class="related"><h2>' +
+          (ar ? "تضم هذه الباقة" : "This package includes") +
+          '</h2><div class="mini-grid">' +
+          inside.map(card).join("") +
+          "</div></section>"
+      : "";
+  }
+  if (!b.bookSeries) return "";
+  const all = bookList(s).filter((x) => x.bookSeries === b.bookSeries);
+  const pack = all.find((x) => x.format === "pack" && x.items?.includes(b.id));
+  const others = all.filter((x) => x.id !== b.id && x.format !== "pack");
+  if (!pack && !others.length) return "";
+  return (
+    '<section class="related">' +
+    (pack
+      ? '<div class="pack-offer"><div><b>' +
+        (ar ? "اشترِ السلسلة كاملة" : "Get the whole series") +
+        "</b> " +
+        esc(pack.title) +
+        savings(s, pack, ar) +
+        '</div><a class="btn" href="' +
+        base +
+        "/bookstore/" +
+        esc(pack.id) +
+        '">' +
+        (ar ? "عرض الباقة" : "View the package") +
+        "</a></div>"
+      : "") +
+    (others.length
+      ? "<h2>" +
+        (ar ? "من نفس السلسلة: " : "More from ") +
+        esc(b.bookSeries) +
+        '</h2><div class="mini-grid">' +
+        others.map(card).join("") +
+        "</div>"
+      : "") +
+    "</section>"
+  );
 }
 
 export function cartPage(lang: Lang, member: boolean) {

@@ -1033,7 +1033,7 @@ export function operate(s: State, u: User, p: any) {
       check(/^image\//.test(f.mode || ""), "Choose an image", 400);
       return f.id;
     };
-    const file = p.file ? attach(p.file, old?.file) : "";
+    const file = p.file && !p.pack?.length ? attach(p.file, old?.file) : "";
     if (file)
       check(
         ["application/pdf", "text/html"].includes(find(file).mode || ""),
@@ -1041,7 +1041,34 @@ export function operate(s: State, u: User, p: any) {
         400,
       );
     const link = url();
-    check(!!file || !!link, "Upload the book or give an interactive link", 400);
+    // A series package sells several books together at its own price.
+    check(
+      p.pack == null || (Array.isArray(p.pack) && p.pack.length <= 20),
+      "A package holds up to 20 books",
+      400,
+    );
+    const pack: string[] = [...new Set((p.pack || []) as unknown[])].map(
+      (id) => {
+        const item = find(String(id), "book");
+        check(
+          item.format !== "pack",
+          "A package cannot contain a package",
+          400,
+        );
+        check(item.id !== old?.id, "A package cannot contain itself", 400);
+        return item.id;
+      },
+    );
+    check(
+      !pack.length || pack.length >= 2,
+      "Choose at least two books for the package",
+      400,
+    );
+    check(
+      !!pack.length || !!file || !!link,
+      "Upload the book or give an interactive link",
+      400,
+    );
     const paid = p.amount != null && p.amount !== "" && Number(p.amount) > 0;
     const amount = paid ? num(p.amount, 100000, 0.01) : 0;
     const salePrice =
@@ -1059,7 +1086,7 @@ export function operate(s: State, u: User, p: any) {
       body: body(),
       level: str(p.level, 90),
       file,
-      url: link,
+      url: pack.length ? "" : link,
       amount,
       salePrice,
       saleStart:
@@ -1071,11 +1098,19 @@ export function operate(s: State, u: User, p: any) {
         "Draft",
         "Archived",
       ]),
-      format: file
-        ? find(file).mode === "text/html"
-          ? "html"
-          : "pdf"
-        : "link",
+      format: pack.length
+        ? "pack"
+        : file
+          ? find(file).mode === "text/html"
+            ? "html"
+            : "pdf"
+          : "link",
+      items: pack.length ? pack : undefined,
+      position:
+        p.position == null || p.position === ""
+          ? undefined
+          : num(p.position, 999, 0),
+      video: safeUrl(p.video, false),
       bundle,
       ...cleanBookStore(p, image),
     };

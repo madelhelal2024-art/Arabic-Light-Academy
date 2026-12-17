@@ -10,6 +10,10 @@ const providers: [RegExp, (m: RegExpMatchArray) => string][] = [
     (m) => "https://player.vimeo.com/video/" + m[1],
   ],
   [/^(https:\/\/player\.vimeo\.com\/video\/\d{4,12})/i, (m) => m[1]],
+  [
+    /^https:\/\/muse\.ai\/(?:v|embed)\/([A-Za-z0-9]{5,20})/i,
+    (m) => "https://muse.ai/embed/" + m[1],
+  ],
   [/^(https:\/\/h5p\.org\/h5p\/embed\/\d+)/i, (m) => m[1]],
   [/^(https:\/\/[\w-]+\.h5p\.com\/content\/\d+\/embed)/i, (m) => m[1]],
   [/^(https:\/\/wordwall\.net\/embed\/[\w?=&-]+)/i, (m) => m[1]],
@@ -27,6 +31,7 @@ const providers: [RegExp, (m: RegExpMatchArray) => string][] = [
 export const embedHosts = [
   "https://www.youtube-nocookie.com",
   "https://player.vimeo.com",
+  "https://muse.ai",
   "https://h5p.org",
   "https://*.h5p.com",
   "https://wordwall.net",

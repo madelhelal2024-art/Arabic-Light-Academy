@@ -1469,3 +1469,85 @@ test("Bookstore: a visitor buys with a coupon, gets an account and reads the boo
   expect(forged.status()).toBe(400);
   await visitor.close();
 });
+
+test("Bookstore: a series package sells its books together and opens all of them", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const up = async (name: string, mimeType: string, buffer: Buffer) =>
+    (
+      await (
+        await page.request.post("/api/academy", {
+          headers: { Origin: base, "X-Academy": "1" },
+          multipart: { file: { name, mimeType, buffer } },
+        })
+      ).json()
+    ).fileId;
+  const ids: string[] = [];
+  for (const [n, title] of ["Student Book", "Workbook"].entries()) {
+    const file = await up(
+      "b.html",
+      "text/html",
+      Buffer.from("<!doctype html><h1>" + title + "</h1>"),
+    );
+    await act(page, {
+      action: "saveBook",
+      title: "QA " + title,
+      file,
+      amount: "10",
+      currency: "USD",
+      bookSeries: "Quran Arabic test",
+      position: String(n + 1),
+    });
+    const d = await (await page.request.get("/api/academy")).json();
+    ids.push(d.rows.find((r: any) => r.title === "QA " + title).id);
+  }
+  await act(
+    page,
+    { action: "saveBook", title: "QA alone", pack: [ids[0]], amount: "5" },
+    400,
+  );
+  await act(page, {
+    action: "saveBook",
+    title: "QA whole series",
+    pack: ids,
+    amount: "15",
+    currency: "USD",
+    bookSeries: "Quran Arabic test",
+    video: "https://muse.ai/v/AbCd123-intro",
+  });
+  const all = await (await page.request.get("/api/academy")).json();
+  const pack = all.rows.find((r: any) => r.title === "QA whole series");
+  expect(pack.format).toBe("pack");
+  const visitor = await browser.newPage({ baseURL: base });
+  await visitor.goto("/ar/bookstore/" + pack.id);
+  await expect(visitor.locator(".pack-note").first()).toContainText("20");
+  await expect(visitor.locator(".related .mini-book")).toHaveCount(2);
+  await expect(visitor.locator(".video-frame iframe")).toHaveAttribute(
+    "src",
+    "https://muse.ai/embed/AbCd123",
+  );
+  await visitor.goto("/ar/bookstore/" + ids[1]);
+  await expect(visitor.locator(".pack-offer")).toContainText("QA whole series");
+  // A package and one of its books cannot share a cart.
+  const clash = await visitor.request.post("/api/store", {
+    headers: { Origin: base, "X-Academy": "1" },
+    data: { action: "quote", items: [pack.id, ids[0]] },
+  });
+  expect(clash.status()).toBe(409);
+  await visitor.goto("/bookstore/" + pack.id);
+  await visitor.locator("[data-add]").first().click();
+  await visitor.goto("/bookstore/cart");
+  await expect(visitor.locator("#totals")).toContainText("15 USD");
+  await visitor.locator('[name="name"]').fill("Pack Buyer");
+  await visitor.locator('[name="email"]').fill("pack@example.test");
+  await visitor.locator("#pay").click();
+  await expect(visitor).toHaveURL(/bookstore\/order\//);
+  const order = visitor.url().match(/order\/([0-9a-f-]{36})/)![1];
+  await act(page, { action: "status", id: order, status: "Approved" });
+  const mine = await (await visitor.request.get("/api/academy")).json();
+  for (const id of ids)
+    expect(mine.rows.find((r: any) => r.id === id).file).toBeTruthy();
+  await visitor.close();
+});

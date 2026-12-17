@@ -1484,6 +1484,24 @@ const ar: Record<string, string> = {
   "The lesson description is longer than 5000 characters":
     "وصف الدرس أطول من 5000 حرف",
   "Attach up to 20 files": "أرفق 20 ملفاً على الأكثر",
+  // Store series packages
+  "A single book": "كتاب واحد",
+  "One book with its own file or link": "كتاب له ملفه أو رابطه",
+  "Series package": "باقة السلسلة",
+  "Several books sold together at a lower price": "عدة كتب تُباع معًا بسعر أقل",
+  "Order in the series": "الترتيب داخل السلسلة",
+  "Books in the package": "كتب الباقة",
+  "Add at least two books first.": "أضف كتابين على الأقل أولًا.",
+  books: "كتب",
+  "Price apart": "سعرها منفردة",
+  "Showing books of this series": "تظهر كتب هذه السلسلة",
+  "Preview video (optional)": "فيديو تعريفي (اختياري)",
+  "Use the link of one video (muse.ai/v/…, YouTube or Vimeo). Collection links cannot be shown.":
+    "استخدم رابط فيديو واحد (muse.ai/v/… أو يوتيوب أو فيميو). روابط المجموعات لا يمكن عرضها.",
+  "A package holds up to 20 books": "الباقة تضم 20 كتابًا على الأكثر",
+  "A package cannot contain a package": "لا يمكن وضع باقة داخل باقة",
+  "A package cannot contain itself": "لا يمكن أن تحتوي الباقة على نفسها",
+  "Choose at least two books for the package": "اختر كتابين على الأقل للباقة",
 };
 
 export function translate(lang: Lang, text: string) {
