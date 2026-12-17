@@ -1,3 +1,8 @@
+# Verification · 17 December 2026 · production preparation
+- Playwright suite on commit 32c22fe: 14 of 14 passed in 1.2 minutes.
+- Local build without `VERCEL_ENV=production` and hosted preview koqgm4fxe both send `X-Robots-Tag: noindex, nofollow`; production builds send none, so the public site can be indexed there. Not verified on a production deployment yet; none has been made.
+- Vercel production variables are set (see docs/academy/launch.md). No production deployment, domain or DNS change was made.
+
 # Verification · 17 December 2026 · full course on the hosted preview
 - Hosted preview (commit cb6c875, `noor-academy`), English interface: the administrator built «Live check 14:30» in the course builder with a unit and a lesson, enrolled Demo Learner on publication and published it; Demo Teacher saw the course, scheduled a class for the next day and created a timed-free multiple-choice quiz; Demo Learner at 390 px width saw the class and the quiz without its key, answered and was graded 100 automatically; the administrator's learner profile, loaded through the paged list, showed the quiz with 100/100; the parent saw the new course and the grade, with the quiz questions withheld. No page errors.
 - Database: the course, enrollment, lesson, session, quiz, quiz-key and submission are in `academy_records`; the four notices and four audit entries of the run are in `academy_events`.
