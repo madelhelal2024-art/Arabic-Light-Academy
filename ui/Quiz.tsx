@@ -4,7 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import type { Question, Row } from "../lib/domain";
 import { useT } from "./i18n";
 
-type Kind =
+export type Kind =
   | "single"
   | "multiple"
   | "truefalse"
@@ -42,7 +42,7 @@ const lines = (v: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-function blank(type: Kind): EditableQuestion {
+export function blank(type: Kind): EditableQuestion {
   if (type === "matching")
     return {
       type,
@@ -130,11 +130,14 @@ export function QuizAuthor({
   onChange,
   settings = true,
   quiz,
+  single = false,
 }: {
   items: EditableQuestion[];
   onChange: (next: EditableQuestion[]) => void;
   settings?: boolean;
   quiz?: Row;
+  // One question edited on its own, as in the question bank.
+  single?: boolean;
 }) {
   const t = useT();
   const [next, choose] = useState<Kind>("truefalse");
@@ -219,17 +222,19 @@ export function QuizAuthor({
           </label>
         </div>
       )}
-      <small>
-        {items.length
-          ? t("The server grades every question except written answers.") +
-            " · " +
-            total +
-            " " +
-            t("points")
-          : t(
-              "Leave this as a written response for manual grading, or add questions.",
-            )}
-      </small>
+      {!single && (
+        <small>
+          {items.length
+            ? t("The server grades every question except written answers.") +
+              " · " +
+              total +
+              " " +
+              t("points")
+            : t(
+                "Leave this as a written response for manual grading, or add questions.",
+              )}
+        </small>
+      )}
       {items.map((q, i) => {
         const type = q.type ?? "single";
         const correctList = Array.isArray(q.correct) ? q.correct : [];
@@ -515,17 +520,19 @@ export function QuizAuthor({
                 onChange={(e) => update(i, { points: Number(e.target.value) })}
               />
             </label>
-            <button
-              type="button"
-              onClick={() => onChange(items.filter((_, j) => i !== j))}
-            >
-              <Trash2 />
-              {t("Remove question")}
-            </button>
+            {!single && (
+              <button
+                type="button"
+                onClick={() => onChange(items.filter((_, j) => i !== j))}
+              >
+                <Trash2 />
+                {t("Remove question")}
+              </button>
+            )}
           </fieldset>
         );
       })}
-      {items.length < 50 && (
+      {!single && items.length < 50 && (
         <div className="row">
           <button
             type="button"

@@ -3,6 +3,7 @@ import { load, identify, limit, errorResponse } from "../../../lib/server";
 import { check } from "../../../lib/domain";
 import { courseAI } from "../../../lib/ai";
 import { writeArticle } from "../../../lib/article";
+import { generateQuestions } from "../../../lib/questionsAI";
 export const dynamic = "force-dynamic";
 // A full course outline or a two-language article can take a few minutes.
 export const maxDuration = 300;
@@ -34,7 +35,11 @@ export async function POST(req: NextRequest) {
     limit("ai:" + u.id, 6);
     limit("ai-hour:" + u.id, 40, 3600000);
     return Response.json(
-      await (p.task === "article" ? writeArticle(u, p) : courseAI(u, p)),
+      await (p.task === "article"
+        ? writeArticle(u, p)
+        : p.task === "questions"
+          ? generateQuestions(u, p)
+          : courseAI(u, p)),
       {
         headers: { "Cache-Control": "private, no-store" },
       },

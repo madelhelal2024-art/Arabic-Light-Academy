@@ -46,6 +46,7 @@ import {
 import { api } from "./api";
 import CourseBuilder, { Outline } from "./CourseBuilder";
 import CourseGallery from "./CourseGallery";
+import QuestionBank from "./QuestionBank";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -99,7 +100,11 @@ const nav: Record<Role, Section[]> = {
       Layers3,
       ["Enrollments", "Class schedule", "Attendance", "Evaluations"],
     ],
-    ["Assessment", ClipboardCheck, ["Assignments", "Quizzes", "Submissions"]],
+    [
+      "Assessment",
+      ClipboardCheck,
+      ["Assignments", "Quizzes", "Question bank", "Submissions"],
+    ],
     [
       "Communication",
       MessageSquare,
@@ -354,7 +359,7 @@ function Form({
   action: string;
   record?: Row;
   data: Data;
-  send: (p: any) => Promise<void>;
+  send: (p: any) => Promise<unknown>;
   busy: boolean;
   role?: string;
 }) {
@@ -1128,15 +1133,16 @@ export default function Portal({
       wait(false);
     }
   }
-  async function send(p?: any) {
-    if (busy) return;
+  // Resolves true once the change is saved, false when it was refused.
+  async function send(p?: any): Promise<boolean> {
+    if (busy) return false;
     wait(true);
     err("");
     try {
       const data = await api(p);
       if (p?.action === "logout") {
         location.assign("/login");
-        return;
+        return true;
       }
       update(data);
       if (p?.action === "buildCourse") {
@@ -1148,8 +1154,10 @@ export default function Portal({
         limit("");
       }
       dialog("");
+      return true;
     } catch (e: any) {
       err(tx(e.message));
+      return false;
     } finally {
       wait(false);
     }
@@ -2099,6 +2107,8 @@ export default function Portal({
                   })}
                 </div>
               </div>
+            ) : page === "Question bank" && admin ? (
+              <QuestionBank rows={rows} busy={busy} send={send} />
             ) : page === "Courses" && staff ? (
               <CourseGallery
                 rows={rows}

@@ -16,7 +16,7 @@ export default function Member({
   admin: boolean;
   rows: Row[];
   show: (r: Row) => void;
-  send: (data: any) => Promise<void>;
+  send: (data: any) => Promise<unknown>;
   busy: boolean;
   message?: () => void;
 }) {

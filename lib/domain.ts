@@ -16,6 +16,7 @@ import {
   type Question,
 } from "./assessment.ts";
 export type { Question } from "./assessment.ts";
+import { cleanItems, type BankItem } from "./bank.ts";
 export type Row = {
   id: string;
   kind: string;
@@ -80,6 +81,8 @@ export type Row = {
   seoTitle?: string;
   seoDescription?: string;
   keywords?: string;
+  // Question bank rows: the bank's questions, keys included (staff only).
+  bankItems?: BankItem[];
   sourceId?: number;
   required?: boolean;
   needsReview?: boolean;
@@ -885,6 +888,27 @@ export function operate(s: State, u: User, p: any) {
         student: p.student,
       });
     }
+    return;
+  }
+  if (p.action === "saveBank") {
+    check(admin);
+    const old = p.id ? find(p.id, "bank") : undefined;
+    check(
+      !old || p.updated === old.updated,
+      "Bank changed. Refresh before editing.",
+      409,
+    );
+    const fields = {
+      title: title(),
+      body: str(p.body, 2000),
+      program: choice(p.program, programs),
+      level: str(p.level, 90),
+      status: choice(p.status || "Active", ["Active", "Archived"]),
+    };
+    const bankItems =
+      p.items === undefined ? old?.bankItems || [] : cleanItems(p.items);
+    if (old) patch(old, { ...fields, bankItems });
+    else add("bank", fields.title, fields.status, { ...fields, bankItems });
     return;
   }
   if (p.action === "rename") {

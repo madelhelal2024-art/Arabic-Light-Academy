@@ -772,7 +772,7 @@ export default function CourseBuilder({
   me: string;
   admin: boolean;
   busy: boolean;
-  send: (p: any) => Promise<void>;
+  send: (p: any) => Promise<unknown>;
   cancel: () => void;
 }) {
   const t = useT();

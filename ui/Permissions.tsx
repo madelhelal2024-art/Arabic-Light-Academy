@@ -6,7 +6,7 @@ import { LockKeyhole, Save } from "lucide-react";
 type Props = {
   role: keyof typeof controls;
   rule?: Row;
-  send: (data: any) => Promise<void>;
+  send: (data: any) => Promise<unknown>;
   busy: boolean;
 };
 export default function Permissions({ role, rule, send, busy }: Props) {

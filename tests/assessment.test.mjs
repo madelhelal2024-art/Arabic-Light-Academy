@@ -546,3 +546,79 @@ test("Article text is escaped, links stay inside the academy, and one language f
   assert.equal(a.title, "الحروف في البيت");
   assert.equal(a.faq.length, 1);
 });
+
+test("Question banks: admin only, hidden from teachers and learners, every question checked", async () => {
+  const w = world();
+  const items = [
+    { type: "single", prompt: "جمع كتاب؟", options: ["كتب", "كاتب", "مكتبة"], correct: 0, difficulty: "Easy", bloom: "Remember", tags: "مفردات, جمع", explanation: "كتب جمع تكسير." },
+    { type: "truefalse", prompt: "الشمس كوكب", correct: 1, points: 2 },
+    { type: "fill", prompt: "أنا ___ طالب", accepted: [["أيضًا", "ايضا"]], passage: "نص قصير" },
+    { type: "matching", prompt: "صل", pairs: [{ left: "قلم", right: "pen" }, { left: "باب", right: "door" }] },
+  ];
+  const base = { action: "saveBank", title: "Unit one", program: "Arabic Language", items };
+  assert.throws(() => w.run(w.teacher, base));
+  assert.throws(() => w.run(w.student, base));
+  w.run(w.admin, base);
+  const bank = w.s.rows.find((r) => r.kind === "bank");
+  assert.equal(bank.bankItems.length, 4);
+  assert.deepEqual(bank.bankItems[0].tags, ["مفردات", "جمع"]);
+  assert.equal(bank.bankItems[0].difficulty, "Easy");
+  assert.equal(bank.bankItems[2].passage, "نص قصير");
+  assert.ok(bank.bankItems.every((q) => /^[a-z0-9-]{8,40}$/i.test(q.id)));
+  // Banks hold keys, so nobody but administrators reads them.
+  for (const u of [w.teacher, w.other, w.student])
+    assert.ok(!view(w.s, u).rows.some((r) => r.kind === "bank"));
+  // A broken question is refused with its number; nothing changes.
+  assert.throws(
+    () => w.run(w.admin, { ...base, id: bank.id, updated: bank.updated, items: [...items, { type: "single", prompt: "x", options: ["a", "a"], correct: 0 }] }),
+    /Question 5/,
+  );
+  assert.equal(w.s.rows.find((r) => r.kind === "bank").bankItems.length, 4);
+  // Editing the bank details keeps its questions.
+  w.run(w.admin, { action: "saveBank", id: bank.id, updated: bank.updated, title: "Unit 1", program: "Arabic Language", status: "Archived" });
+  const after = w.s.rows.find((r) => r.kind === "bank");
+  assert.equal(after.title, "Unit 1");
+  assert.equal(after.status, "Archived");
+  assert.equal(after.bankItems.length, 4);
+  assert.throws(() => w.run(w.admin, { action: "saveBank", id: bank.id, updated: "stale", title: "x", program: "Arabic Language" }), /changed/);
+});
+
+test("Bank CSV round trip, exam papers and AI question checks", async () => {
+  const { toCsv, fromCsv, examPaper, scaleMarks } = await import("../ui/bankTools.ts");
+  const { cleanItems } = await import("../lib/bank.ts");
+  const { toBankItems } = await import("../lib/questionsAI.ts");
+  const items = cleanItems([
+    { type: "single", prompt: "=SUM(1,2) جمع \"كتاب\"؟", options: ["كتب", "كاتب, x"], correct: 0, tags: ["a"], explanation: "سطر\nثان" },
+    { type: "multiple", prompt: "اختر", options: ["a", "b", "c"], correct: [0, 2] },
+    { type: "truefalse", prompt: "صح؟", correct: 0 },
+    { type: "short", prompt: "مفرد أقلام", accepted: ["قلم", "قلمٌ"] },
+    { type: "fill", prompt: "أنا ___ و ___", accepted: [["a"], ["b", "c"]] },
+    { type: "matching", prompt: "صل", pairs: [{ left: "x", right: "1 = 2" }, { left: "y", right: "z" }] },
+    { type: "ordering", prompt: "رتب", items: ["1", "2", "3"] },
+    { type: "essay", prompt: "اكتب فقرة" },
+  ]);
+  const csv = toCsv(items);
+  assert.ok(csv.startsWith("\uFEFF"));
+  assert.ok(csv.includes("'=SUM"), "formulas are neutralised");
+  const back = cleanItems(fromCsv(csv));
+  const strip = (q) => ({ ...q, id: "" });
+  assert.deepEqual(back.map(strip), items.map(strip));
+  assert.deepEqual(scaleMarks([1, 1, 2], 20), [5, 5, 10]);
+  const html = examPaper(items, {
+    title: "Test <b>", school: "S", subject: "", grade: "", date: "", duration: "", total: 40, versions: 2,
+    shuffleQuestions: true, shuffleAnswers: true, answerKey: true, bubbleSheet: true, hints: false,
+    template: "formal", accent: "red;}", dir: "rtl", labels: { version: "نموذج", key: "نموذج الإجابة", sheet: "ورقة الإجابة" },
+  }, 42);
+  assert.ok(!html.includes("Test <b>") && html.includes("Test &lt;b&gt;"));
+  assert.equal((html.match(/class="page key"/g) || []).length, 2);
+  assert.equal((html.match(/class="page bubbles"/g) || []).length, 2);
+  assert.ok(html.includes("#a45327"), "an unsafe colour falls back to the brand colour");
+  const ai = toBankItems({ questions: [
+    { type: "single", prompt: "ok?", options: ["a", "b"], correct_index: 1, correct_indexes: [], accepted: [], blanks: [], explanation: "", hint: "", difficulty: "Easy", bloom: "Remember" },
+    { type: "single", prompt: "bad", options: ["a", "a"], correct_index: 0, correct_indexes: [], accepted: [], blanks: [], explanation: "", hint: "", difficulty: "Easy", bloom: "Remember" },
+    { type: "fill", prompt: "no blank", options: [], correct_index: -1, correct_indexes: [], accepted: [], blanks: [["x"]], explanation: "", hint: "", difficulty: "Hard", bloom: "Apply" },
+  ] }, ["tag"]);
+  assert.equal(ai.length, 1);
+  assert.equal(ai[0].correct, 1);
+  assert.deepEqual(ai[0].tags, ["tag"]);
+});

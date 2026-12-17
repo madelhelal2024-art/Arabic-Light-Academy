@@ -1043,3 +1043,48 @@ test("Administrators draft a blog article with the assistant and publish it", as
   expect(html).toContain("BlogPosting");
   expect(html).not.toContain("google-adsense-account");
 });
+
+test("Question bank: build a bank, generate questions and turn them into a quiz", async ({
+  page,
+}) => {
+  await sign(page, "admin");
+  await page.goto("/lms/admin#Question%20bank");
+  await page.getByRole("button", { name: "Create a new bank" }).first().click();
+  await page.locator("input[name=title]").fill("Greetings bank");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const card = page.locator(".bank-card").filter({ hasText: "Greetings bank" });
+  await card.getByRole("button", { name: "Add question" }).click();
+  await page
+    .locator(".question textarea")
+    .first()
+    .fill("What does صباح الخير mean?");
+  const options = page.locator(".question input[maxlength='240']");
+  await options.nth(0).fill("Good morning");
+  await options.nth(1).fill("Good night");
+  await page.locator(".question select").last().selectOption("0");
+  await page.getByRole("button", { name: "Save question" }).click();
+  await expect(page.locator(".question-card")).toHaveCount(1);
+  await page.getByRole("button", { name: "Generate with AI" }).click();
+  await page.getByRole("button", { name: "Generate questions" }).click();
+  await page.getByRole("button", { name: /Add to bank/ }).click();
+  await expect(page.locator(".question-card")).toHaveCount(5);
+  const boxes = page.locator(".question-card input[type=checkbox]");
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  await page.getByRole("button", { name: "Create a quiz from these" }).click();
+  await page.locator("select[name=course]").selectOption({ index: 1 });
+  await page.locator("input[name=title]").fill("Bank quiz");
+  await page.getByRole("button", { name: "Create quiz" }).click();
+  await expect(page.locator(".question-card")).toHaveCount(5);
+  const data = await (await page.request.get("/api/academy")).json();
+  const quiz = data.rows.find(
+    (r: any) => r.kind === "quiz" && r.title === "Bank quiz",
+  );
+  expect(quiz.questions).toHaveLength(2);
+  expect(
+    data.rows.some((r: any) => r.kind === "quiz-key" && r.ref === quiz.id),
+  ).toBe(true);
+  await sign(page, "teacher");
+  const seen = await (await page.request.get("/api/academy")).json();
+  expect(seen.rows.some((r: any) => r.kind === "bank")).toBe(false);
+});

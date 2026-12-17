@@ -1782,3 +1782,243 @@ canvas {
     grid-template-columns: 1fr;
   }
 }
+/* ——— Question bank ——— */
+.question-bank h2,
+.question-bank h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+.bank-head small {
+  color: var(--muted);
+}
+button.success {
+  background: #12a15f;
+  border-color: transparent;
+  color: white;
+}
+button.success:hover {
+  background: #0e8a50;
+  color: white;
+}
+.stat-row div.stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: white;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.bank-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 16px;
+}
+.bank-card {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: white;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+.bank-card:hover {
+  box-shadow: 0 12px 26px #22334a14;
+  transform: translateY(-2px);
+}
+.bank-card h3 {
+  font-size: 15px;
+}
+.bank-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.bank-card .tag svg {
+  width: 13px;
+  margin-inline-end: 4px;
+}
+.bank-card .actions {
+  border-top: 1px solid #f0f2f4;
+  padding-top: 10px;
+}
+.bank-card footer {
+  border-top: 1px solid #f0f2f4;
+  padding-top: 8px;
+  color: var(--muted);
+}
+.bank-card footer svg {
+  width: 13px;
+}
+.bank-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.bank-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  align-items: start;
+}
+.question-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+.question-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: white;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+.question-card h3 {
+  font-size: 17px;
+  justify-content: center;
+  text-align: center;
+}
+.question-card .num {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: white;
+  font-weight: 700;
+}
+.question-card .icon {
+  height: 34px;
+  width: 34px;
+}
+.opts {
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+.opts li {
+  padding: 2px 0;
+}
+.opts li.right {
+  color: #10785b;
+  font-weight: 700;
+}
+.opts li.right::after {
+  content: " ✓";
+}
+.tag.level-Easy,
+.levels .level-Easy {
+  background: #e3f6ef;
+  color: #10785b;
+}
+.tag.level-Medium,
+.levels .level-Medium {
+  background: #fdf1dc;
+  color: #99501b;
+}
+.tag.level-Hard,
+.levels .level-Hard {
+  background: #fdecec;
+  color: #b03a2e;
+}
+.passage {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed #d7a887;
+  background: #fffaf6;
+  white-space: pre-line;
+  font-size: 13px;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 1fr 90px 26px;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.bar i {
+  height: 7px;
+  border-radius: 7px;
+  background: linear-gradient(
+    to var(--end, right),
+    var(--accent) var(--w),
+    #eef0f3 var(--w)
+  );
+}
+html[dir="rtl"] .bar i {
+  --end: left;
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+.levels div {
+  border-radius: 12px;
+  padding: 10px 4px;
+}
+.levels b {
+  display: block;
+  font-size: 20px;
+}
+.type-group {
+  display: grid;
+  gap: 8px;
+}
+.type-group > small {
+  font-weight: 700;
+  color: var(--accent);
+}
+.type-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.type-cards button,
+.design-card {
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 14px;
+  text-align: start;
+}
+.type-cards small,
+.design-card small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.levels-pick button {
+  flex: 1;
+}
+.preview-card b {
+  font-size: 15px;
+}
+.import-list {
+  max-height: 320px;
+  overflow: auto;
+}
+.factory-item {
+  flex-direction: row;
+  align-items: flex-start;
+  cursor: pointer;
+}
+@media (max-width: 1000px) {
+  .bank-body {
+    grid-template-columns: 1fr;
+  }
+}
