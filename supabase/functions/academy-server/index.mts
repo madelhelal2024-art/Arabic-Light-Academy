@@ -2,7 +2,7 @@
 // The verify key is public. The private signing key lives on Vercel Preview.
 import {createClient} from 'npm:@supabase/supabase-js@2.120.1'
 const bytes=(v:string)=>Uint8Array.from(atob(v),c=>c.charCodeAt(0))
-const key=await crypto.subtle.importKey('spki',bytes('MCowBQYDK2VwAyEAMDuvHXP2D00Z09mRmmiXtIjInGpfpm6wnOJARXHOIaU='),{name:'Ed25519'},false,['verify'])
+const key=await crypto.subtle.importKey('spki',bytes('MCowBQYDK2VwAyEA3Qcse5oVllArRvpb6MkZFx0ILbcJDJd5BWt6OO0UOss='),{name:'Ed25519'},false,['verify'])
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}})
 const deny=(status=403)=>new Response(null,{status})
 Deno.serve(async req=>{
