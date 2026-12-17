@@ -198,7 +198,10 @@
           "–" +
           max +
           " " +
-          t("hours/month", "ساعة شهريًا") +
+          // Arabic counts 3–10 with a plural noun, 11 and up with a singular.
+          (max <= 10
+            ? t("hours/month", "ساعات شهريًا")
+            : t("hours/month", "ساعة شهريًا")) +
           " · $" +
           rates[i] +
           '</p><div class="price"><span></span> <small>' +

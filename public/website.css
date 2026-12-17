@@ -621,3 +621,10 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
   border-radius: 18px;
   aspect-ratio: 4 / 3;
 }
+/* Home: room between the hero and the about summary */
+.ala-about-compact {
+  padding: 48px 0 24px;
+}
+.ala-about-compact .heading .btn {
+  margin-top: 16px;
+}

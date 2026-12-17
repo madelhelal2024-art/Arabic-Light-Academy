@@ -200,7 +200,7 @@
   },
   "templates": {
     "home-0": {
-      "html": "<div class=\"ala-hero\"><div class=\"wrap ala-hero-grid\"><div><div class=\"crumb\"><a href=\"__L0__\">__T0__</a> __T1__</div><span class=\"eyebrow\">__T2__</span><h1>__T3__ <span class=\"accent\">__T4__</span></h1><p class=\"lead\">__T5__</p><div class=\"actions\"><a class=\"btn\" href=\"__L1__\">__T6__</a><a class=\"btn secondary\" href=\"__L2__\">__T7__</a></div></div><div class=\"ala-hero-art\"><img alt=\"__A0__\" fetchpriority=\"high\" src=\"__I0__\"/></div></div></div>",
+      "html": "<div class=\"ala-hero\"><div class=\"wrap ala-hero-grid\"><div><span class=\"eyebrow\">__T2__</span><h1>__T3__ <span class=\"accent\">__T4__</span></h1><p class=\"lead\">__T5__</p><div class=\"actions\"><a class=\"btn\" href=\"__L1__\">__T6__</a><a class=\"btn secondary\" href=\"__L2__\">__T7__</a></div></div><div class=\"ala-hero-art\"><img alt=\"__A0__\" fetchpriority=\"high\" src=\"__I0__\"/></div></div></div>",
       "texts": [
         "Home",
         "› Arabic Light Academy",
@@ -279,8 +279,8 @@
     "home-3": {
       "html": "<div class=\"ref-benefits\"><div class=\"wrap\"><div><svg aria-hidden=\"true\" class=\"line-icon\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" viewbox=\"0 0 24 24\"><circle cx=\"9\" cy=\"7\" r=\"3\"></circle><circle cx=\"19\" cy=\"8\" r=\"3\"></circle><path d=\"M2 21v-3a7 7 0 0 1 14 0v3M16 14a6 6 0 0 1 8 6\"></path></svg><strong>__T0__<br/>__T1__</strong></div><div><svg aria-hidden=\"true\" class=\"line-icon\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" viewbox=\"0 0 24 24\"><circle cx=\"12\" cy=\"6\" r=\"4\"></circle><path d=\"M4 22v-4a8 8 0 0 1 16 0v4M2 22h20\"></path></svg><strong>__T2__<br/>__T3__</strong></div><div><svg aria-hidden=\"true\" class=\"line-icon\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" viewbox=\"0 0 24 24\"><path d=\"m12 2 11 6-11 6L1 8Zm-11 11 11 6 11-6M1 18l11 6 11-6\"></path></svg><strong>__T4__<br/>__T5__</strong></div><div><svg aria-hidden=\"true\" class=\"line-icon\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" viewbox=\"0 0 24 24\"><rect height=\"17\" rx=\"3\" width=\"20\" x=\"2\" y=\"5\"></rect><path d=\"M2 10h20M7 2v6M17 2v6\"></path></svg><strong>__T6__<br/>__T7__</strong></div></div></div>",
       "texts": [
-        "One-to-one &",
-        "Small Groups",
+        "One-to-one",
+        "& Small Groups",
         "Male & Female",
         "Teachers",
         "Structured",
@@ -356,12 +356,12 @@
         "Arabic Light Academy",
         "A specialized online academy for non-native speakers to learn Arabic, the Qur’an and Islamic Studies.",
         "Take the Placement Test →",
-        "Request a Free Placement Test"
+        "View pricing"
       ],
       "links": [
         "/",
         "/placement",
-        "/placement"
+        "/pricing"
       ],
       "images": [
         "/v18/7.webp"
@@ -426,10 +426,10 @@
       "label": "Our Values"
     },
     "about-4": {
-      "html": "<div class=\"about-why\"><div class=\"about-why-photo\"><img alt=\"__A0__\" src=\"__I0__\"/></div><div class=\"about-why-copy\"><h2>__T0__<br/><span class=\"accent\">__T1__</span>?</h2><ul><li><span aria-hidden=\"true\">✓</span>__T2__</li><li><span aria-hidden=\"true\">✓</span>__T3__</li><li><span aria-hidden=\"true\">✓</span>__T4__</li><li><span aria-hidden=\"true\">✓</span>__T5__</li><li><span aria-hidden=\"true\">✓</span>__T6__</li><li><span aria-hidden=\"true\">✓</span>__T7__</li></ul></div></div>",
+      "html": "<div class=\"about-why\"><div class=\"about-why-photo\"><img alt=\"__A0__\" src=\"__I0__\"/></div><div class=\"about-why-copy\"><h2>__T0__<br/><span class=\"accent\">__T1__</span></h2><ul><li><span aria-hidden=\"true\">✓</span>__T2__</li><li><span aria-hidden=\"true\">✓</span>__T3__</li><li><span aria-hidden=\"true\">✓</span>__T4__</li><li><span aria-hidden=\"true\">✓</span>__T5__</li><li><span aria-hidden=\"true\">✓</span>__T6__</li><li><span aria-hidden=\"true\">✓</span>__T7__</li></ul></div></div>",
       "texts": [
         "Why Choose",
-        "Arabic Light Academy",
+        "Arabic Light Academy?",
         "Specialized in Arabic, the Qur’an, and Islamic studies",
         "For all ages and levels (Kids, Teens, and Adults)",
         "One-to-one and small group classes",
@@ -456,12 +456,12 @@
         "Learning Programs",
         "Learn Arabic, the Qur’an and Islamic Studies through structured, interactive and age-appropriate programs.",
         "Take the Placement Test →",
-        "Request a Free Placement Test"
+        "View pricing"
       ],
       "links": [
         "/",
         "/placement",
-        "/placement"
+        "/pricing"
       ],
       "images": [
         "/v18/10.webp"
@@ -548,12 +548,12 @@
         "Program",
         "A comprehensive, structured program for non-native speakers.",
         "Take the Placement Test →",
-        "Request a Free Placement Test"
+        "View pricing"
       ],
       "links": [
         "/",
         "/placement",
-        "/placement"
+        "/pricing"
       ],
       "images": [
         "/v18/11.webp"
@@ -1370,12 +1370,12 @@
         "and Apply Islam",
         "A structured program to build sound knowledge, sincere faith and practical worship in daily life.",
         "Take the Placement Test →",
-        "Request a Free Placement Test"
+        "View pricing"
       ],
       "links": [
         "/",
         "/placement?program=islamic",
-        "/placement?program=islamic"
+        "/pricing"
       ],
       "images": [
         "/v18/60.webp"
@@ -1536,10 +1536,10 @@
       "html": "<div class=\"course-hero\"><div class=\"course-hero-inner\"><div class=\"course-hero-copy\"><div class=\"crumb\"><a href=\"__L0__\">__T0__</a> › <a href=\"__L1__\">__T1__</a> __T2__</div><h1>__T3__ <span class=\"accent\">__T4__</span></h1><p>__T5__</p></div><div class=\"course-hero-art\"><img alt=\"__A0__\" decoding=\"async\" src=\"__I0__\"/></div></div></div>",
       "texts": [
         "⌂ Home",
-        "Courses",
+        "Our Programs",
         "› Qur’an & Tajweed Courses",
         "Qur’an & Tajweed",
-        "Courses",
+        "for All Ages",
         "Learn to read the Qur’an correctly, beautifully, and with understanding."
       ],
       "links": [
@@ -1700,12 +1700,12 @@
         "Your Learning Journey",
         "Choose the learning option that fits your goals, learning style and schedule.",
         "Take the Placement Test →",
-        "Request a Free Placement Test"
+        "Explore Our Courses"
       ],
       "links": [
         "/",
         "/placement",
-        "/placement"
+        "/programs"
       ],
       "images": [
         "/v18/75.webp"
@@ -1966,8 +1966,8 @@
         "Home",
         "› Our Methodology",
         "How we teach",
-        "Our Teaching",
-        "Methodology",
+        "Our Teaching Methodology",
+        "in Practice",
         "A structured, communicative approach that makes Arabic and Islamic learning meaningful at every age."
       ],
       "links": [
@@ -2028,7 +2028,7 @@
         "At-Takallum for Kids · phonics, stories, songs and activities.",
         "Explore program →",
         "Ages 13–17",
-        "Al-Arabiyyah Bayna Yadayk for Children · structured language learning.",
+        "Al-Arabiyyah Bayna Yadayk for Teens · structured language learning.",
         "Explore program →",
         "Adults",
         "Al-Arabiyyah Bayna Yadayk · practical communication and language development.",
@@ -2140,7 +2140,7 @@
         "DIGITAL BOOKSTORE",
         "Books for",
         "Every Learning Step",
-        "Interactive books and downloadable PDF resources."
+        "Digital books you read inside the platform with your account."
       ],
       "links": [],
       "images": [],
