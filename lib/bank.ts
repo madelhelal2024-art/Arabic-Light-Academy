@@ -32,6 +32,8 @@ export type BankItem = {
   passage: string;
   // A listening question's recording, as an HTTPS or site link.
   audio?: string;
+  // A picture shown with the question.
+  image?: string;
 };
 export const MAX_BANK_ITEMS = 1000;
 
@@ -44,7 +46,7 @@ const text = (v: unknown, max: number) => {
 const strings = (v: unknown) =>
   Array.isArray(v) ? v.map((x) => String(x ?? "").trim()) : [];
 
-// A recording kept by the academy (/api/files/…) or an HTTPS link.
+// A file kept by the academy (/api/files/…) or an HTTPS link.
 function audioLink(v: unknown) {
   if (typeof v === "string" && /^\/api\/files\/[a-z0-9-]{8,40}$/i.test(v))
     return v;
@@ -97,6 +99,7 @@ export function cleanItem(q: any): BankItem {
     hint: text(q.hint, 500),
     passage: text(q.passage, 6000),
     audio: audioLink(q.audio),
+    image: audioLink(q.image),
   };
 }
 export function cleanItems(list: unknown): BankItem[] {

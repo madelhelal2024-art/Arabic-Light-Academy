@@ -91,6 +91,7 @@ export const csvColumns = [
   "hint",
   "passage",
   "audio",
+  "image",
 ];
 const cell = (v: unknown) => {
   const s = String(v ?? "");
@@ -130,6 +131,7 @@ export function toCsv(items: BankItem[]) {
       q.hint,
       q.passage,
       q.audio || "",
+      q.image || "",
     ]
       .map(cell)
       .join(",");
@@ -192,6 +194,7 @@ export function fromCsv(text: string): any[] {
       hint: get(r, "hint"),
       passage: get(r, "passage"),
       audio: get(r, "audio"),
+      image: get(r, "image"),
     };
     const correct = get(r, "correct"),
       accepted = get(r, "accepted");
@@ -353,7 +356,10 @@ export function examPaper(items: BankItem[], s: PaperSettings, seed: number) {
           markOf.get(q.id) +
           " " +
           esc(L.marks) +
-          ")</em></div>";
+          ")</em></div>" +
+          (q.image && /^https:\/\//.test(q.image)
+            ? '<img class="qimg" src="' + esc(q.image) + '" alt="">'
+            : "");
         if (q.type === "single" || q.type === "multiple")
           html +=
             '<ol class="opts">' +
@@ -521,6 +527,7 @@ body{font:15px/1.7 Arial,Tahoma,sans-serif;color:#1f2933;margin:0;background:#ee
 .lines{height:110px;background:repeating-linear-gradient(transparent 0 26px,#c9ced6 26px 27px)}.lines.one{height:54px}
 .passage{border:1px dashed ${accent};border-radius:8px;padding:10px 12px;margin:0 0 12px;background:#fffaf6}
 .hint{font-size:12px;color:#666;margin:4px 0}
+.qimg{display:block;max-width:60%;max-height:180px;margin:6px auto;border-radius:6px}
 h2{color:${accent};font-size:18px}
 .key table,.bubbles table{width:100%;border-collapse:collapse}
 .key th,.key td,.bubbles th,.bubbles td{border:1px solid #d5d9df;padding:6px 8px;text-align:start;vertical-align:top}

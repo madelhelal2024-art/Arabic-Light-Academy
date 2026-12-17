@@ -1122,6 +1122,7 @@ const ar: Record<string, string> = {
   "Choose a PDF, PNG, JPEG, WebP, HTML or audio file":
     "اختر ملف PDF أو PNG أو JPEG أو WebP أو HTML أو ملفًا صوتيًا",
   "Audio link for a listening question": "رابط الصوت لسؤال الاستماع",
+  "Question image": "صورة السؤال",
 };
 
 export function translate(lang: Lang, text: string) {

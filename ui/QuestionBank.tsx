@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { tx } from "./i18n";
-import { ai } from "./api";
+import { ai, api } from "./api";
 import { QuizAuthor, blank, kindLabels, type Kind } from "./Quiz";
 import {
   toEditable,
@@ -73,6 +73,7 @@ const emptyMeta = (): Omit<BankItem, "type" | "prompt" | "points"> => ({
   hint: "",
   passage: "",
   audio: "",
+  image: "",
 });
 function download(name: string, text: string, mime: string) {
   const a = document.createElement("a");
@@ -719,6 +720,14 @@ function BankPage({
                       </button>
                     </div>
                   </div>
+                  {q.image && (
+                    <img
+                      className="question-image"
+                      src={q.image}
+                      alt=""
+                      loading="lazy"
+                    />
+                  )}
                   {q.audio && <audio controls preload="none" src={q.audio} />}
                   {q.passage && (
                     <p className="passage" dir="auto">
@@ -860,6 +869,7 @@ function QuestionEditor({
           hint: old.hint,
           passage: old.passage,
           audio: old.audio || "",
+          image: old.image || "",
         }
       : emptyMeta(),
   );
@@ -959,6 +969,37 @@ function QuestionEditor({
               />
             </label>
             {meta.audio && <audio controls preload="none" src={meta.audio} />}
+            <label>
+              {tx("Question image")} {tx("(optional)")}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={async (e) => {
+                  const chosen = e.target.files?.[0];
+                  if (!chosen) return;
+                  const form = new FormData();
+                  form.append("file", chosen);
+                  fail("");
+                  try {
+                    put({ image: "/api/files/" + (await api(form)).fileId });
+                  } catch (x: any) {
+                    fail(tx(x.message));
+                  }
+                }}
+              />
+            </label>
+            {meta.image && (
+              <div className="row">
+                <img className="question-image" src={meta.image} alt="" />
+                <button
+                  type="button"
+                  className="plain"
+                  onClick={() => put({ image: "" })}
+                >
+                  {tx("Remove image")}
+                </button>
+              </div>
+            )}
           </div>
           <div className="panel">
             <QuizAuthor
@@ -1544,7 +1585,12 @@ function PaperMaker({
                   ? [...pool].sort(() => Math.random() - 0.5).slice(0, s.count)
                   : pool;
                 const html = examPaper(
-                  take,
+                  take.map((q) => ({
+                    ...q,
+                    image: q.image
+                      ? new URL(q.image, location.origin).href
+                      : "",
+                  })),
                   {
                     ...s,
                     dir: rtl ? "rtl" : "ltr",
