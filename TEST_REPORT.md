@@ -1,3 +1,6 @@
+# Verification · 17 December 2026 · Playwright suite
+- `npx playwright test --trace off` with the preinstalled Chromium (`CHROMIUM_PATH`), local mode, production build of commit cb6c875: 14 of 14 passed in 1.4 minutes, including 72 portal menu destinations at desktop and phone widths. First full run of the suite since the Arabic interface, parent accounts, archive and paged administrator lists.
+
 # Verification · 17 December 2026 · email, password links and placement messages
 - New `lib/mail.ts` sends through Resend's HTTP API when `RESEND_API_KEY` and `EMAIL_FROM` are set; otherwise it logs recipient and subject only. Messages are Arabic then English, with user text escaped.
 - Password links: `passwordToken()` signs the account id, its epoch and an expiry with the session secret. `/forgot` sends a 60-minute link and gives the same answer whether or not the address has an account; rate limited per address and per IP. `/reset` spends the link by advancing the epoch and saving before Supabase Auth changes the password (`academy-server` action `password`), which also ends every open session. New accounts receive a 7-day link to choose their own password. Placement requests email `ADMIN_NOTIFICATION_EMAIL` and send the visitor a confirmation in the site language.
