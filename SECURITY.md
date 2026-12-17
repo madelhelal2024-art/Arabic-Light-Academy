@@ -12,3 +12,7 @@ Before rollout test concurrent approvals, expired sessions, revoked roster acces
 # Parent accounts · 17 December 2026
 - Only administrators link a parent to a student; links are records, not client claims. The server builds the parent's view from each linked child's own view, so a parent never sees more than the child, and drops messages, notices, notes, goals, tickets, files, attempts, quiz keys and quiz questions.
 - `operate()` refuses every action from a parent. RLS keeps the default deny for the role: a parent reads only their own profile directly.
+
+# Archive · 17 December 2026
+- `academy_archive` has RLS enabled with no policy: signed-in users cannot read it. Only the academy server reads it, through `academy_archive_read`, after `historyScope()` limits courses and learners. Archived rows are returned read-only and every write still goes through `operate()`, which cannot find them.
+- Before launch, enable leaked-password protection in Supabase Auth.
