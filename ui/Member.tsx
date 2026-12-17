@@ -35,12 +35,13 @@ export default function Member({
           )
         : c.teacher === person.id),
   );
-  const attendance = own.filter((x) => x.kind === "attendance"),
+  const attendance = own.filter((x) => x.kind === "attendance" && !x.archived),
     attempts = own.filter((x) => x.kind === "submission"),
     scored = attempts.filter((x) => x.score != null);
   const taught = rows.filter(
     (x) =>
       x.kind === "session" &&
+      !x.archived &&
       x.teacher === person.id &&
       x.status !== "Cancelled",
   );

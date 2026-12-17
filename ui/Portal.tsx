@@ -410,7 +410,12 @@ function Form({
         : action === "message"
           ? users.filter((x) => x.id !== data.me.id).map((x) => [x.id, x.name])
           : by("session")
-              .filter((x) => x.course === course && x.status !== "Cancelled")
+              .filter(
+                (x) =>
+                  x.course === course &&
+                  x.status !== "Cancelled" &&
+                  !x.archived,
+              )
               .map((x) => [x.id, x.title + " · " + dt(x.start)]),
   };
   const localDate = (t?: string) => {
@@ -760,8 +765,12 @@ export default function Portal({ initial }: { initial: Data }) {
     [error, err] = useState(""),
     [busy, wait] = useState(false),
     [loaded, mount] = useState(false),
-    [childId, pickChild] = useState("");
-  const { me, users, rows } = d,
+    [childId, pickChild] = useState(""),
+    [older, keepOlder] = useState<Row[]>([]),
+    [olderDone, finishOlder] = useState(false);
+  const { me, users } = d,
+    // Archived history loaded on request; kept apart so refreshes keep it.
+    rows = older.length ? [...d.rows, ...older] : d.rows,
     admin = me.role === "admin",
     teacher = me.role === "teacher",
     student = me.role === "student",
@@ -797,7 +806,7 @@ export default function Portal({ initial }: { initial: Data }) {
     course = (id?: string) => rows.find((x) => x.id === id)?.title || "";
   const today = loaded ? Date.now() : 0;
   const tests = by("submission"),
-    attend = by("attendance"),
+    attend = by("attendance").filter((r) => !r.archived),
     present = attend.filter((r) => r.status === "Present");
   const subscriptions = by("subscription").filter(
     (x) =>
@@ -981,6 +990,32 @@ export default function Portal({ initial }: { initial: Data }) {
     toggle(false);
     search("");
   }
+  // Load the next page of archived sessions and attendance, oldest first.
+  async function loadOlder() {
+    if (busy) return;
+    wait(true);
+    err("");
+    try {
+      const starts = older
+        .filter((x) => x.kind === "session")
+        .map((x) => x.start!)
+        .sort();
+      const { rows: page } = await api({
+        action: "history",
+        before: starts[0],
+      });
+      const sessions = page.filter((x: Row) => x.kind === "session");
+      keepOlder((o) => [
+        ...o,
+        ...page.filter((x: Row) => !o.some((y) => y.id === x.id)),
+      ]);
+      if (sessions.length < 200) finishOlder(true);
+    } catch (e: any) {
+      err(tx(e.message));
+    } finally {
+      wait(false);
+    }
+  }
   async function send(p?: any) {
     if (busy) return;
     wait(true);
@@ -1092,121 +1127,132 @@ export default function Portal({ initial }: { initial: Data }) {
               {tx("Open file")}
             </a>
           )}
-          {allowed(r.kind) &&
-            ((admin && ["course", "book"].includes(r.kind)) ||
-              (staff &&
-                [
-                  "lesson",
-                  "assignment",
-                  "quiz",
-                  "resource",
-                  "announcement",
-                  "session",
-                ].includes(r.kind))) && (
-              <button onClick={() => show("edit", r)}>
-                {tx("Edit details")}
-              </button>
-            )}
-          {r.kind === "session" &&
-            (student || teacher) &&
-            r.status === "Scheduled" &&
-            Date.parse(r.start!) > today &&
-            allowed(student ? "ticket" : "session") && (
-              <button onClick={() => show("requestTime", r)}>
-                {tx("Request new time")}
-              </button>
-            )}
-          {admin && r.mode === "Schedule request" && r.status === "New" && (
-            <div className="stack">
-              <p>
-                {tx("Approval moves this session for all enrolled learners.")}
-              </p>
-              <button
-                onClick={() =>
-                  send({ action: "reviewTime", id: r.id, approve: true })
-                }
-              >
-                {tx("Approve new time")}
-              </button>
-              <button
-                onClick={() =>
-                  send({ action: "reviewTime", id: r.id, approve: false })
-                }
-              >
-                {tx("Decline request")}
-              </button>
-            </div>
-          )}
-          {admin && r.mode !== "Schedule request" && statuses[r.kind] && (
-            <button onClick={() => show("status", r)}>
-              {tx("Update status")}
-            </button>
-          )}
-          {r.kind === "session" && staff && allowed("session") && (
-            <button onClick={() => show("reschedule", r)}>
-              {tx("Reschedule")}
-            </button>
-          )}
-          {r.kind === "quiz" &&
-            staff &&
-            allowed("quiz") &&
-            !tests.some((x) => x.ref === r.id) && (
-              <button onClick={() => show("editQuiz", r)}>
-                {translate(lang, "Edit questions")}
-              </button>
-            )}
-          {["assignment", "quiz"].includes(r.kind) &&
-            student &&
-            allowed("submission") &&
-            (delivered ? (
-              <b>{tx("Submitted")}</b>
-            ) : (
-              <button className="primary" onClick={() => show("submission", r)}>
-                {tx("Submit answer")}
-              </button>
-            ))}
-          {r.kind === "submission" && staff && allowed("grade") && (
-            <button className="primary" onClick={() => show("grade", r)}>
-              {tx("Grade")}
-            </button>
-          )}
-          {r.kind === "book" &&
-            student &&
-            allowed("order") &&
-            !r.file &&
-            !r.url &&
-            (by("order").some(
-              (x) => x.ref === r.id && x.status === "Pending",
-            ) ? (
-              <span>{tx("Awaiting approval")}</span>
-            ) : (
-              <button
-                className="primary"
-                onClick={() =>
-                  send({ action: "create", kind: "order", ref: r.id })
-                }
-              >
-                {tx("Request purchase · manual approval")}
-              </button>
-            ))}
-          {["message", "notice"].includes(r.kind) &&
-            r.ref === me.id &&
-            r.status === "Unread" && (
-              <button onClick={() => send({ action: "read", id: r.id })}>
-                {tx("Mark as read")}
-              </button>
-            )}
-          {((student &&
-            ["assignment", "quiz"].includes(r.kind) &&
-            !allowed("submission")) ||
-            (student &&
-              r.kind === "book" &&
-              !r.url &&
-              !r.file &&
-              !allowed("order"))) && (
-            <small>
-              {tx("This action is currently disabled by the academy.")}
-            </small>
+          {r.archived ? (
+            <small>{tx("Archived history · read-only")}</small>
+          ) : (
+            <>
+              {allowed(r.kind) &&
+                ((admin && ["course", "book"].includes(r.kind)) ||
+                  (staff &&
+                    [
+                      "lesson",
+                      "assignment",
+                      "quiz",
+                      "resource",
+                      "announcement",
+                      "session",
+                    ].includes(r.kind))) && (
+                  <button onClick={() => show("edit", r)}>
+                    {tx("Edit details")}
+                  </button>
+                )}
+              {r.kind === "session" &&
+                (student || teacher) &&
+                r.status === "Scheduled" &&
+                Date.parse(r.start!) > today &&
+                allowed(student ? "ticket" : "session") && (
+                  <button onClick={() => show("requestTime", r)}>
+                    {tx("Request new time")}
+                  </button>
+                )}
+              {admin && r.mode === "Schedule request" && r.status === "New" && (
+                <div className="stack">
+                  <p>
+                    {tx(
+                      "Approval moves this session for all enrolled learners.",
+                    )}
+                  </p>
+                  <button
+                    onClick={() =>
+                      send({ action: "reviewTime", id: r.id, approve: true })
+                    }
+                  >
+                    {tx("Approve new time")}
+                  </button>
+                  <button
+                    onClick={() =>
+                      send({ action: "reviewTime", id: r.id, approve: false })
+                    }
+                  >
+                    {tx("Decline request")}
+                  </button>
+                </div>
+              )}
+              {admin && r.mode !== "Schedule request" && statuses[r.kind] && (
+                <button onClick={() => show("status", r)}>
+                  {tx("Update status")}
+                </button>
+              )}
+              {r.kind === "session" && staff && allowed("session") && (
+                <button onClick={() => show("reschedule", r)}>
+                  {tx("Reschedule")}
+                </button>
+              )}
+              {r.kind === "quiz" &&
+                staff &&
+                allowed("quiz") &&
+                !tests.some((x) => x.ref === r.id) && (
+                  <button onClick={() => show("editQuiz", r)}>
+                    {translate(lang, "Edit questions")}
+                  </button>
+                )}
+              {["assignment", "quiz"].includes(r.kind) &&
+                student &&
+                allowed("submission") &&
+                (delivered ? (
+                  <b>{tx("Submitted")}</b>
+                ) : (
+                  <button
+                    className="primary"
+                    onClick={() => show("submission", r)}
+                  >
+                    {tx("Submit answer")}
+                  </button>
+                ))}
+              {r.kind === "submission" && staff && allowed("grade") && (
+                <button className="primary" onClick={() => show("grade", r)}>
+                  {tx("Grade")}
+                </button>
+              )}
+              {r.kind === "book" &&
+                student &&
+                allowed("order") &&
+                !r.file &&
+                !r.url &&
+                (by("order").some(
+                  (x) => x.ref === r.id && x.status === "Pending",
+                ) ? (
+                  <span>{tx("Awaiting approval")}</span>
+                ) : (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      send({ action: "create", kind: "order", ref: r.id })
+                    }
+                  >
+                    {tx("Request purchase · manual approval")}
+                  </button>
+                ))}
+              {["message", "notice"].includes(r.kind) &&
+                r.ref === me.id &&
+                r.status === "Unread" && (
+                  <button onClick={() => send({ action: "read", id: r.id })}>
+                    {tx("Mark as read")}
+                  </button>
+                )}
+              {((student &&
+                ["assignment", "quiz"].includes(r.kind) &&
+                !allowed("submission")) ||
+                (student &&
+                  r.kind === "book" &&
+                  !r.url &&
+                  !r.file &&
+                  !allowed("order"))) && (
+                <small>
+                  {tx("This action is currently disabled by the academy.")}
+                </small>
+              )}
+            </>
           )}
           {r.kind === "certificate" && (
             <button onClick={() => window.print()}>
@@ -1402,7 +1448,10 @@ export default function Portal({ initial }: { initial: Data }) {
                     {(
                       by("session")
                         .filter(
-                          (x) => x.teacher === t.id && x.status === status,
+                          (x) =>
+                            x.teacher === t.id &&
+                            x.status === status &&
+                            !x.archived,
                         )
                         .reduce(
                           (n, x) =>
@@ -1793,6 +1842,13 @@ export default function Portal({ initial }: { initial: Data }) {
               <small>
                 {tx("Home")} / {tr(page)}
               </small>
+              {["Attendance", "Class schedule"].includes(page) && (
+                <button disabled={busy || olderDone} onClick={loadOlder}>
+                  {olderDone
+                    ? tx("No older history")
+                    : tx("Show older history")}
+                </button>
+              )}
               {canAdd && building === undefined && (
                 <button
                   className="primary"

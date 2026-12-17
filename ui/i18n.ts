@@ -749,6 +749,9 @@ const ar: Record<string, string> = {
   "Use weekly intervals": "استخدم فترات أسبوعية",
   "Choose a date within the last 60 days or later":
     "اختر تاريخًا خلال آخر 60 يومًا أو بعد ذلك",
+  "Show older history": "عرض السجل الأقدم",
+  "No older history": "لا يوجد سجل أقدم",
+  "Archived history · read-only": "سجل مؤرشف · للاطلاع فقط",
   // parents
   "Following your children": "متابعة الأبناء",
   Parents: "أولياء الأمور",

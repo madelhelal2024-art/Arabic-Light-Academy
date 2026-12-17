@@ -73,6 +73,8 @@ export type Row = {
   present?: number;
   marked?: number;
   completedClasses?: number;
+  // Set on rows read from the archive; they are history and read-only.
+  archived?: boolean;
 };
 // Sessions that ended longer ago than this may move to the archive, so new or
 // moved sessions must start later than this to be checked for conflicts.
@@ -254,6 +256,33 @@ export function children(s: State, parentId: string): User[] {
       ),
     )
     .filter((x): x is User => !!x);
+}
+// Which archived sessions and attendance a person may read: courses they
+// teach, or courses they or their linked children were enrolled in, and only
+// those learners' attendance. Administrators read everything.
+export function historyScope(
+  s: State,
+  u: User,
+): { courses: string[]; learners: string[] | null } {
+  check(u?.enabled);
+  const course = (r: Row) => r.kind === "course";
+  if (u.role === "admin")
+    return { courses: s.rows.filter(course).map((r) => r.id), learners: null };
+  if (u.role === "teacher")
+    return {
+      courses: s.rows
+        .filter((r) => course(r) && r.teacher === u.id)
+        .map((r) => r.id),
+      learners: null,
+    };
+  const learners =
+    u.role === "student" ? [u.id] : children(s, u.id).map((c) => c.id);
+  const courses = new Set(
+    s.rows
+      .filter((r) => r.kind === "enrollment" && learners.includes(r.student!))
+      .map((r) => r.course!),
+  );
+  return { courses: [...courses], learners };
 }
 // What a parent sees is what each linked child sees, read-only, without the
 // child's private messages, notes, goals, support tickets or quiz questions.

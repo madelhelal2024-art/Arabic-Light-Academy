@@ -6,6 +6,7 @@ import {
   logout,
   identify,
   personal,
+  history,
   storeFile,
   limit,
   errorResponse,
@@ -19,6 +20,7 @@ import {
   operate,
   ensureAllowed,
   str,
+  historyScope,
 } from "../../../lib/domain";
 import { NextRequest } from "next/server";
 export const dynamic = "force-dynamic";
@@ -75,6 +77,11 @@ export async function POST(req: NextRequest) {
     }
     let u = await identify(s);
     check(u, "Sign in again", 401);
+    if (p.action === "history")
+      return Response.json(
+        { rows: await history(historyScope(s, u), p.before) },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     await personal(snapshot, u);
     let fileId = "";
     if (fileMode) {

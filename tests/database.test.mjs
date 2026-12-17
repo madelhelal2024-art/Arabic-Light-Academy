@@ -993,3 +993,163 @@ test("Old sessions and attendance move to the archive with running totals", asyn
     await db.close();
   }
 });
+
+test("Archived history is read within each person's scope, page by page", async () => {
+  const { baseline, delta } = await import("../lib/delta.ts");
+  const { historyScope } = await import("../lib/domain.ts");
+  const id = () => crypto.randomUUID();
+  const mk = (role, name) => ({
+    id: id(),
+    role,
+    name,
+    email: name + "@example.test",
+    enabled: true,
+    epoch: 1,
+  });
+  const admin = mk("admin", "a"),
+    teacher = mk("teacher", "t"),
+    other = mk("teacher", "o"),
+    kid = mk("student", "k"),
+    peer = mk("student", "p"),
+    loner = mk("student", "l"),
+    parent = mk("parent", "m");
+  const day = 864e5,
+    at = (d, m = 0) => new Date(Date.now() + d * day + m * 60e3).toISOString();
+  const c1 = record("course", "C1", "Published", admin.id, {
+      teacher: teacher.id,
+    }),
+    c2 = record("course", "C2", "Published", admin.id, { teacher: other.id });
+  const rows = [c1, c2];
+  for (const [c, st] of [
+    [c1, kid],
+    [c1, peer],
+    [c2, peer],
+  ])
+    rows.push(
+      record("enrollment", c.title, "Active", admin.id, {
+        course: c.id,
+        student: st.id,
+      }),
+    );
+  rows.push(
+    record("guardian", "k", "Active", admin.id, {
+      ref: parent.id,
+      student: kid.id,
+    }),
+  );
+  const sessions = [];
+  for (let i = 0; i < 5; i++) {
+    const ses = record("session", "Old " + i, "Completed", teacher.id, {
+      course: c1.id,
+      teacher: teacher.id,
+      start: at(-100 - i),
+      end: at(-100 - i, 45),
+    });
+    sessions.push(ses);
+    rows.push(ses);
+    for (const st of [kid, peer])
+      rows.push(
+        record("attendance", ses.title, "Present", teacher.id, {
+          course: c1.id,
+          ref: ses.id,
+          student: st.id,
+        }),
+      );
+  }
+  const s = {
+    version: 0,
+    users: [admin, teacher, other, kid, peer, loner, parent],
+    rows,
+  };
+
+  const scope = (u) => historyScope(s, u);
+  assert.deepEqual(scope(kid), { courses: [c1.id], learners: [kid.id] });
+  assert.deepEqual(scope(parent), { courses: [c1.id], learners: [kid.id] });
+  assert.deepEqual(scope(loner), { courses: [], learners: [loner.id] });
+  assert.deepEqual(scope(teacher), { courses: [c1.id], learners: null });
+  assert.deepEqual(scope(other), { courses: [c2.id], learners: null });
+  assert.equal(scope(admin).learners, null);
+  assert.deepEqual(scope(admin).courses.sort(), [c1.id, c2.id].sort());
+
+  const db = new PGlite();
+  try {
+    await db.exec(
+      "create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema storage;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated;create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);",
+    );
+    for (const file of readdirSync("supabase/migrations").sort())
+      await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
+    for (const u of s.users)
+      await db.query("insert into auth.users values ($1)", [u.id]);
+    await db.exec("set role service_role");
+    const q = async (sql, args = []) => (await db.query(sql, args)).rows;
+    await q("select public.academy_apply($1::jsonb)", [
+      JSON.stringify(delta(s, baseline({ version: 0, users: [], rows: [] }))),
+    ]);
+    assert.deepEqual(
+      (await q("select public.academy_archive_old(60) x"))[0].x,
+      {
+        sessions: 5,
+        attendance: 10,
+      },
+    );
+    const read = async (sc, before, limit) =>
+      (
+        await q("select public.academy_archive_read($1, $2, $3, $4) x", [
+          sc.courses,
+          sc.learners,
+          before ?? new Date().toISOString(),
+          limit,
+        ])
+      )[0].x;
+    const mine = await read(scope(kid), null, 200);
+    const mineSessions = mine.filter((r) => r.kind === "session");
+    assert.equal(mineSessions.length, 5);
+    assert.deepEqual(
+      mineSessions.map((r) => r.id),
+      sessions.map((r) => r.id),
+      "newest first",
+    );
+    const att = mine.filter((r) => r.kind === "attendance");
+    assert.equal(att.length, 5);
+    assert(
+      att.every((r) => r.student === kid.id),
+      "only the learner's own attendance",
+    );
+    assert.equal(
+      (await read(scope(parent), null, 200)).filter(
+        (r) => r.kind === "attendance",
+      ).length,
+      5,
+    );
+    assert.equal(
+      (await read(scope(teacher), null, 200)).filter(
+        (r) => r.kind === "attendance",
+      ).length,
+      10,
+    );
+    assert.equal((await read(scope(other), null, 200)).length, 0);
+    assert.equal((await read(scope(loner), null, 200)).length, 0);
+    // Paging: two at a time, each page older than the last.
+    const p1 = (await read(scope(kid), null, 2)).filter(
+      (r) => r.kind === "session",
+    );
+    const p2 = (await read(scope(kid), p1.at(-1).start, 2)).filter(
+      (r) => r.kind === "session",
+    );
+    assert.deepEqual(
+      [...p1, ...p2].map((r) => r.id),
+      sessions.slice(0, 4).map((r) => r.id),
+    );
+    await db.exec("reset role;set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+      kid.id,
+    ]);
+    await assert.rejects(() =>
+      db.query("select public.academy_archive_read($1, null, now(), 10)", [
+        [c1.id],
+      ]),
+    );
+  } finally {
+    await db.close();
+  }
+});

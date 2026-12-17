@@ -85,6 +85,25 @@ export async function personal(snapshot: Snapshot, u?: User | null) {
     snapshot.base?.rows.set(r.id, JSON.stringify(r));
   }
 }
+// One page of archived history within a scope the domain module decided.
+export async function history(
+  scope: { courses: string[]; learners: string[] | null },
+  olderThan?: unknown,
+) {
+  if (!hosted || !scope.courses.length) return [];
+  const before =
+    typeof olderThan === "string" && Number.isFinite(Date.parse(olderThan))
+      ? new Date(olderThan).toISOString()
+      : new Date().toISOString();
+  const rows = await gateway("history", {
+    courses: scope.courses,
+    learners: scope.learners,
+    older_than: before,
+    limit_count: 200,
+  });
+  check(Array.isArray(rows), "Database unavailable", 503);
+  return rows.map((r: any) => ({ ...r, archived: true }));
+}
 export async function save({ state, base }: Snapshot) {
   if (hosted) {
     // Send only what this request changed. The revision check stays global.
