@@ -1,4 +1,5 @@
 "use client";
+import { activeLocale, tx } from "./i18n";
 import { useState } from "react";
 import {
   ChevronLeft,
@@ -107,10 +108,13 @@ export default function Calendar({
   const title = day
     ? cursor.toDateString()
     : month
-      ? first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })
+      ? first.toLocaleDateString(activeLocale(), {
+          month: "long",
+          year: "numeric",
+        })
       : [start, days[6]]
           .map((d) =>
-            d.toLocaleDateString("en-GB", {
+            d.toLocaleDateString(activeLocale(), {
               day: "numeric",
               month: "short",
               year: "numeric",
@@ -135,7 +139,7 @@ export default function Calendar({
             dayKey(new Date(r.start!)).slice(0, 7))),
   );
   const time = (r: Row) =>
-    new Date(r.start!).toLocaleTimeString("en-GB", {
+    new Date(r.start!).toLocaleTimeString(activeLocale(), {
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -159,12 +163,12 @@ export default function Calendar({
           onClick={() => calendarExport(filtered)}
         >
           <Download />
-          Export schedule
+          {tx("Export schedule")}
         </button>
       </div>
       <small>
-        {Intl.DateTimeFormat().resolvedOptions().timeZone} · Calendar export
-        includes scheduled classes in this view.
+        {Intl.DateTimeFormat().resolvedOptions().timeZone}{" "}
+        {tx("· Calendar export includes scheduled classes in this view.")}
       </small>
       {mode === "List" ? (
         children
@@ -173,11 +177,14 @@ export default function Calendar({
           <div className="row between">
             <h2>{title}</h2>
             <div className="row tight">
-              <button aria-label="Previous period" onClick={() => step(-1)}>
+              <button
+                aria-label={tx("Previous period")}
+                onClick={() => step(-1)}
+              >
                 <ChevronLeft />
               </button>
-              <button onClick={() => select(new Date())}>Today</button>
-              <button aria-label="Next period" onClick={() => step(1)}>
+              <button onClick={() => select(new Date())}>{tx("Today")}</button>
+              <button aria-label={tx("Next period")} onClick={() => step(1)}>
                 <ChevronRight />
               </button>
             </div>
@@ -223,7 +230,7 @@ export default function Calendar({
           <div className="dayClasses">
             <h3>
               <CalendarDays />{" "}
-              {cursor.toLocaleDateString("en-GB", {
+              {cursor.toLocaleDateString(activeLocale(), {
                 weekday: "long",
                 month: "short",
                 day: "numeric",
@@ -238,7 +245,7 @@ export default function Calendar({
                 </button>
               ))
             ) : (
-              <p>No classes on this date</p>
+              <p>{tx("No classes on this date")}</p>
             )}
           </div>
         </>

@@ -1,4 +1,5 @@
 "use client";
+import { activeLocale, tx } from "./i18n";
 import { useState } from "react";
 import { UserRound, BookOpen, Mail } from "lucide-react";
 import type { Row, User } from "../lib/domain";
@@ -88,7 +89,7 @@ export default function Member({
         <UserRound />
         <strong>{person.name}</strong>
         <span className="tag">{person.role}</span>
-        <small>{person.enabled ? "Active" : "Disabled"}</small>
+        <small>{person.enabled ? tx("Active") : tx("Disabled")}</small>
       </div>
       {admin && (
         <>
@@ -101,7 +102,7 @@ export default function Member({
             }}
           >
             <label>
-              Display name
+              {tx("Display name")}
               <input
                 required
                 dir="auto"
@@ -114,7 +115,7 @@ export default function Member({
               className="primary"
               disabled={!title.trim() || title.trim() === person.name || busy}
             >
-              Save name
+              {tx("Save name")}
             </button>
           </form>
         </>
@@ -122,7 +123,7 @@ export default function Member({
       {message && (
         <button onClick={message}>
           <Mail />
-          Send message
+          {tx("Send message")}
         </button>
       )}
       {person.role !== "admin" && (
@@ -135,7 +136,9 @@ export default function Member({
               </div>
             ))}
           </div>
-          <h3>Courses · {courses.length}</h3>
+          <h3>
+            {tx("Courses ·")} {courses.length}
+          </h3>
           {admin && person.enabled && (
             <form
               className="row"
@@ -162,9 +165,9 @@ export default function Member({
               }}
             >
               <label>
-                {learner ? "Enroll in course" : "Assign as instructor"}
+                {learner ? tx("Enroll in course") : tx("Assign as instructor")}
                 <select name="course" required defaultValue="">
-                  <option value="">Choose…</option>
+                  <option value="">{tx("Choose…")}</option>
                   {rows
                     .filter(
                       (c) =>
@@ -180,7 +183,7 @@ export default function Member({
                 </select>
               </label>
               <button className="primary" disabled={busy}>
-                {learner ? "Enroll" : "Assign"}
+                {learner ? tx("Enroll") : tx("Assign")}
               </button>
             </form>
           )}
@@ -193,7 +196,7 @@ export default function Member({
           ))}
           {learner && (
             <>
-              <h3>Learning history</h3>
+              <h3>{tx("Learning history")}</h3>
               {own
                 .filter((r) =>
                   [
@@ -209,7 +212,7 @@ export default function Member({
                       <strong dir="auto">{r.title}</strong>
                       <small>
                         {r.kind} ·{" "}
-                        {new Date(r.updated).toLocaleDateString("en-GB")}
+                        {new Date(r.updated).toLocaleDateString(activeLocale())}
                       </small>
                     </div>
                     <span className="tag">
@@ -219,7 +222,7 @@ export default function Member({
                 ))}
               {admin && (
                 <>
-                  <h3>Subscriptions and payments</h3>
+                  <h3>{tx("Subscriptions and payments")}</h3>
                   {own
                     .filter((r) =>
                       ["subscription", "payment", "order"].includes(r.kind),

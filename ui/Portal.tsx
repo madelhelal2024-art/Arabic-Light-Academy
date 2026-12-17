@@ -51,7 +51,15 @@ import {
   toPayload,
   type EditableQuestion,
 } from "./Quiz";
-import { LangContext, storageKey, translate, type Lang } from "./i18n";
+import {
+  LangContext,
+  activeLocale,
+  setActiveLang,
+  storageKey,
+  translate,
+  tx,
+  type Lang,
+} from "./i18n";
 import Calendar from "./Calendar";
 import Permissions from "./Permissions";
 type Data = {
@@ -245,7 +253,7 @@ const labels: Record<string, string> = {
 };
 const dt = (s?: string) =>
   s
-    ? new Date(s).toLocaleString("en-GB", {
+    ? new Date(s).toLocaleString(activeLocale(), {
         dateStyle: "medium",
         timeStyle: "short",
       })
@@ -531,8 +539,8 @@ function Form({
                           : labels[k];
           return (
             <label key={k}>
-              {title}
-              {!required ? " (optional)" : ""}
+              {tx(title)}
+              {!required ? tx(" (optional)") : ""}
               {spec[k] ? (
                 <select
                   name={k}
@@ -551,7 +559,7 @@ function Form({
                   }}
                 >
                   <option value="">
-                    {spec[k].length ? "Choose…" : "No matching records"}
+                    {spec[k].length ? tx("Choose…") : tx("No matching records")}
                   </option>
                   {spec[k].map(([v, l]) => (
                     <option key={v} value={v}>
@@ -646,50 +654,54 @@ function Form({
       )}
       {action === "session" && (
         <label>
-          Class format
+          {tx("Class format")}
           <select name="mode">
-            <option value="">Unspecified</option>
-            <option>Individual</option>
-            <option>Group</option>
-            <option>Trial</option>
+            <option value="">{tx("Unspecified")}</option>
+            <option value="Individual">{tx("Individual")}</option>
+            <option value="Group">{tx("Group")}</option>
+            <option value="Trial">{tx("Trial")}</option>
           </select>
         </label>
       )}
       {action === "requestTime" && (
         <p>
-          Propose a start in {Intl.DateTimeFormat().resolvedOptions().timeZone}.
-          Duration stays unchanged. Explain your request below. Track it in
-          Support.
+          {tx("Propose a start in")}{" "}
+          {Intl.DateTimeFormat().resolvedOptions().timeZone}
+          {tx(
+            ". Duration stays unchanged. Explain your request below. Track it in Support.",
+          )}
         </p>
       )}
       {action === "session" && (
         <label>
-          Weekly sessions
+          {tx("Weekly sessions")}
           <select name="weeks" defaultValue="1">
             {Array.from({ length: 12 }, (_, i) => (
               <option key={i} value={i + 1}>
-                {i ? String(i + 1) + " weeks" : "One session"}
+                {i ? String(i + 1) + " weeks" : tx("One session")}
               </option>
             ))}
           </select>
           <small>
-            If any class conflicts, the whole series is left unscheduled.
+            {tx(
+              "If any class conflicts, the whole series is left unscheduled.",
+            )}
           </small>
         </label>
       )}
       {fields.includes("end") && (
         <small>
-          Time zone · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+          {tx("Time zone ·")} {Intl.DateTimeFormat().resolvedOptions().timeZone}
         </small>
       )}
       {error && <p role="alert">{error}</p>}
-      {fileId && <small>File uploaded</small>}
+      {fileId && <small>{tx("File uploaded")}</small>}
       {!(timed && !started) && (
         <button
           className="primary"
           disabled={busy || upload || (timed && left <= 0)}
         >
-          {upload ? "Uploading…" : busy ? "Saving…" : "Save"}
+          {upload ? tx("Uploading…") : busy ? tx("Saving…") : tx("Save")}
         </button>
       )}
     </form>
@@ -701,6 +713,7 @@ export default function Portal({ initial }: { initial: Data }) {
   useEffect(() => {
     if (localStorage.getItem(storageKey) === "ar") speak("ar");
   }, []);
+  setActiveLang(lang);
   const tr = (text: string) => translate(lang, text);
   const [d, update] = useState(initial),
     [page, setPage] = useState("Dashboard"),
@@ -927,7 +940,7 @@ export default function Portal({ initial }: { initial: Data }) {
       <div className="stack">
         <div className="row">
           <span className="tag">{r.kind}</span>
-          <span className={"tag " + r.status}>{r.status}</span>
+          <span className={"tag " + r.status}>{tx(r.status)}</span>
         </div>
         {r.kind === "course" && (
           <Outline
@@ -942,10 +955,10 @@ export default function Portal({ initial }: { initial: Data }) {
         )}
         {r.questions?.length ? (
           <p>
-            {r.questions.length} questions · {r.mode || "Quiz"}
+            {r.questions.length} {tx("questions ·")} {r.mode || tx("Quiz")}
             {r.minutes ? " · " + r.minutes + " min" : ""}
-            {r.pass != null ? " · pass " + r.pass + "%" : ""} · Automatic
-            grading
+            {r.pass != null ? " · pass " + r.pass + "%" : ""}{" "}
+            {tx("· Automatic grading")}
           </p>
         ) : null}
         {r.questions?.length && !student ? (
@@ -975,15 +988,16 @@ export default function Portal({ initial }: { initial: Data }) {
         ].map(([k, v]) =>
           v != null && v !== "" ? (
             <div className="pair" key={k}>
-              <small>{k}</small>
+              <small>{tx(String(k))}</small>
               <b dir="auto">{v}</b>
             </div>
           ) : null,
         )}
         {r.series && (
           <small>
-            This class belongs to a weekly series. Changes apply to this date
-            only.
+            {tx(
+              "This class belongs to a weekly series. Changes apply to this date only.",
+            )}
           </small>
         )}
         <div className="row">
@@ -994,7 +1008,7 @@ export default function Portal({ initial }: { initial: Data }) {
               target="_blank"
               rel="noreferrer"
             >
-              {r.kind === "session" ? "Join session" : "Open link"}{" "}
+              {r.kind === "session" ? tx("Join session") : tx("Open link")}{" "}
               <ArrowUpRight />
             </a>
           )}
@@ -1005,7 +1019,7 @@ export default function Portal({ initial }: { initial: Data }) {
               target="_blank"
               rel="noreferrer"
             >
-              Open file
+              {tx("Open file")}
             </a>
           )}
           {allowed(r.kind) &&
@@ -1019,7 +1033,9 @@ export default function Portal({ initial }: { initial: Data }) {
                   "announcement",
                   "session",
                 ].includes(r.kind))) && (
-              <button onClick={() => show("edit", r)}>Edit details</button>
+              <button onClick={() => show("edit", r)}>
+                {tx("Edit details")}
+              </button>
             )}
           {r.kind === "session" &&
             !admin &&
@@ -1027,33 +1043,39 @@ export default function Portal({ initial }: { initial: Data }) {
             Date.parse(r.start!) > today &&
             allowed(student ? "ticket" : "session") && (
               <button onClick={() => show("requestTime", r)}>
-                Request new time
+                {tx("Request new time")}
               </button>
             )}
           {admin && r.mode === "Schedule request" && r.status === "New" && (
             <div className="stack">
-              <p>Approval moves this session for all enrolled learners.</p>
+              <p>
+                {tx("Approval moves this session for all enrolled learners.")}
+              </p>
               <button
                 onClick={() =>
                   send({ action: "reviewTime", id: r.id, approve: true })
                 }
               >
-                Approve new time
+                {tx("Approve new time")}
               </button>
               <button
                 onClick={() =>
                   send({ action: "reviewTime", id: r.id, approve: false })
                 }
               >
-                Decline request
+                {tx("Decline request")}
               </button>
             </div>
           )}
           {admin && r.mode !== "Schedule request" && statuses[r.kind] && (
-            <button onClick={() => show("status", r)}>Update status</button>
+            <button onClick={() => show("status", r)}>
+              {tx("Update status")}
+            </button>
           )}
           {r.kind === "session" && !student && allowed("session") && (
-            <button onClick={() => show("reschedule", r)}>Reschedule</button>
+            <button onClick={() => show("reschedule", r)}>
+              {tx("Reschedule")}
+            </button>
           )}
           {r.kind === "quiz" &&
             !student &&
@@ -1067,15 +1089,15 @@ export default function Portal({ initial }: { initial: Data }) {
             student &&
             allowed("submission") &&
             (delivered ? (
-              <b>Submitted</b>
+              <b>{tx("Submitted")}</b>
             ) : (
               <button className="primary" onClick={() => show("submission", r)}>
-                Submit answer
+                {tx("Submit answer")}
               </button>
             ))}
           {r.kind === "submission" && !student && allowed("grade") && (
             <button className="primary" onClick={() => show("grade", r)}>
-              Grade
+              {tx("Grade")}
             </button>
           )}
           {r.kind === "book" &&
@@ -1086,7 +1108,7 @@ export default function Portal({ initial }: { initial: Data }) {
             (by("order").some(
               (x) => x.ref === r.id && x.status === "Pending",
             ) ? (
-              <span>Awaiting approval</span>
+              <span>{tx("Awaiting approval")}</span>
             ) : (
               <button
                 className="primary"
@@ -1094,14 +1116,14 @@ export default function Portal({ initial }: { initial: Data }) {
                   send({ action: "create", kind: "order", ref: r.id })
                 }
               >
-                Request purchase · manual approval
+                {tx("Request purchase · manual approval")}
               </button>
             ))}
           {["message", "notice"].includes(r.kind) &&
             r.ref === me.id &&
             r.status === "Unread" && (
               <button onClick={() => send({ action: "read", id: r.id })}>
-                Mark as read
+                {tx("Mark as read")}
               </button>
             )}
           {((student &&
@@ -1112,14 +1134,18 @@ export default function Portal({ initial }: { initial: Data }) {
               !r.url &&
               !r.file &&
               !allowed("order"))) && (
-            <small>This action is currently disabled by the academy.</small>
+            <small>
+              {tx("This action is currently disabled by the academy.")}
+            </small>
           )}
           {r.kind === "certificate" && (
-            <button onClick={() => window.print()}>Print certificate</button>
+            <button onClick={() => window.print()}>
+              {tx("Print certificate")}
+            </button>
           )}
           {r.email && (
             <a className="button" href={"mailto:" + r.email}>
-              Email
+              {tx("Email")}
             </a>
           )}
         </div>
@@ -1134,7 +1160,7 @@ export default function Portal({ initial }: { initial: Data }) {
             <Icon />
           </i>
           <span>
-            <small>{label}</small>
+            <small>{tx(label)}</small>
             <strong suppressHydrationWarning>{v}</strong>
           </span>
           <ArrowUpRight />
@@ -1146,15 +1172,15 @@ export default function Portal({ initial }: { initial: Data }) {
     return (
       <section className="panel">
         <div className="row between">
-          <h2>{title}</h2>
+          <h2>{tx(title)}</h2>
           <button className="plain" onClick={() => go(dest)}>
-            View all <ArrowUpRight />
+            {tx("View all")} <ArrowUpRight />
           </button>
         </div>
         {!items.length ? (
           <div className="empty">
             <Inbox />
-            <p>{empty}</p>
+            <p>{tx(empty)}</p>
           </div>
         ) : (
           items.slice(0, 5).map((x) => (
@@ -1167,7 +1193,7 @@ export default function Portal({ initial }: { initial: Data }) {
                 {x.title}
                 <small>{x.start ? dt(x.start) : x.program || x.kind}</small>
               </span>
-              <span className="tag">{x.status}</span>
+              <span className="tag">{tx(x.status)}</span>
             </button>
           ))
         )}
@@ -1182,14 +1208,14 @@ export default function Portal({ initial }: { initial: Data }) {
             <Sun />
           </i>
           <div>
-            <span>WELCOME BACK</span>
+            <span>{tx("WELCOME BACK")}</span>
             <h2>{me.name}</h2>
             <p>
               {admin
-                ? "Academy administration"
+                ? tx("Academy administration")
                 : teacher
-                  ? "Your courses and class activity"
-                  : "Your learning dashboard"}
+                  ? tx("Your courses and class activity")
+                  : tx("Your learning dashboard")}
             </p>
           </div>
         </div>
@@ -1213,13 +1239,13 @@ export default function Portal({ initial }: { initial: Data }) {
               <BookMarked />
             )}
             {admin
-              ? "Website Studio"
+              ? tx("Website Studio")
               : teacher
-                ? "Teaching Studio"
-                : "My library"}
+                ? tx("Teaching Studio")
+                : tx("My library")}
           </button>
           <button onClick={() => go(student ? "Progress" : "Reports")}>
-            <BarChart3 /> {student ? "Progress" : "Reports"}
+            <BarChart3 /> {student ? tx("Progress") : tx("Reports")}
           </button>
         </div>
       </section>
@@ -1255,7 +1281,7 @@ export default function Portal({ initial }: { initial: Data }) {
         )}
       </div>
       <div className="panel">
-        <h2>Quick actions</h2>
+        <h2>{tx("Quick actions")}</h2>
         <div className="row">
           {(admin
             ? [
@@ -1270,7 +1296,7 @@ export default function Portal({ initial }: { initial: Data }) {
               : ["Courses", "Attendance", "Books", "Messages"]
           ).map((x) => (
             <button key={x} onClick={() => go(x)}>
-              {x}
+              {tx(x)}
               <ArrowUpRight />
             </button>
           ))}
@@ -1282,7 +1308,7 @@ export default function Portal({ initial }: { initial: Data }) {
     <div className="stack">
       {!student && (
         <section className="panel stack">
-          <h2>Teaching hours</h2>
+          <h2>{tx("Teaching hours")}</h2>
           {users
             .filter((x) => x.role === "teacher")
             .map((t) => (
@@ -1312,7 +1338,7 @@ export default function Portal({ initial }: { initial: Data }) {
       {metrics}
       <div className="panel">
         <div className="row between">
-          <h2>Course activity</h2>
+          <h2>{tx("Course activity")}</h2>
           <button
             onClick={() =>
               csv(
@@ -1324,18 +1350,18 @@ export default function Portal({ initial }: { initial: Data }) {
             }
           >
             <Download />
-            Export CSV
+            {tx("Export CSV")}
           </button>
         </div>
         <div className="scroll">
           <table>
             <thead>
               <tr>
-                <th>Course</th>
-                <th>Enrolled</th>
-                <th>Attended / marked</th>
-                <th>Submissions</th>
-                <th>Average score</th>
+                <th>{tx("Course")}</th>
+                <th>{tx("Enrolled")}</th>
+                <th>{tx("Attended / marked")}</th>
+                <th>{tx("Submissions")}</th>
+                <th>{tx("Average score")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1393,11 +1419,11 @@ export default function Portal({ initial }: { initial: Data }) {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              {admin && <th>Email</th>}
-              <th>Role</th>
-              <th>Status</th>
-              <th>Actions</th>
+              <th>{tx("Name")}</th>
+              {admin && <th>{tx("Email")}</th>}
+              <th>{tx("Role")}</th>
+              <th>{tx("Status")}</th>
+              <th>{tx("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1408,7 +1434,7 @@ export default function Portal({ initial }: { initial: Data }) {
                 <td>{x.role}</td>
                 <td>
                   <span className="tag">
-                    {x.enabled ? "Active" : "Disabled"}
+                    {x.enabled ? tx("Active") : tx("Disabled")}
                   </span>
                 </td>
                 <td>
@@ -1419,14 +1445,14 @@ export default function Portal({ initial }: { initial: Data }) {
                         show("profile");
                       }}
                     >
-                      View profile
+                      {tx("View profile")}
                     </button>
                     {admin && x.id !== me.id && (
                       <button
                         disabled={busy}
                         onClick={() => send({ action: "toggle", id: x.id })}
                       >
-                        {x.enabled ? "Disable" : "Enable"}
+                        {x.enabled ? tx("Disable") : tx("Enable")}
                       </button>
                     )}
                   </div>
@@ -1439,13 +1465,15 @@ export default function Portal({ initial }: { initial: Data }) {
         <table>
           <thead>
             <tr>
-              <th>{kind === "placement" ? "Learner" : "Title"}</th>
+              <th>{kind === "placement" ? tx("Learner") : tx("Title")}</th>
               <th>
-                {kind === "placement" ? "Program & local time" : "Details"}
+                {kind === "placement"
+                  ? tx("Program & local time")
+                  : tx("Details")}
               </th>
-              <th>Status</th>
-              <th>{kind === "session" ? "Starts" : "Updated"}</th>
-              <th>Actions</th>
+              <th>{tx("Status")}</th>
+              <th>{kind === "session" ? tx("Starts") : tx("Updated")}</th>
+              <th>{tx("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1468,11 +1496,13 @@ export default function Portal({ initial }: { initial: Data }) {
                           r.kind}
                 </td>
                 <td>
-                  <span className={"tag " + r.status}>{r.status}</span>
+                  <span className={"tag " + r.status}>{tx(r.status)}</span>
                 </td>
                 <td>{loaded ? dt(r.start || r.updated) : ""}</td>
                 <td>
-                  <button onClick={() => show("details", r)}>View</button>
+                  <button onClick={() => show("details", r)}>
+                    {tx("View")}
+                  </button>
                   {admin && r.kind === "course" && (
                     <button
                       onClick={() => {
@@ -1481,7 +1511,7 @@ export default function Portal({ initial }: { initial: Data }) {
                         window.scrollTo(0, 0);
                       }}
                     >
-                      Build
+                      {tx("Build")}
                     </button>
                   )}
                 </td>
@@ -1492,7 +1522,7 @@ export default function Portal({ initial }: { initial: Data }) {
       ) : (
         <div className="empty">
           <Inbox />
-          <p>No {page.toLowerCase()} to show</p>
+          <p>{tx("Nothing to show yet")}</p>
         </div>
       )}
     </div>
@@ -1508,12 +1538,12 @@ export default function Portal({ initial }: { initial: Data }) {
           <button
             className="scrim"
             onClick={() => toggle(false)}
-            aria-label="Close menu"
+            aria-label={tx("Close menu")}
           />
         )}
         <aside className="sidebar">
           <a href="/" className="logo">
-            <img src="/v18/logo.png" alt="Arabic Light Academy" />
+            <img src="/v18/logo.png" alt={tx("Arabic Light Academy")} />
           </a>
           <div className="search">
             <Search />
@@ -1521,7 +1551,7 @@ export default function Portal({ initial }: { initial: Data }) {
               value={find}
               ref={input}
               onChange={(e) => search(e.target.value)}
-              placeholder="Search menu…"
+              placeholder={tx("Search menu…")}
             />
             <kbd>⌘ K</kbd>
           </div>
@@ -1542,13 +1572,13 @@ export default function Portal({ initial }: { initial: Data }) {
                   {i === 0 && (
                     <h4>
                       {admin
-                        ? "Academy operations"
+                        ? tx("Academy operations")
                         : teacher
-                          ? "Courses & content"
-                          : "My learning"}
+                          ? tx("Courses & content")
+                          : tx("My learning")}
                     </h4>
                   )}
-                  {i === 4 && <h4>Engagement & reports</h4>}
+                  {i === 4 && <h4>{tx("Engagement & reports")}</h4>}
                   <button
                     aria-expanded={open}
                     className={groupPages.includes(page) ? "active" : ""}
@@ -1579,10 +1609,10 @@ export default function Portal({ initial }: { initial: Data }) {
             <i>{me.name[0]}</i>
             <span>
               {me.name}
-              <small>{me.role}</small>
+              <small>{tx(me.role)}</small>
             </span>
             <button
-              title="Sign out"
+              title={tx("Sign out")}
               className="icon"
               onClick={() => send({ action: "logout" })}
             >
@@ -1594,14 +1624,14 @@ export default function Portal({ initial }: { initial: Data }) {
           <header className="toolbar">
             <button
               className="icon"
-              aria-label="Toggle navigation"
+              aria-label={tx("Toggle navigation")}
               onClick={() =>
                 innerWidth <= 880 ? toggle(!mobile) : collapse(!hide)
               }
             >
               <PanelLeft />
             </button>
-            <span className="tag">Preview · test data only</span>
+            <span className="tag">{tx("Preview · test data only")}</span>
             <div className="row">
               <button
                 className="lang"
@@ -1612,13 +1642,13 @@ export default function Portal({ initial }: { initial: Data }) {
                   speak(next);
                 }}
               >
-                {lang === "ar" ? "English" : "العربية"}
+                {lang === "ar" ? tx("English") : "العربية"}
               </button>
-              <a href="/" className="icon" title="Visit website">
+              <a href="/" className="icon" title={tx("Visit website")}>
                 <Globe />
               </a>
               <button
-                title="Refresh"
+                title={tx("Refresh")}
                 className="icon"
                 onClick={() => send()}
                 disabled={busy}
@@ -1626,7 +1656,7 @@ export default function Portal({ initial }: { initial: Data }) {
                 <RefreshCw />
               </button>
               <button
-                title="Notifications"
+                title={tx("Notifications")}
                 className="icon"
                 onClick={() => go("Notifications")}
               >
@@ -1635,7 +1665,7 @@ export default function Portal({ initial }: { initial: Data }) {
               </button>
               <button
                 className="avatar"
-                title="Account"
+                title={tx("Account")}
                 onClick={() => go("Settings")}
               >
                 {me.name[0]}
@@ -1648,7 +1678,10 @@ export default function Portal({ initial }: { initial: Data }) {
                 <LayoutDashboard />
               </i>
               <h1>{tr(page)}</h1>
-              <small>Home　 /　 {tr(page)}</small>
+              <small>
+                {tx("Home /")}
+                {tr(page)}
+              </small>
               {canAdd && building === undefined && (
                 <button
                   className="primary"
@@ -1658,16 +1691,16 @@ export default function Portal({ initial }: { initial: Data }) {
                 >
                   <Plus />
                   {kind === "message"
-                    ? "New message"
+                    ? tx("New message")
                     : kind === "attendance"
-                      ? "Record attendance"
-                      : "Add " + kind}
+                      ? tx("Record attendance")
+                      : tx("Add " + kind)}
                 </button>
               )}
               {people && admin && (
                 <button className="primary" onClick={() => show("account")}>
                   <Plus />
-                  Add user
+                  {tx("Add user")}
                 </button>
               )}
             </div>
@@ -1704,7 +1737,7 @@ export default function Portal({ initial }: { initial: Data }) {
                   {me.email} · {me.role}
                 </p>
                 <p>
-                  Calendar time zone ·{" "}
+                  {tx("Calendar time zone ·")}{" "}
                   {loaded
                     ? Intl.DateTimeFormat().resolvedOptions().timeZone
                     : "…"}
@@ -1712,31 +1745,31 @@ export default function Portal({ initial }: { initial: Data }) {
                 <div className="row">
                   {admin && (
                     <button onClick={() => go("Website Studio")}>
-                      Website settings
+                      {tx("Website settings")}
                     </button>
                   )}
                   <button onClick={() => send({ action: "logout" })}>
                     <LogOut />
-                    Sign out
+                    {tx("Sign out")}
                   </button>
                 </div>
               </div>
             ) : page === "Roles & Permissions" ? (
               <div className="panel stack">
                 <h2>
-                  <ShieldCheck /> Account access
+                  <ShieldCheck /> {tx("Account access")}
                 </h2>
                 {sectionsForRoles.map(([k, v]) => (
                   <div className="pair" key={k}>
                     <b>
-                      {k} ·{" "}
+                      {tx(k)} ·{" "}
                       {users.filter((x) => x.role === k && x.enabled).length}
                     </b>
-                    <span>{v}</span>
+                    <span>{tx(v)}</span>
                   </div>
                 ))}
                 <button onClick={() => go("Users")}>
-                  Manage active accounts
+                  {tx("Manage active accounts")}
                 </button>
                 <div className="columns permission-grid">
                   {(["teacher", "student"] as const).map((role) => {
@@ -1768,24 +1801,24 @@ export default function Portal({ initial }: { initial: Data }) {
                     <>
                       {!peopleRole && (
                         <select
-                          aria-label="Filter role"
+                          aria-label={tx("Filter role")}
                           value={peopleType}
                           onChange={(e) => peopleFilter(e.target.value)}
                         >
-                          <option value="">All roles</option>
-                          <option value="student">Student</option>
-                          <option value="teacher">Instructor</option>
-                          <option value="admin">Administrator</option>
+                          <option value="">{tx("All roles")}</option>
+                          <option value="student">{tx("Student")}</option>
+                          <option value="teacher">{tx("Instructor")}</option>
+                          <option value="admin">{tx("Administrator")}</option>
                         </select>
                       )}
                       <select
-                        aria-label="Account status"
+                        aria-label={tx("Account status")}
                         value={status}
                         onChange={(e) => limit(e.target.value)}
                       >
-                        <option value="">All statuses</option>
-                        <option>Active</option>
-                        <option>Disabled</option>
+                        <option value="">{tx("All statuses")}</option>
+                        <option value="Active">{tx("Active")}</option>
+                        <option value="Disabled">{tx("Disabled")}</option>
                       </select>
                       <button
                         disabled={!directory.length}
@@ -1806,21 +1839,23 @@ export default function Portal({ initial }: { initial: Data }) {
                         }
                       >
                         <Download />
-                        Export CSV
+                        {tx("Export CSV")}
                       </button>
                     </>
                   )}
                   {!people && (
                     <>
                       <select
-                        aria-label="Filter status"
+                        aria-label={tx("Filter status")}
                         value={status}
                         onChange={(e) => limit(e.target.value)}
                       >
-                        <option value="">All statuses</option>
+                        <option value="">{tx("All statuses")}</option>
                         {[...new Set(by(kind).map((x) => x.status))].map(
                           (x) => (
-                            <option key={x}>{x}</option>
+                            <option key={x} value={x}>
+                              {tx(x)}
+                            </option>
                           ),
                         )}
                       </select>
@@ -1829,17 +1864,19 @@ export default function Portal({ initial }: { initial: Data }) {
                         onClick={() => csv(list, page)}
                       >
                         <Download />
-                        Export CSV
+                        {tx("Export CSV")}
                       </button>
                     </>
                   )}
                 </div>
                 {kind === "subscription" && student && (
-                  <b>Remaining class hours · {remaining.toFixed(1)}</b>
+                  <b>
+                    {tx("Remaining class hours ·")} {remaining.toFixed(1)}
+                  </b>
                 )}
                 {kind === "order" && (
                   <small>
-                    Manual verification only. No card is charged here.
+                    {tx("Manual verification only. No card is charged here.")}
                   </small>
                 )}
                 {kind === "session" && loaded ? (
@@ -1868,20 +1905,20 @@ export default function Portal({ initial }: { initial: Data }) {
                   {modal === "details"
                     ? item?.title
                     : modal === "status"
-                      ? "Update status"
+                      ? tx("Update status")
                       : modal === "account"
-                        ? "New account"
+                        ? tx("New account")
                         : modal === "grade"
-                          ? "Grade submission"
+                          ? tx("Grade submission")
                           : modal === "submission"
-                            ? "Submit answer"
+                            ? tx("Submit answer")
                             : modal === "editQuiz"
                               ? translate(lang, "Edit questions")
                               : modal[0].toUpperCase() + modal.slice(1)}
                 </h2>
                 <button
                   className="icon"
-                  aria-label="Close"
+                  aria-label={tx("Close")}
                   onClick={() => dialog("")}
                 >
                   <X />
@@ -1891,7 +1928,7 @@ export default function Portal({ initial }: { initial: Data }) {
                 <img
                   width="85"
                   src="/v18/logo.png"
-                  alt="Arabic Light Academy"
+                  alt={tx("Arabic Light Academy")}
                 />
               )}
               {error && <p role="alert">{error}</p>}
@@ -1939,7 +1976,8 @@ export default function Portal({ initial }: { initial: Data }) {
   );
 }
 function matchMenu(x: string, l: string, v: string) {
-  return (x + l).toLowerCase().includes(v.toLowerCase());
+  // Match the English label and the label in the active interface language.
+  return (x + l + tx(x) + tx(l)).toLowerCase().includes(v.toLowerCase());
 }
 const sectionsForRoles = [
   ["admin", "People, billing, publication and course administration"],

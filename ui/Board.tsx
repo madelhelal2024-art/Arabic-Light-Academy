@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "./i18n";
 import { useRef, useState } from "react";
 import {
   Pencil,
@@ -88,12 +89,12 @@ export default function Board() {
           min={2}
           max={20}
           value={size}
-          aria-label="Stroke width"
+          aria-label={tx("Stroke width")}
           onChange={(e) => width(+e.target.value)}
         />
         <input
           type="color"
-          aria-label="Ink"
+          aria-label={tx("Ink")}
           value={color}
           onChange={(e) => ink(e.target.value)}
         />
@@ -104,7 +105,7 @@ export default function Board() {
           }}
         >
           <Undo2 />
-          Undo
+          {tx("Undo")}
         </button>
         <button
           onClick={() => {
@@ -113,11 +114,11 @@ export default function Board() {
           }}
         >
           <Trash2 />
-          Clear
+          {tx("Clear")}
         </button>
         <button onClick={download}>
           <Download />
-          PNG
+          {tx("PNG")}
         </button>
       </div>
       <div className="row">
@@ -138,12 +139,12 @@ export default function Board() {
             checked={ruled}
             onChange={(e) => rule(e.target.checked)}
           />{" "}
-          Writing lines
+          {tx("Writing lines")}
         </label>
       </div>
       {tool === "Arabic text" && (
         <label>
-          Enter Arabic, then tap the board
+          {tx("Enter Arabic, then tap the board")}
           <input
             dir="rtl"
             value={words}
@@ -178,8 +179,9 @@ export default function Board() {
         onLostPointerCapture={() => (last.current = null)}
       />
       <small>
-        Local whiteboard · share your screen during class. Download before
-        leaving.
+        {tx(
+          "Local whiteboard · share your screen during class. Download before leaving.",
+        )}
       </small>
     </div>
   );

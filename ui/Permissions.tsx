@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "./i18n";
 import { controls, type Row } from "../lib/domain";
 import { useState } from "react";
 import { LockKeyhole, Save } from "lucide-react";
@@ -16,9 +17,13 @@ export default function Permissions({ role, rule, send, busy }: Props) {
   return (
     <section className="panel stack">
       <div className="row between">
-        <h2>{role === "teacher" ? "Instructor" : "Student"} permissions</h2>
+        <h2>
+          {role === "teacher"
+            ? tx("Instructor permissions")
+            : tx("Student permissions")}
+        </h2>
         <small>
-          {Object.keys(controls[role]).length - blocked.length} enabled
+          {Object.keys(controls[role]).length - blocked.length} {tx("enabled")}
         </small>
       </div>
       {Object.entries(controls[role]).map(([k, label]) => (
@@ -35,12 +40,16 @@ export default function Permissions({ role, rule, send, busy }: Props) {
               )
             }
           />
-          {label}
+          {tx(label)}
         </label>
       ))}
       <small>
-        <LockKeyhole /> Changes apply to all {role} accounts on the next
-        request. Existing reading permissions stay in place.
+        <LockKeyhole />{" "}
+        {tx(
+          "Changes apply to all " +
+            role +
+            " accounts on the next request. Existing reading permissions stay in place.",
+        )}
       </small>
       <div className="row">
         <button
@@ -51,14 +60,14 @@ export default function Permissions({ role, rule, send, busy }: Props) {
           }
         >
           <Save />
-          Save {role} permissions
+          {tx("Save " + role + " permissions")}
         </button>
         {dirty ? (
           <button disabled={busy} onClick={() => set(rule?.blocked || [])}>
-            Discard
+            {tx("Discard")}
           </button>
         ) : (
-          rule && <small role="status">Saved</small>
+          rule && <small role="status">{tx("Saved")}</small>
         )}
       </div>
     </section>

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api } from "./api";
-import { useT } from "./i18n";
+import { useT, tx } from "./i18n";
 import { ArrowDown, ArrowUp, Plus, Copy, BookOpen, Trash2 } from "lucide-react";
 import { lessonModes, programs, type Row, type User } from "../lib/domain";
 
@@ -58,7 +58,7 @@ function ReadUnits({ units }: { units: Unit[] }) {
           <div className="box" key={i}>
             <strong dir="auto">
               {i + 1}. {unit.title}
-              {unit.hidden ? " · Hidden from learners" : ""}
+              {unit.hidden ? tx(" · Hidden from learners") : ""}
             </strong>
             {unit.body && (
               <p dir="auto" className="pre">
@@ -68,9 +68,9 @@ function ReadUnits({ units }: { units: Unit[] }) {
             {unit.lessons.map((l, j) => (
               <details key={j}>
                 <summary dir="auto">
-                  {l.title} {l.required ? " · Required" : ""}{" "}
+                  {l.title} {l.required ? tx(" · Required") : ""}{" "}
                   {l.minutes ? " · " + l.minutes + " min" : ""}{" "}
-                  {l.status === "Draft" ? " · Draft" : ""}
+                  {l.status === "Draft" ? tx(" · Draft") : ""}
                   {l.mode && l.mode !== "Text" ? " · " + l.mode : ""}
                   {l.mode === "Live" && l.start
                     ? " · " + new Date(l.start).toLocaleString()
@@ -97,12 +97,14 @@ function ReadUnits({ units }: { units: Unit[] }) {
                     rel="noreferrer"
                     href={l.url}
                   >
-                    {l.mode === "Live" ? "Join live lesson" : "Open " + l.mode}
+                    {l.mode === "Live"
+                      ? tx("Join live lesson")
+                      : "Open " + l.mode}
                   </a>
                 )}
                 {l.file && (
                   <a className="button" href={"/api/files/" + l.file}>
-                    Open attachment
+                    {tx("Open attachment")}
                   </a>
                 )}
               </details>
@@ -124,7 +126,7 @@ export function Outline({ course, lessons }: { course: Row; lessons: Row[] }) {
       )}
       {course.requirements && (
         <div>
-          <strong>Prerequisites</strong>
+          <strong>{tx("Prerequisites")}</strong>
           <p className="pre" dir="auto">
             {course.requirements}
           </p>
@@ -153,7 +155,7 @@ function Order({
       <button
         type="button"
         className="icon"
-        title="Move up"
+        title={tx("Move up")}
         disabled={i === 0}
         onClick={() => onMove(i - 1)}
       >
@@ -162,7 +164,7 @@ function Order({
       <button
         type="button"
         className="icon"
-        title="Move down"
+        title={tx("Move down")}
         disabled={i === count - 1}
         onClick={() => onMove(i + 1)}
       >
@@ -260,15 +262,15 @@ export default function CourseBuilder({
     >
       <div className="row between">
         <h2>
-          <BookOpen /> Course Builder
+          <BookOpen /> {tx("Course Builder")}
         </h2>
         <button type="button" onClick={cancel}>
-          Back to courses
+          {tx("Back to courses")}
         </button>
       </div>
       <div className="columns">
         <label>
-          Course title
+          {tx("Course title")}
           <input
             name="title"
             dir="auto"
@@ -279,7 +281,7 @@ export default function CourseBuilder({
           />
         </label>
         <label>
-          Arabic title
+          {tx("Arabic title")}
           <input
             name="titleAr"
             dir="rtl"
@@ -288,7 +290,7 @@ export default function CourseBuilder({
           />
         </label>
         <label>
-          Program
+          {tx("Program")}
           <select name="program" defaultValue={c?.program}>
             {programs.map((p) => (
               <option key={p}>{p}</option>
@@ -296,7 +298,7 @@ export default function CourseBuilder({
           </select>
         </label>
         <label>
-          Level
+          {tx("Level")}
           <input
             name="level"
             defaultValue={c?.level}
@@ -305,9 +307,9 @@ export default function CourseBuilder({
           />
         </label>
         <label>
-          Instructor
+          {tx("Instructor")}
           <select required name="teacher" defaultValue={c?.teacher || ""}>
-            <option value="">Select instructor</option>
+            <option value="">{tx("Select instructor")}</option>
             {active
               .filter((u) => u.role === "teacher")
               .map((t) => (
@@ -318,7 +320,7 @@ export default function CourseBuilder({
           </select>
         </label>
         <label>
-          Delivery
+          {tx("Delivery")}
           <select name="mode" defaultValue={c?.mode}>
             {["Live", "Self-paced", "Hybrid"].map((x) => (
               <option key={x}>{x}</option>
@@ -326,7 +328,7 @@ export default function CourseBuilder({
           </select>
         </label>
         <label>
-          Description
+          {tx("Description")}
           <textarea
             name="body"
             dir="auto"
@@ -335,7 +337,7 @@ export default function CourseBuilder({
           />
         </label>
         <label>
-          Course language
+          {tx("Course language")}
           <input
             name="language"
             maxLength={80}
@@ -344,7 +346,7 @@ export default function CourseBuilder({
           />
         </label>
         <label>
-          Prerequisites
+          {tx("Prerequisites")}
           <textarea
             name="requirements"
             maxLength={2000}
@@ -353,7 +355,7 @@ export default function CourseBuilder({
           />
         </label>
         <label>
-          Learning objectives
+          {tx("Learning objectives")}
           <textarea
             name="goals"
             dir="auto"
@@ -363,11 +365,12 @@ export default function CourseBuilder({
         </label>
       </div>
       <div className="row between">
-        <h2>Curriculum</h2>
+        <h2>{tx("Curriculum")}</h2>
         <span className="tag">
-          {units.length} units · {total.length} lessons · {quizzes.length}{" "}
-          quizzes · {total.filter((l) => l.status === "Draft").length} hidden ·{" "}
-          {total.reduce((n, l) => n + (l.minutes || 0), 0)} min
+          {units.length} {tx("units ·")} {total.length} {tx("lessons ·")}{" "}
+          {quizzes.length} {tx("quizzes ·")}{" "}
+          {total.filter((l) => l.status === "Draft").length} {tx("hidden ·")}{" "}
+          {total.reduce((n, l) => n + (l.minutes || 0), 0)} {tx("min")}
         </span>
       </div>
       {units.map((u, i) => {
@@ -376,11 +379,12 @@ export default function CourseBuilder({
         return (
           <details key={i} className="box" open={units.length <= 3 || !u.title}>
             <summary dir="auto">
-              {i + 1}. {u.title || "New unit"} · {lessons.length} lessons
+              {i + 1}. {u.title || tx("New unit")} · {lessons.length}{" "}
+              {tx("lessons")}
             </summary>
             <div className="row">
               <label style={{ flex: 1 }}>
-                Unit {i + 1}
+                {tx("Unit")} {i + 1}
                 <input
                   required
                   dir="auto"
@@ -397,7 +401,7 @@ export default function CourseBuilder({
                 <button
                   type="button"
                   className="icon"
-                  title="Remove empty unit"
+                  title={tx("Remove empty unit")}
                   onClick={() => set(units.filter((_, k) => k !== i))}
                 >
                   <Trash2 />
@@ -432,7 +436,7 @@ export default function CourseBuilder({
                 <div className="box" key={j}>
                   <div className="row">
                     <label style={{ flex: 1 }}>
-                      Lesson title
+                      {tx("Lesson title")}
                       <input
                         required
                         dir="auto"
@@ -448,7 +452,7 @@ export default function CourseBuilder({
                     <button
                       type="button"
                       className="icon"
-                      title="Duplicate lesson"
+                      title={tx("Duplicate lesson")}
                       onClick={() =>
                         write([
                           ...lessons,
@@ -469,7 +473,7 @@ export default function CourseBuilder({
                       <button
                         type="button"
                         className="icon"
-                        title="Remove new lesson"
+                        title={tx("Remove new lesson")}
                         onClick={() => write(lessons.filter((_, k) => k !== j))}
                       >
                         <Trash2 />
@@ -478,7 +482,7 @@ export default function CourseBuilder({
                   </div>
                   <div className="columns">
                     <label>
-                      Content type
+                      {tx("Content type")}
                       <select
                         value={l.mode}
                         onChange={(e) => edit({ mode: e.target.value })}
@@ -491,7 +495,7 @@ export default function CourseBuilder({
                       </select>
                     </label>
                     <label>
-                      Duration in minutes
+                      {tx("Duration in minutes")}
                       <input
                         type="number"
                         min={0}
@@ -503,23 +507,23 @@ export default function CourseBuilder({
                       />
                     </label>
                     <label>
-                      Visibility
+                      {tx("Visibility")}
                       <select
                         value={l.status}
                         onChange={(e) => edit({ status: e.target.value })}
                       >
                         <option value="Published">
-                          Visible on publication
+                          {tx("Visible on publication")}
                         </option>
-                        <option value="Draft">Hidden</option>
+                        <option value="Draft">{tx("Hidden")}</option>
                       </select>
                     </label>
                     <label>
-                      Media URL
+                      {tx("Media URL")}
                       <input
                         dir="ltr"
                         type="url"
-                        placeholder="https://"
+                        placeholder={tx("https://")}
                         value={l.url || ""}
                         onChange={(e) => edit({ url: e.target.value })}
                       />
@@ -563,7 +567,7 @@ export default function CourseBuilder({
                           }}
                         />
                         {uploading === i + "-" + j
-                          ? "Uploading…"
+                          ? tx("Uploading…")
                           : l.file
                             ? t("Uploaded file attached")
                             : ""}
@@ -577,7 +581,7 @@ export default function CourseBuilder({
                       checked={!!l.required}
                       onChange={(e) => edit({ required: e.target.checked })}
                     />{" "}
-                    Required lesson
+                    {tx("Required lesson")}
                   </label>
                   {l.id &&
                     quizzes
@@ -585,10 +589,11 @@ export default function CourseBuilder({
                       .map((q) => (
                         <details className="box" key={q.id}>
                           <summary dir="auto">
-                            {q.title} · {q.questions?.length || 0} questions
+                            {q.title} · {q.questions?.length || 0}{" "}
+                            {tx("questions")}
                           </summary>
                           {q.needsReview || !q.questions?.length ? (
-                            <p>Needs review · quiz unavailable</p>
+                            <p>{tx("Needs review · quiz unavailable")}</p>
                           ) : (
                             <label>
                               <input
@@ -607,7 +612,7 @@ export default function CourseBuilder({
                                   )
                                 }
                               />{" "}
-                              Show in Quizzes when lesson is visible
+                              {tx("Show in Quizzes when lesson is visible")}
                             </label>
                           )}
                           {q.questions?.map((item, n) => (
@@ -633,7 +638,7 @@ export default function CourseBuilder({
                         </details>
                       ))}
                   <label>
-                    Lesson content
+                    {tx("Lesson content")}
                     <textarea
                       dir="auto"
                       maxLength={8000}
@@ -660,7 +665,7 @@ export default function CourseBuilder({
                 }
               >
                 <Plus />
-                Add lesson
+                {tx("Add lesson")}
               </button>
             </div>
           </details>
@@ -672,10 +677,10 @@ export default function CourseBuilder({
           onClick={() => set([...units, { title: "", lessons: [] }])}
         >
           <Plus />
-          Add unit
+          {tx("Add unit")}
         </button>
         <button type="button" onClick={() => toggle(!preview)}>
-          {preview ? "Close preview" : "Preview curriculum"}
+          {preview ? tx("Close preview") : tx("Preview curriculum")}
         </button>
       </div>
       {preview && (
@@ -763,9 +768,9 @@ export default function CourseBuilder({
       )}
       {problem && <p role="alert">{problem}</p>}
       <label>
-        Enroll on publication
+        {tx("Enroll on publication")}
         <select value={student} onChange={(e) => enroll(e.target.value)}>
-          <option value="">No additional enrollment</option>
+          <option value="">{tx("No additional enrollment")}</option>
           {active
             .filter(
               (u) =>
@@ -787,7 +792,9 @@ export default function CourseBuilder({
       </label>
       <div className="row">
         <button className="primary" disabled={busy} value="Published">
-          {c?.status === "Published" ? "Save changes" : "Publish course"}
+          {c?.status === "Published"
+            ? tx("Save changes")
+            : tx("Publish course")}
         </button>
         <button
           disabled={busy || !!student}
@@ -800,7 +807,7 @@ export default function CourseBuilder({
               e.preventDefault();
           }}
         >
-          {c?.status === "Published" ? "Unpublish" : "Save draft"}
+          {c?.status === "Published" ? tx("Unpublish") : tx("Save draft")}
         </button>
       </div>
     </form>

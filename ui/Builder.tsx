@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "./i18n";
 import { useState, useRef, useEffect } from "react";
 import {
   Monitor,
@@ -174,20 +175,22 @@ export default function Builder({ rows, update, posts }: Props) {
       <div className="stack">
         <div className="banner">
           <div>
-            <span>WEBSITE PLATFORM</span>
-            <h2>{posts ? "Blog posts" : "Website Studio"}</h2>
+            <span>{tx("WEBSITE PLATFORM")}</span>
+            <h2>{posts ? tx("Blog posts") : tx("Website Studio")}</h2>
             <p>
               {posts
-                ? "Write, preview and publish articles."
-                : "Edit the approved design and publish to this preview."}
+                ? tx("Write, preview and publish articles.")
+                : tx("Edit the approved design and publish to this preview.")}
             </p>
           </div>
           <div className="row">
             <button onClick={() => creating(!create)}>
-              <Plus /> New {posts ? "post" : "page"}
+              <Plus /> {posts ? tx("New post") : tx("New page")}
             </button>
             {!posts && (
-              <button onClick={() => open("layout")}>Header & footer</button>
+              <button onClick={() => open("layout")}>
+                {tx("Header & footer")}
+              </button>
             )}
           </div>
         </div>
@@ -210,52 +213,54 @@ export default function Builder({ rows, update, posts }: Props) {
             }}
           >
             <label>
-              Title
+              {tx("Title")}
               <input required name="title" />
             </label>
             <label>
-              Page address
-              <input name="slug" placeholder="my-page" required />
+              {tx("Page address")}
+              <input name="slug" placeholder={tx("my-page")} required />
             </label>
-            <button className="primary">Create</button>
+            <button className="primary">{tx("Create")}</button>
           </form>
         )}
         {err && <p role="alert">{err}</p>}
         <div className="panel">
           <div className="row">
             <h2>
-              {posts ? "Articles" : "Website pages"}{" "}
+              {posts ? tx("Articles") : tx("Website pages")}{" "}
               <small>{pages.length}</small>
             </h2>
             <div className="search">
               <Search />
               <input
-                placeholder="Search pages"
+                placeholder={tx("Search pages")}
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
             </div>
             <select
-              aria-label="Publication filter"
+              aria-label={tx("Publication filter")}
               value={filter}
               onChange={(e) => filterBy(e.target.value)}
             >
-              <option>All</option>
-              <option>Published</option>
-              <option>Draft</option>
-              <option>Unpublished changes</option>
-              <option>Archived</option>
+              <option value="All">{tx("All")}</option>
+              <option value="Published">{tx("Published")}</option>
+              <option value="Draft">{tx("Draft")}</option>
+              <option value="Unpublished changes">
+                {tx("Unpublished changes")}
+              </option>
+              <option value="Archived">{tx("Archived")}</option>
             </select>
           </div>
           <div className="scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Title</th>
-                  <th>Slug</th>
-                  <th>State</th>
-                  <th>Updated</th>
-                  <th>Actions</th>
+                  <th>{tx("Title")}</th>
+                  <th>{tx("Slug")}</th>
+                  <th>{tx("State")}</th>
+                  <th>{tx("Updated")}</th>
+                  <th>{tx("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,7 +297,7 @@ export default function Builder({ rows, update, posts }: Props) {
                         {r ? new Date(r.created).toLocaleString() : "V18"}
                       </td>
                       <td>
-                        <button onClick={() => open(k)}>Edit</button>
+                        <button onClick={() => open(k)}>{tx("Edit")}</button>
                       </td>
                     </tr>
                   ) : null;
@@ -301,7 +306,9 @@ export default function Builder({ rows, update, posts }: Props) {
             </table>
           </div>
           {!pages.length && (
-            <p>No posts yet. Use New post to write the first article.</p>
+            <p>
+              {tx("No posts yet. Use New post to write the first article.")}
+            </p>
           )}
         </div>
       </div>
@@ -327,7 +334,7 @@ export default function Builder({ rows, update, posts }: Props) {
     <div className="studio">
       <div className="editorTop row">
         <button onClick={back}>
-          <ArrowLeft /> Pages
+          <ArrowLeft /> {tx("Pages")}
         </button>
         <b>{p.title}</b>
         <div className="row tight">
@@ -354,7 +361,7 @@ export default function Builder({ rows, update, posts }: Props) {
           ))}
         </div>
         <button
-          title="Undo"
+          title={tx("Undo")}
           disabled={!undo.length}
           onClick={() => {
             set(undo.at(-1)!);
@@ -367,7 +374,7 @@ export default function Builder({ rows, update, posts }: Props) {
           <Undo2 />
         </button>
         <button
-          title="Redo"
+          title={tx("Redo")}
           disabled={!redo.length}
           onClick={() => {
             set(redo[0]);
@@ -380,7 +387,7 @@ export default function Builder({ rows, update, posts }: Props) {
           <Redo2 />
         </button>
         <button
-          title="History"
+          title={tx("History")}
           onClick={() => {
             choose("History");
             expand(false);
@@ -388,7 +395,7 @@ export default function Builder({ rows, update, posts }: Props) {
         >
           <History />
         </button>
-        <button title="Canvas only" onClick={() => expand(!full)}>
+        <button title={tx("Canvas only")} onClick={() => expand(!full)}>
           <ChevronsLeftRight />
         </button>
         {!isLayout &&
@@ -398,7 +405,7 @@ export default function Builder({ rows, update, posts }: Props) {
               className="button"
               target="_blank"
               rel="noreferrer"
-              title="View published page"
+              title={tx("View published page")}
               href={
                 (lang === "ar" ? "/ar" : "") +
                 "/" +
@@ -409,19 +416,19 @@ export default function Builder({ rows, update, posts }: Props) {
             </a>
           )}
         <button disabled={busy} onClick={() => save("draft")}>
-          <Save /> Save draft
+          <Save /> {tx("Save draft")}
         </button>
         <button
           className="primary"
           disabled={busy}
           onClick={() => save("publication")}
         >
-          Publish
+          {tx("Publish")}
         </button>
         <small role="status">
           {busy
-            ? "Saving…"
-            : err || (changed ? "Unsaved" : base ? "Saved" : "V18")}
+            ? tx("Saving…")
+            : err || (changed ? tx("Unsaved") : base ? tx("Saved") : "V18")}
         </small>
       </div>
       <div className={"editGrid " + (full ? "expanded" : "")}>
@@ -481,7 +488,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     ))}
                     <div className="row">
                       <button
-                        title="Move link up"
+                        title={tx("Move link up")}
                         disabled={!i}
                         onClick={() => {
                           let menu = p.menu.slice();
@@ -492,7 +499,7 @@ export default function Builder({ rows, update, posts }: Props) {
                         <ArrowUp />
                       </button>
                       <button
-                        title="Remove link"
+                        title={tx("Remove link")}
                         onClick={() =>
                           edit({ ...p, menu: p.menu.filter((x, j) => i !== j) })
                         }
@@ -514,7 +521,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     })
                   }
                 >
-                  Add link
+                  {tx("Add link")}
                 </button>
               </div>
             ) : tab === "SEO" ? (
@@ -522,17 +529,17 @@ export default function Builder({ rows, update, posts }: Props) {
                 {p.post && (
                   <>
                     <label>
-                      Author name
+                      {tx("Author name")}
                       <input
                         value={p.byline || ""}
-                        placeholder="Arabic Light Academy"
+                        placeholder={tx("Arabic Light Academy")}
                         maxLength={90}
                         dir="auto"
                         onChange={(e) => edit({ ...p, byline: e.target.value })}
                       />
                     </label>
                     <label>
-                      Category
+                      {tx("Category")}
                       <input
                         value={
                           (lang === "ar" ? p.arCategory : p.category) || ""
@@ -577,7 +584,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     {k}
                   </label>
                 ))}
-                <small>Preview indexing is always disabled.</small>
+                <small>{tx("Preview indexing is always disabled.")}</small>
                 {!builtins[p.slug] &&
                   base &&
                   latest(p.slug)?.kind !== "removed" && (
@@ -588,7 +595,7 @@ export default function Builder({ rows, update, posts }: Props) {
                         ) && save("remove")
                       }
                     >
-                      Archive page
+                      {tx("Archive page")}
                     </button>
                   )}
               </div>
@@ -633,21 +640,21 @@ export default function Builder({ rows, update, posts }: Props) {
                     {!isLayout && (
                       <div className="row tight">
                         <button
-                          title="Move up"
+                          title={tx("Move up")}
                           disabled={!i}
                           onClick={() => move(i, i - 1)}
                         >
                           <ArrowUp />
                         </button>
                         <button
-                          title="Move down"
+                          title={tx("Move down")}
                           disabled={i === p.blocks.length - 1}
                           onClick={() => move(i, i + 1)}
                         >
                           <ArrowDown />
                         </button>
                         <button
-                          title="Duplicate"
+                          title={tx("Duplicate")}
                           onClick={() => {
                             let blocks = [...p.blocks];
                             blocks.splice(i + 1, 0, {
@@ -661,7 +668,7 @@ export default function Builder({ rows, update, posts }: Props) {
                           <Copy />
                         </button>
                         <button
-                          title="Remove"
+                          title={tx("Remove")}
                           onClick={() => {
                             edit({
                               ...p,
@@ -683,7 +690,7 @@ export default function Builder({ rows, update, posts }: Props) {
         <div className="canvas" ref={canvas}>
           <iframe
             ref={iframe}
-            title="Page preview"
+            title={tx("Page preview")}
             onLoad={() =>
               iframe.current?.contentWindow?.postMessage({ focus: index }, "*")
             }
@@ -713,24 +720,25 @@ export default function Builder({ rows, update, posts }: Props) {
             <div className="tools">
               {tab === "History" ? (
                 <>
-                  <h3>Revision history</h3>
+                  <h3>{tx("Revision history")}</h3>
                   <small>
-                    Restore opens a working copy. Save as a draft or publish to
-                    apply.
+                    {tx(
+                      "Restore opens a working copy. Save as a draft or publish to apply.",
+                    )}
                   </small>
                   {history.map((r, i) => (
                     <div key={r.id} className="box">
                       <b>{r.status}</b>
                       <small>{new Date(r.created).toLocaleString()}</small>
                       <small>
-                        {r.page.blocks.length} sections ·{" "}
+                        {r.page.blocks.length} {tx("sections ·")}{" "}
                         {
                           r.page.blocks.filter(
                             (x: Block, j: number) =>
                               JSON.stringify(x) !== JSON.stringify(p.blocks[j]),
                           ).length
                         }{" "}
-                        different
+                        {tx("different")}
                       </small>
                       <button
                         onClick={() => {
@@ -739,7 +747,8 @@ export default function Builder({ rows, update, posts }: Props) {
                           choose("Content");
                         }}
                       >
-                        Restore #{history.length - i}
+                        {tx("Restore #")}
+                        {history.length - i}
                       </button>
                     </div>
                   ))}
@@ -750,17 +759,17 @@ export default function Builder({ rows, update, posts }: Props) {
                         select(0);
                       }}
                     >
-                      Restore original V18
+                      {tx("Restore original V18")}
                     </button>
                   )}
                 </>
               ) : !b ? (
-                <span>Add a section to start.</span>
+                <span>{tx("Add a section to start.")}</span>
               ) : tab === "Design" ? (
                 <>
                   {(["bg", "color"] as const).map((k) => (
                     <label key={k}>
-                      {k === "bg" ? "Background" : "Text color"}
+                      {k === "bg" ? tx("Background") : tx("Text color")}
                       <input
                         type="color"
                         value={
@@ -777,7 +786,7 @@ export default function Builder({ rows, update, posts }: Props) {
                         value={b.style[k] || ""}
                         onChange={(e) => style({ [k]: e.target.value })}
                       >
-                        <option value="">Default</option>
+                        <option value="">{tx("Default")}</option>
                         {(k === "font"
                           ? [
                               "Arial",
@@ -796,7 +805,7 @@ export default function Builder({ rows, update, posts }: Props) {
                   {(["pad", "size", "radius"] as const).map((k, i) => (
                     <label key={k}>
                       {["Vertical spacing", "Type size", "Corner radius"][i]} ·{" "}
-                      {b.style[k] ?? "Auto"}
+                      {b.style[k] ?? tx("Auto")}
                       <input
                         type="range"
                         min={k === "size" ? 10 : 0}
@@ -807,7 +816,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     </label>
                   ))}
                   <label>
-                    Line height · {b.style.lineHeight ?? "Auto"}
+                    {tx("Line height ·")} {b.style.lineHeight ?? tx("Auto")}
                     <input
                       type="range"
                       min="1"
@@ -818,15 +827,15 @@ export default function Builder({ rows, update, posts }: Props) {
                     />
                   </label>
                   <label>
-                    Shadow
+                    {tx("Shadow")}
                     <select
                       value={b.style.shadow || ""}
                       onChange={(e) => style({ shadow: e.target.value })}
                     >
-                      <option value="">Default</option>
-                      <option>Soft</option>
-                      <option>Raised</option>
-                      <option>None</option>
+                      <option value="">{tx("Default")}</option>
+                      <option value="Soft">{tx("Soft")}</option>
+                      <option value="Raised">{tx("Raised")}</option>
+                      <option value="None">{tx("None")}</option>
                     </select>
                   </label>
                   {(b.links.length > 0 ||
@@ -835,7 +844,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     )) && (
                     <>
                       <label>
-                        Button background
+                        {tx("Button background")}
                         <input
                           type="color"
                           value={b.style.buttonBg || "#ad653c"}
@@ -843,7 +852,7 @@ export default function Builder({ rows, update, posts }: Props) {
                         />
                       </label>
                       <label>
-                        Button text
+                        {tx("Button text")}
                         <input
                           type="color"
                           value={b.style.buttonColor || "#ffffff"}
@@ -853,7 +862,8 @@ export default function Builder({ rows, update, posts }: Props) {
                         />
                       </label>
                       <label>
-                        Button corners · {b.style.buttonRadius ?? "Auto"}
+                        {tx("Button corners ·")}{" "}
+                        {b.style.buttonRadius ?? tx("Auto")}
                         <input
                           type="range"
                           min="0"
@@ -867,13 +877,13 @@ export default function Builder({ rows, update, posts }: Props) {
                     </>
                   )}
                   <button onClick={() => change({ style: {} })}>
-                    Reset styling
+                    {tx("Reset styling")}
                   </button>
                 </>
               ) : tab === "Visibility" ? (
                 <>
                   <label>
-                    Audience
+                    {tx("Audience")}
                     <select
                       value={b.style.audience || "Everyone"}
                       onChange={(e) => style({ audience: e.target.value })}
@@ -896,7 +906,7 @@ export default function Builder({ rows, update, posts }: Props) {
                           })
                         }
                       />{" "}
-                      Hide on {x}
+                      {tx("Hide on")} {x}
                     </label>
                   ))}
                 </>
@@ -909,7 +919,8 @@ export default function Builder({ rows, update, posts }: Props) {
                   {b.type === "pricing-3" &&
                     p.rates.map((x, i) => (
                       <label key={i}>
-                        {["Starter", "Standard", "Premium"][i]} · USD / hour
+                        {["Starter", "Standard", "Premium"][i]}{" "}
+                        {tx("· USD / hour")}
                         <input
                           type="number"
                           value={x}
@@ -954,7 +965,7 @@ export default function Builder({ rows, update, posts }: Props) {
                   {b.links.map((v, i) => (
                     <label key={i}>
                       {b.type === "video"
-                        ? "Video URL (MP4)"
+                        ? tx("Video URL (MP4)")
                         : "Link " + (i + 1)}
                       <input
                         value={v}
@@ -965,7 +976,7 @@ export default function Builder({ rows, update, posts }: Props) {
                   {b.images.map((v, i) => (
                     <div className="box" key={i}>
                       <label>
-                        Image {i + 1}
+                        {tx("Image")} {i + 1}
                         <input
                           value={v}
                           onChange={(e) =>
@@ -974,14 +985,14 @@ export default function Builder({ rows, update, posts }: Props) {
                         />
                       </label>
                       <label>
-                        Alt text
+                        {tx("Alt text")}
                         <input
                           value={b.alts[i]}
                           onChange={(e) => editArray("alts", i, e.target.value)}
                         />
                       </label>
                       <input
-                        aria-label="Upload image"
+                        aria-label={tx("Upload image")}
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         onChange={async (e) => {
