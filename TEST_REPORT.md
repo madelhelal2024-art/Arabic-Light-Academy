@@ -1,3 +1,10 @@
+# Verification · 17 December 2026 · hosting moved to Supabase noor-academy
+- Applied the three migrations in order to Supabase project `noor-academy` (eu-central-1). The project also holds an unrelated earlier site's tables; names do not overlap and no academy table existed before.
+- Rotated the Ed25519 key pair. Deployed `academy-server` with the new verify key and JWT verification off, as documented. The private key is only in the Vercel Preview variable `ACADEMY_SIGNING_KEY`.
+- Created the three synthetic `@academy.test` accounts directly in Auth and `academy_profiles`. Earlier review data on the previous Supabase project was not copied.
+- Vercel preview qhsvtk06e (commit fe11ef6, branch alias): admin, teacher and student each signed in and reached `/lms/admin`, `/lms/teacher` and `/lms/student` with no page errors. The admin dashboard read three users from the new database. Anonymous `GET /api/academy` returned 401. A placement request submitted from `/placement` was stored as a `placement` record with status New, and the revision advanced.
+- Not run: the Playwright suite, write tests for courses, sessions and quizzes on the hosted preview.
+
 # Verification · 17 December 2026 · courses, curriculum, lessons and exams
 - Node 24.22.3. `npx tsc --noEmit` passed. The separate Games Studio workspace is now excluded from the LMS type check, because its own packages are not installed with the LMS.
 - Clean `npm run build` passed (Next.js 16.5.1, webpack).
