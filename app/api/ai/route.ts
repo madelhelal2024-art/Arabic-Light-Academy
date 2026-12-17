@@ -2,9 +2,10 @@ import { NextRequest } from "next/server";
 import { load, identify, limit, errorResponse } from "../../../lib/server";
 import { check } from "../../../lib/domain";
 import { courseAI } from "../../../lib/ai";
+import { writeArticle } from "../../../lib/article";
 export const dynamic = "force-dynamic";
-// A full course outline can take a minute or more.
-export const maxDuration = 180;
+// A full course outline or a two-language article can take a few minutes.
+export const maxDuration = 300;
 export async function POST(req: NextRequest) {
   try {
     const origin = req.headers.get("origin");
@@ -32,9 +33,12 @@ export async function POST(req: NextRequest) {
     // Per person: 6 a minute and 40 an hour.
     limit("ai:" + u.id, 6);
     limit("ai-hour:" + u.id, 40, 3600000);
-    return Response.json(await courseAI(u, p), {
-      headers: { "Cache-Control": "private, no-store" },
-    });
+    return Response.json(
+      await (p.task === "article" ? writeArticle(u, p) : courseAI(u, p)),
+      {
+        headers: { "Cache-Control": "private, no-store" },
+      },
+    );
   } catch (e) {
     return errorResponse(e);
   }

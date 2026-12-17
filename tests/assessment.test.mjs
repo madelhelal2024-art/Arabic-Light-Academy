@@ -496,3 +496,53 @@ test("Only administrators build courses; prices and sales are checked", () => {
   assert.equal(w.s.rows.find((r) => r.title === "Free course").amount, 0);
   assert.ok(!view(w.s, w.teacher).rows.some((r) => r.title === "Free course"));
 });
+
+test("Article text is escaped, links stay inside the academy, and one language fills both", async () => {
+  const { formatArticle } = await import("../lib/rich.ts");
+  const { tidyArticle, keepLinks } = await import("../lib/article.ts");
+  const esc = (v) =>
+    String(v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  const html = formatArticle(
+    'Intro <script>alert(1)</script> **bold**\n\n- one\n- two\n\n1. first\n\n### Sub\nSee [programs](/programs) and [x](javascript:alert(1)) [y](/p" onmouseover="z)',
+    (p) => "/ar" + p,
+    esc,
+  );
+  assert.ok(!html.includes("<script>"));
+  assert.ok(html.includes("&lt;script&gt;"));
+  assert.ok(html.includes("<strong>bold</strong>"));
+  assert.ok(html.includes("<ul><li>one</li><li>two</li></ul>"));
+  assert.ok(html.includes("<ol><li>first</li></ol>"));
+  assert.ok(html.includes("<h3>Sub</h3>"));
+  assert.ok(html.includes('<a href="/ar/programs">programs</a>'));
+  assert.ok(!html.includes('javascript:alert(1)"'));
+  assert.ok(!html.includes('href="/ar/p"'));
+  assert.equal(
+    keepLinks("[a](/pricing) [b](https://evil.test) [c](/unknown)"),
+    "[a](/pricing) b c",
+  );
+  const a = tidyArticle(
+    {
+      slug: "Letters At Home!",
+      title_ar: "الحروف في البيت",
+      sections: [
+        {
+          heading_ar: "مقدمة",
+          body_ar: "نص [برامجنا](/programs)",
+          heading_en: "",
+          body_en: "",
+        },
+      ],
+      faq: [{ q_ar: "سؤال؟", a_ar: "جواب.", q_en: "", a_en: "" }],
+    },
+    "ar",
+  );
+  assert.equal(a.slug, "letters-at-home");
+  assert.deepEqual(a.sections[0].en, a.sections[0].ar);
+  assert.equal(a.title, "الحروف في البيت");
+  assert.equal(a.faq.length, 1);
+});

@@ -1,5 +1,6 @@
 import model from "./v18.json";
 import dictionary from "./ar.json";
+import { formatArticle } from "./rich.ts";
 import {
   check,
   safeUrl,
@@ -69,6 +70,7 @@ export const builtins: Record<string, { cls: string; layers: string[] }> =
 const templates: Record<string, Template> = model.templates;
 export const extras: Record<string, string> = {
   text: "Text",
+  article: "Article section",
   split: "Image & text",
   hero: "Hero",
   cta: "Call to action",
@@ -410,12 +412,20 @@ function url(raw: string, l: Locale) {
     return "#";
   }
 }
+export function richText(src: string, l: Locale) {
+  return formatArticle(src, (path) => url(path, l), esc);
+}
 function image(raw: string) {
   try {
     return esc(safeUrl(raw));
   } catch {
     return "";
   }
+}
+// The AdSense publisher ID, set once the account exists (ca-pub-…).
+export function adsenseClient() {
+  const id = process.env.ADSENSE_CLIENT || "";
+  return /^ca-pub-\d{10,20}$/.test(id) ? id : "";
 }
 export function render(
   page: Page,
@@ -490,32 +500,41 @@ export function render(
         '">' +
         (b.type === "picture"
           ? visual
-          : b.type === "video"
+          : b.type === "article"
             ? "<h2>" +
               t(0) +
-              '</h2><video controls preload="metadata" src="' +
-              ln(0) +
-              '"></video><p>' +
-              t(1) +
-              "</p>"
-            : b.type === "faq"
-              ? "<details><summary>" + t(0) + "</summary>" + t(1) + "</details>"
-              : b.type === "cards"
-                ? "<h2>" +
+              "</h2>" +
+              richText(b[lang][1] ?? b.en[1] ?? "", lang)
+            : b.type === "video"
+              ? "<h2>" +
+                t(0) +
+                '</h2><video controls preload="metadata" src="' +
+                ln(0) +
+                '"></video><p>' +
+                t(1) +
+                "</p>"
+              : b.type === "faq"
+                ? "<details><summary>" +
                   t(0) +
-                  '</h2><div class="grid">' +
-                  [1, 3, 5]
-                    .map(
-                      (j) =>
-                        '<div class="card"><h3>' +
-                        t(j) +
-                        "</h3><p>" +
-                        t(j + 1) +
-                        "</p></div>",
-                    )
-                    .join("") +
-                  "</div>"
-                : text + (b.images[0] ? visual : "")) +
+                  "</summary>" +
+                  t(1) +
+                  "</details>"
+                : b.type === "cards"
+                  ? "<h2>" +
+                    t(0) +
+                    '</h2><div class="grid">' +
+                    [1, 3, 5]
+                      .map(
+                        (j) =>
+                          '<div class="card"><h3>' +
+                          t(j) +
+                          "</h3><p>" +
+                          t(j + 1) +
+                          "</p></div>",
+                      )
+                      .join("") +
+                    "</div>"
+                  : text + (b.images[0] ? visual : "")) +
         "</div>";
     }
     let id = "b" + i + "-" + (selectable ? "e" : "v") + "-" + b.key;
@@ -689,6 +708,9 @@ export function render(
       : "") +
     (structured
       ? '<script type="application/ld+json">' + structured + "</script>"
+      : "") +
+    (!noindex && adsenseClient()
+      ? '<meta name="google-adsense-account" content="' + adsenseClient() + '">'
       : "") +
     '<link rel="icon" href="/v18/logo.png"><link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"></head><body data-editor="' +
     editing +

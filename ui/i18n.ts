@@ -914,6 +914,50 @@ const ar: Record<string, string> = {
   "The sale must end after it starts.": "يجب أن ينتهي الخصم بعد بدايته.",
   "Only administrators enroll students": "تسجيل الطلاب للمسؤولين فقط",
   "Course sent for review · ": "دورة مرسلة للمراجعة · ",
+  // article writer
+  "Write an article with AI": "اكتب مقالًا بالذكاء الاصطناعي",
+  "Article section": "قسم مقال",
+  "The assistant drafts a useful, original article for the academy blog. You review it in the editor, add an image, and publish. Nothing is saved until you save the post.":
+    "يكتب المساعد مسودة مقال أصلي ومفيد لمدونة الأكاديمية. تراجعه في المحرر وتضيف صورة ثم تنشره. لا يُحفظ شيء قبل حفظ المقال.",
+  "Topic or reader question": "الموضوع أو سؤال القارئ",
+  "e.g. How can my child learn the Arabic letters at home?":
+    "مثال: كيف يتعلم طفلي الحروف العربية في البيت؟",
+  "Main search phrase (optional)": "عبارة البحث الرئيسية (اختياري)",
+  Reader: "القارئ",
+  "e.g. Parents of children aged 5 to 7":
+    "مثال: أولياء أمور الأطفال من 5 إلى 7 سنوات",
+  "Programme it supports": "البرنامج المرتبط",
+  "Arabic and English": "العربية والإنجليزية",
+  Length: "الطول",
+  "Short · 700–1,000 words": "قصير · 700–1,000 كلمة",
+  "Standard · 1,200–1,600 words": "متوسط · 1,200–1,600 كلمة",
+  "Long · 1,800–2,400 words": "طويل · 1,800–2,400 كلمة",
+  Author: "الكاتب",
+  "Writing… this can take two or three minutes":
+    "جارٍ الكتابة… قد يستغرق دقيقتين أو ثلاثًا",
+  "Write again": "اكتب نسخة أخرى",
+  "Write the article": "اكتب المقال",
+  "Sample article: the AI key is not set up yet, so this is placeholder content for trying the screens.":
+    "مقال تجريبي: مفتاح الذكاء الاصطناعي لم يُضف بعد، وهذا محتوى مؤقت لتجربة الشاشات.",
+  "Frequently asked questions": "الأسئلة الشائعة",
+  "Share image idea": "فكرة صورة المشاركة",
+  "Publishing check": "فحص النشر",
+  "Title under 60 characters": "العنوان أقل من 60 حرفًا",
+  "Description under 155 characters": "الوصف أقل من 155 حرفًا",
+  "4 to 8 sections": "من 4 إلى 8 أقسام",
+  "Substantial length for the chosen size": "طول كافٍ للحجم المختار",
+  "Links to academy pages": "روابط لصفحات الأكاديمية",
+  "No wording about clicking ads": "لا عبارات تدعو للضغط على الإعلانات",
+  "No facts left to confirm": "لا معلومات تحتاج تأكيدًا",
+  "No scholar or teacher review needed": "لا يحتاج مراجعة عالم أو معلم",
+  Confirm: "للتأكيد",
+  "Open in the editor as a draft": "افتح في المحرر كمسودة",
+  "Add a share image and check the facts before you publish.":
+    "أضف صورة للمشاركة وتأكد من المعلومات قبل النشر.",
+  "The article was too long. Choose a shorter length.":
+    "المقال أطول من اللازم. اختر طولًا أقصر.",
+  "The assistant returned no sections. Try again.":
+    "لم يكتب المساعد أي أقسام. حاول مرة أخرى.",
 };
 
 export function translate(lang: Lang, text: string) {

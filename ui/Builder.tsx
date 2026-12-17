@@ -20,7 +20,9 @@ import {
   PanelsTopLeft,
   Save,
   ChevronsLeftRight,
+  Sparkles,
 } from "lucide-react";
+import ArticleWriter from "./ArticleWriter";
 import {
   builtins,
   initialPage,
@@ -53,7 +55,8 @@ export default function Builder({ rows, update, posts }: Props) {
     [changed, dirty] = useState(false),
     [full, expand] = useState(false),
     [filter, filterBy] = useState("All"),
-    [create, creating] = useState(false);
+    [create, creating] = useState(false),
+    [writer, writing] = useState(false);
   const iframe = useRef<HTMLIFrameElement>(null),
     canvas = useRef<HTMLDivElement>(null);
   const docs = rows.filter((x) => x.page),
@@ -186,6 +189,11 @@ export default function Builder({ rows, update, posts }: Props) {
             </p>
           </div>
           <div className="row">
+            {posts && (
+              <button className="primary" onClick={() => writing(!writer)}>
+                <Sparkles /> {tx("Write an article with AI")}
+              </button>
+            )}
             <button onClick={() => creating(!create)}>
               <Plus /> {posts ? tx("New post") : tx("New page")}
             </button>
@@ -196,6 +204,16 @@ export default function Builder({ rows, update, posts }: Props) {
             )}
           </div>
         </div>
+        {posts && writer && (
+          <ArticleWriter
+            taken={slugs}
+            close={() => writing(false)}
+            open={(slug, page) => {
+              writing(false);
+              open(slug, page);
+            }}
+          />
+        )}
         {create && (
           <form
             className="panel row"

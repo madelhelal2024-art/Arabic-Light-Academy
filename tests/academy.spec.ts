@@ -1014,3 +1014,32 @@ test("Admin course wizard preserves drafts and publishes to enrolled learners", 
   await expect(learner.getByText("مَرْحَبًا", { exact: true })).toBeVisible();
   await learner.close();
 });
+
+test("Administrators draft a blog article with the assistant and publish it", async ({
+  page,
+}) => {
+  await sign(page, "admin");
+  await page.goto("/lms/admin#Blog%20posts");
+  await page
+    .getByRole("button", { name: "Write an article with AI" })
+    .first()
+    .click();
+  const writer = page.locator(".article-writer");
+  await writer
+    .getByLabel("Topic or reader question")
+    .fill("How can my child learn the Arabic letters at home?");
+  await writer.getByRole("button", { name: "Write the article" }).click();
+  await expect(writer.locator(".readiness li")).toHaveCount(9);
+  await writer
+    .getByRole("button", { name: "Open in the editor as a draft" })
+    .click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect
+    .poll(async () => (await page.request.get("/ar/sample-article")).status())
+    .toBe(200);
+  const html = await (await page.request.get("/ar/sample-article")).text();
+  expect(html.match(/added article/g)?.length).toBe(3);
+  expect(html).toContain('href="/ar/programs"');
+  expect(html).toContain("BlogPosting");
+  expect(html).not.toContain("google-adsense-account");
+});

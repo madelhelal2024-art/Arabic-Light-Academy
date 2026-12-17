@@ -1758,3 +1758,27 @@ canvas {
     width: auto;
   }
 }
+/* ——— Article writer ——— */
+.article-writer h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.article-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+  align-items: start;
+}
+.article-draft .readiness em.count {
+  background: #f2f4f6;
+  color: var(--muted);
+}
+.readiness li:not(.ok) svg.lucide-circle-alert {
+  color: #c27c0e;
+}
+@media (max-width: 1000px) {
+  .article-draft {
+    grid-template-columns: 1fr;
+  }
+}
