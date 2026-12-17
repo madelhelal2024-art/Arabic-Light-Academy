@@ -154,7 +154,7 @@ export default function Calendar({
               className={mode === x ? "selected" : ""}
               onClick={() => choose(x)}
             >
-              {x}
+              {tx(x)}
             </button>
           ))}
         </div>

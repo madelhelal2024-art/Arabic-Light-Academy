@@ -1,5 +1,5 @@
 "use client";
-import { tx } from "./i18n";
+import { activeLocale, tx } from "./i18n";
 import { useState, useRef, useEffect } from "react";
 import {
   Monitor,
@@ -158,13 +158,15 @@ export default function Builder({ rows, update, posts }: Props) {
       update(data);
       version(data.rows.find((r: Row) => r.slug === p.slug)?.id || "");
       dirty(false);
-      msg(action === "publication" ? "Published to preview" : "Draft saved");
+      msg(
+        tx(action === "publication" ? "Published to preview" : "Draft saved"),
+      );
       if (action === "remove") {
         set(null);
         msg("");
       }
     } catch (e: any) {
-      msg(e.message);
+      msg(tx(e.message));
     } finally {
       working(false);
     }
@@ -208,7 +210,7 @@ export default function Builder({ rows, update, posts }: Props) {
                 page.blocks[0].en[0] = page.title;
                 open(slug, page);
               } catch (e: any) {
-                msg(e.message);
+                msg(tx(e.message));
               }
             }}
           >
@@ -286,15 +288,17 @@ export default function Builder({ rows, update, posts }: Props) {
                     <tr key={k}>
                       <td>
                         <button className="plain" onClick={() => open(k)}>
-                          {title}
+                          {tx(title)}
                         </button>
                       </td>
                       <td>/{k}</td>
                       <td>
-                        <span className={"tag " + status}>{status}</span>
+                        <span className={"tag " + status}>{tx(status)}</span>
                       </td>
                       <td>
-                        {r ? new Date(r.created).toLocaleString() : "V18"}
+                        {r
+                          ? new Date(r.created).toLocaleString(activeLocale())
+                          : "V18"}
                       </td>
                       <td>
                         <button onClick={() => open(k)}>{tx("Edit")}</button>
@@ -442,7 +446,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     className={tab === t ? "selected" : ""}
                     onClick={() => choose(t)}
                   >
-                    {t}
+                    {tx(t)}
                   </button>
                 ),
               )}
@@ -461,7 +465,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     }}
                   >
                     <Plus />
-                    {name}
+                    {tx(name)}
                   </button>
                 ))}
               </div>
@@ -713,7 +717,7 @@ export default function Builder({ rows, update, posts }: Props) {
                   className={tab === t ? "selected" : ""}
                   onClick={() => choose(t)}
                 >
-                  {t}
+                  {tx(t)}
                 </button>
               ))}
             </div>
@@ -728,8 +732,10 @@ export default function Builder({ rows, update, posts }: Props) {
                   </small>
                   {history.map((r, i) => (
                     <div key={r.id} className="box">
-                      <b>{r.status}</b>
-                      <small>{new Date(r.created).toLocaleString()}</small>
+                      <b>{tx(r.status)}</b>
+                      <small>
+                        {new Date(r.created).toLocaleString(activeLocale())}
+                      </small>
                       <small>
                         {r.page.blocks.length} {tx("sections ·")}{" "}
                         {
@@ -889,7 +895,9 @@ export default function Builder({ rows, update, posts }: Props) {
                       onChange={(e) => style({ audience: e.target.value })}
                     >
                       {["Everyone", "Visitors", "Members"].map((v) => (
-                        <option key={v}>{v}</option>
+                        <option key={v} value={v}>
+                          {tx(v)}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -1006,7 +1014,7 @@ export default function Builder({ rows, update, posts }: Props) {
                             update(d);
                             editArray("images", i, "/api/files/" + d.fileId);
                           } catch (e: any) {
-                            msg(e.message);
+                            msg(tx(e.message));
                           } finally {
                             working(false);
                           }

@@ -293,7 +293,9 @@ export default function CourseBuilder({
           {tx("Program")}
           <select name="program" defaultValue={c?.program}>
             {programs.map((p) => (
-              <option key={p}>{p}</option>
+              <option key={p} value={p}>
+                {tx(p)}
+              </option>
             ))}
           </select>
         </label>
@@ -323,7 +325,9 @@ export default function CourseBuilder({
           {tx("Delivery")}
           <select name="mode" defaultValue={c?.mode}>
             {["Live", "Self-paced", "Hybrid"].map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {tx(x)}
+              </option>
             ))}
           </select>
         </label>
@@ -560,7 +564,7 @@ export default function CourseBuilder({
                             try {
                               edit({ file: (await api(form)).fileId });
                             } catch (x: any) {
-                              fail(x.message);
+                              fail(tx(x.message));
                             } finally {
                               load("");
                             }

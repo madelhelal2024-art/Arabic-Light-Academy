@@ -80,7 +80,7 @@ export default function Board() {
               onClick={() => pick(v)}
             >
               <Icon />
-              {v}
+              {tx(v)}
             </button>
           );
         })}
@@ -129,7 +129,7 @@ export default function Board() {
               style={{ color: v, borderColor: v }}
               onClick={() => ink(v)}
             >
-              {["Default", "غُنّة", "مدّ", "إدغام", "قلقلة", "إخفاء"][i]}
+              {[tx("Default"), "غُنّة", "مدّ", "إدغام", "قلقلة", "إخفاء"][i]}
             </button>
           ),
         )}

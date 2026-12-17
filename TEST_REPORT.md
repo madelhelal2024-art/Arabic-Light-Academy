@@ -1,3 +1,11 @@
+# Verification · 17 December 2026 · Arabic dashboards
+- `npx tsc --noEmit`, `npm run build` and Prettier on the changed files passed. `npm test`: 13 of 13 passed.
+- Local mode (`next start`, synthetic accounts): a script opened every sidebar page of the three roles in Arabic, 30 admin, 17 teacher and 23 student pages, and the add form where one exists. No page errors. English lines fell from 70 on the first pass to content only: page and person names, and the technical terms UTC, HTTPS, CSV and V18.
+- In Arabic, admin added a teacher by choosing «معلم»; the stored role was `teacher`. Options keep their English value, so Arabic labels never change stored data.
+- In English the shell stays LTR with the original labels and no Arabic text.
+- Hosted preview a3f0578: admin, teacher and student dashboards checked in Arabic before the last label fixes.
+- Not run: Playwright suite.
+
 # Verification · 17 December 2026 · learner visibility
 - `npx tsc --noEmit` passed. `npm run build` passed. Prettier check passed on the changed files.
 - `npm test`: 13 of 13 passed. New test: through `view()` and through RLS in PGlite, a learner does not get a lesson in a hidden unit, a quiz on that lesson, a quiz on a draft lesson or a quiz before its start; the learner still gets open lessons and quizzes, and before opening sees the quiz without its questions. The teacher still reads all of them.

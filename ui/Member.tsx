@@ -132,7 +132,7 @@ export default function Member({
             {summary.map(([k, v]) => (
               <div key={k}>
                 <strong>{v}</strong>
-                <small>{k}</small>
+                <small>{tx(String(k))}</small>
               </div>
             ))}
           </div>

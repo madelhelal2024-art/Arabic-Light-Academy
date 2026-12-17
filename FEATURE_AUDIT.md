@@ -10,3 +10,7 @@ Scope is the academy-studio application preserved in the games-studio branch. Se
 - Existing, reused — course builder from `feature/admin-course-builder`, Add user, enrollment, quiz keys, grading, file uploads and permissions.
 - Added — eight question types with settings, ten lesson types, unit notes and hidden units, roster management, teacher reassignment, Arabic switch.
 - Not yet — question bank, multiple attempts, proctoring, certificates tied to pass marks, translation of every older portal label.
+
+# Arabic dashboards · 17 December 2026
+- Added — Arabic labels for every portal page, form, status, permission and server message, Arabic dates, and Arabic menu search.
+- Not translated by design — user content, course, page and person names.

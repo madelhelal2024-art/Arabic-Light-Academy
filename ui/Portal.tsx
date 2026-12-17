@@ -484,7 +484,7 @@ function Form({
                   )?.start,
                 );
               } catch (e: any) {
-                err(e.message);
+                err(tx(e.message));
               }
             }}
           >
@@ -563,7 +563,7 @@ function Form({
                   </option>
                   {spec[k].map(([v, l]) => (
                     <option key={v} value={v}>
-                      {l}
+                      {tx(l)}
                     </option>
                   ))}
                 </select>
@@ -600,7 +600,7 @@ function Form({
                     try {
                       file((await api(form)).fileId);
                     } catch (e: any) {
-                      err(e.message);
+                      err(tx(e.message));
                     } finally {
                       uploading(false);
                     }
@@ -678,7 +678,7 @@ function Form({
           <select name="weeks" defaultValue="1">
             {Array.from({ length: 12 }, (_, i) => (
               <option key={i} value={i + 1}>
-                {i ? String(i + 1) + " weeks" : tx("One session")}
+                {i ? String(i + 1) + " " + tx("weeks") : tx("One session")}
               </option>
             ))}
           </select>
@@ -929,7 +929,7 @@ export default function Portal({ initial }: { initial: Data }) {
       }
       dialog("");
     } catch (e: any) {
-      err(e.message);
+      err(tx(e.message));
     } finally {
       wait(false);
     }
@@ -1191,7 +1191,7 @@ export default function Portal({ initial }: { initial: Data }) {
             >
               <span>
                 {x.title}
-                <small>{x.start ? dt(x.start) : x.program || x.kind}</small>
+                <small>{x.start ? dt(x.start) : tx(x.program || x.kind)}</small>
               </span>
               <span className="tag">{tx(x.status)}</span>
             </button>
@@ -1316,7 +1316,7 @@ export default function Portal({ initial }: { initial: Data }) {
                 <b>{t.name}</b>
                 {["Completed", "Scheduled"].map((status) => (
                   <span key={status}>
-                    {status} ·{" "}
+                    {tx(status)} ·{" "}
                     {(
                       by("session")
                         .filter(
@@ -1328,7 +1328,7 @@ export default function Portal({ initial }: { initial: Data }) {
                           0,
                         ) / 3600000
                     ).toFixed(2)}{" "}
-                    h
+                    {tx("h")}
                   </span>
                 ))}
               </div>
@@ -1679,8 +1679,7 @@ export default function Portal({ initial }: { initial: Data }) {
               </i>
               <h1>{tr(page)}</h1>
               <small>
-                {tx("Home /")}
-                {tr(page)}
+                {tx("Home")} / {tr(page)}
               </small>
               {canAdd && building === undefined && (
                 <button
@@ -1914,7 +1913,9 @@ export default function Portal({ initial }: { initial: Data }) {
                             ? tx("Submit answer")
                             : modal === "editQuiz"
                               ? translate(lang, "Edit questions")
-                              : modal[0].toUpperCase() + modal.slice(1)}
+                              : lang === "ar"
+                                ? tx("Add " + modal)
+                                : modal[0].toUpperCase() + modal.slice(1)}
                 </h2>
                 <button
                   className="icon"
