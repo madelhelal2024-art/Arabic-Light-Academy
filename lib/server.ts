@@ -164,7 +164,12 @@ export async function logout() {
   (await cookies()).delete(cookieName);
 }
 export async function createUser(s: State, p: any) {
-  const role = choice(p.role, ["teacher", "student", "admin"]) as Role,
+  const role = choice(p.role, [
+      "teacher",
+      "student",
+      "admin",
+      "parent",
+    ]) as Role,
     name = str(p.name, 90, true),
     email = mail(p.email),
     password = str(p.password, 128, true);

@@ -425,3 +425,154 @@ test("Learners cannot read hidden units or unopened quizzes, through the view or
     await db.close();
   }
 });
+
+test("Parents follow only linked children, read-only, without private records", async () => {
+  const id = () => crypto.randomUUID();
+  const mk = (role, name) => ({
+    id: id(),
+    role,
+    name,
+    email: name.toLowerCase() + "@example.test",
+    enabled: true,
+    epoch: 1,
+  });
+  const admin = mk("admin", "Admin"),
+    teacher = mk("teacher", "Teacher"),
+    child = mk("student", "Child"),
+    other = mk("student", "Other"),
+    parent = mk("parent", "Parent"),
+    stranger = mk("parent", "Stranger");
+  const s = {
+    version: 0,
+    users: [admin, teacher, child, other, parent, stranger],
+    rows: [],
+  };
+  const course = record("course", "Kids", "Published", admin.id, {
+    teacher: teacher.id,
+  });
+  s.rows.push(course);
+  for (const st of [child, other])
+    operate(s, admin, {
+      action: "create",
+      kind: "enrollment",
+      course: course.id,
+      student: st.id,
+    });
+  const own = (kind, student, props = {}) => {
+    const r = record(kind, kind + " of " + student.name, "Active", admin.id, {
+      student: student.id,
+      course: course.id,
+      ...props,
+    });
+    s.rows.push(r);
+    return r;
+  };
+  const evalChild = own("evaluation", child, { score: 90 }),
+    evalOther = own("evaluation", other, { score: 40 }),
+    pay = own("payment", child, { amount: 120 }),
+    note = own("note", child),
+    quiz = record("quiz", "Quiz", "Published", teacher.id, {
+      course: course.id,
+      questions: [{ prompt: "Noun", options: ["كتاب", "يكتب"] }],
+    });
+  s.rows.push(quiz);
+  operate(s, teacher, {
+    action: "create",
+    kind: "message",
+    ref: child.id,
+    title: "Private",
+    body: "For the child",
+  });
+
+  // Only an administrator links, only parent to student, never twice.
+  const link = {
+    action: "create",
+    kind: "guardian",
+    ref: parent.id,
+    student: child.id,
+  };
+  assert.throws(() => operate(s, teacher, link));
+  assert.throws(() => operate(s, admin, { ...link, ref: teacher.id }));
+  assert.throws(() => operate(s, admin, { ...link, student: teacher.id }));
+  assert.equal(view(s, parent).rows.length, 0);
+  operate(s, admin, link);
+  assert.throws(
+    () => operate(s, admin, link),
+    (e) => e.status === 409,
+  );
+
+  const seen = view(s, parent),
+    ids = new Set(seen.rows.map((r) => r.id));
+  for (const r of [course, evalChild, pay, quiz])
+    assert(ids.has(r.id), r.title);
+  for (const r of [evalOther, note]) assert(!ids.has(r.id), r.title);
+  assert(
+    !seen.rows.some((r) => ["message", "notice", "note"].includes(r.kind)),
+  );
+  assert.equal(seen.rows.find((r) => r.id === quiz.id).questions, undefined);
+  assert(
+    seen.rows.some((r) => r.kind === "guardian" && r.student === child.id),
+  );
+  assert(!seen.users.some((u) => u.id === other.id));
+  assert(seen.users.every((u) => u.email === ""));
+  assert.equal(view(s, stranger).rows.length, 0);
+
+  // Parents change nothing.
+  for (const p of [
+    {
+      action: "create",
+      kind: "message",
+      ref: teacher.id,
+      title: "Hi",
+      body: "Hi",
+    },
+    { action: "create", kind: "ticket", title: "Help", body: "Help" },
+    { action: "create", kind: "submission", ref: quiz.id, body: "Answer" },
+    { action: "read", id: seen.rows[0].id },
+  ])
+    assert.throws(() => operate(s, parent, p));
+
+  // Removing the link or disabling the child ends access.
+  const copy = structuredClone(s);
+  const g = copy.rows.find((r) => r.kind === "guardian");
+  operate(copy, admin, { action: "status", id: g.id, status: "Removed" });
+  assert.equal(view(copy, parent).rows.length, 0);
+  const off = structuredClone(s);
+  off.users.find((u) => u.id === child.id).enabled = false;
+  assert.equal(view(off, parent).rows.length, 0);
+
+  // RLS: the role is accepted and a parent reads no records directly.
+  const db = new PGlite();
+  try {
+    await db.exec(
+      "create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema storage;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated;create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);",
+    );
+    for (const file of readdirSync("supabase/migrations").sort())
+      await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
+    for (const u of s.users)
+      await db.query("insert into auth.users values ($1)", [u.id]);
+    await db.exec("set role service_role");
+    assert.equal(
+      (
+        await db.query("select public.academy_commit($1::jsonb) result", [
+          JSON.stringify(s),
+        ])
+      ).rows[0].result,
+      true,
+    );
+    await db.exec("reset role;set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+      parent.id,
+    ]);
+    assert.equal(
+      (await db.query("select * from public.academy_records")).rows.length,
+      0,
+    );
+    assert.equal(
+      (await db.query("select role from public.academy_profiles")).rows[0].role,
+      "parent",
+    );
+  } finally {
+    await db.close();
+  }
+});

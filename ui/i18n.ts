@@ -747,6 +747,22 @@ const ar: Record<string, string> = {
   "Use each answer once": "استخدم كل إجابة مرة واحدة",
   "Use the layout editor": "استخدم محرر التخطيط",
   "Use weekly intervals": "استخدم فترات أسبوعية",
+  // parents
+  "Following your children": "متابعة الأبناء",
+  Parents: "أولياء الأمور",
+  Parent: "ولي الأمر",
+  parent: "ولي أمر",
+  "Guardian links": "ربط أولياء الأمور",
+  "My children": "أبنائي",
+  Children: "الأبناء",
+  Child: "الابن",
+  "All children": "كل الأبناء",
+  "Your children's learning": "متابعة تعلّم أبنائك",
+  "Add guardian": "ربط ولي أمر بطالب",
+  "Already linked": "مرتبط بالفعل",
+  Removed: "تم الإلغاء",
+  "Linked children's schedule, attendance, results and billing, read-only":
+    "جدول الأبناء المرتبطين وحضورهم ونتائجهم وفواتيرهم، للاطلاع فقط",
 };
 
 export function translate(lang: Lang, text: string) {

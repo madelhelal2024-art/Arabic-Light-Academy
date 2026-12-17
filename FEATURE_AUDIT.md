@@ -14,3 +14,7 @@ Scope is the academy-studio application preserved in the games-studio branch. Se
 # Arabic dashboards · 17 December 2026
 - Added — Arabic labels for every portal page, form, status, permission and server message, Arabic dates, and Arabic menu search.
 - Not translated by design — user content, course, page and person names.
+
+# Parent accounts · 17 December 2026
+- Added — parent account type, administrator-made guardian links, read-only view of linked children's courses, schedule, attendance, assignments, results, certificates and billing, a child picker, and Parents and Guardian links pages for administrators.
+- Not yet — messages between parents and teachers, parent self-registration, consent records.

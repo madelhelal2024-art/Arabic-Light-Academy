@@ -1,3 +1,9 @@
+# Verification · 17 December 2026 · parent accounts
+- `npx tsc --noEmit` and `npm run build` passed. `npm test`: 14 of 14 passed. The new test covers: only an administrator links, only a parent account to a student account, never twice; the parent sees the linked child's course, evaluation, payment and quiz (without questions) and nothing of another learner; no messages, notices or notes; emails blanked; every write refused; removing the link or disabling the child ends access; the database accepts the role and RLS returns no records to a parent.
+- First run failed: a parent still saw the link row after the child was disabled. The view now lists links only for active children.
+- Local mode, Arabic interface: admin created «أم يوسف» as a parent and linked her to Demo Learner. She saw the child's course, session and grade 92, not the other learner's 55, and no add buttons; a direct POST returned 403. With a second child linked, the duplicate link was refused with «مرتبط بالفعل», and the child picker filtered grades per child.
+- Not run: Playwright suite.
+
 # Verification · 17 December 2026 · Arabic dashboards
 - `npx tsc --noEmit`, `npm run build` and Prettier on the changed files passed. `npm test`: 13 of 13 passed.
 - Local mode (`next start`, synthetic accounts): a script opened every sidebar page of the three roles in Arabic, 30 admin, 17 teacher and 23 student pages, and the add form where one exists. No page errors. English lines fell from 70 on the first pass to content only: page and person names, and the technical terms UTC, HTTPS, CSV and V18.

@@ -1,4 +1,4 @@
-export type Role = "admin" | "teacher" | "student";
+export type Role = "admin" | "teacher" | "student" | "parent";
 export type User = {
   id: string;
   role: Role;
@@ -224,8 +224,64 @@ export function ensureAllowed(s: State, u: User, action: string) {
   );
 }
 export const noSecrets = ({ hash: _hash, epoch: _epoch, ...u }: User) => u;
+// Children a parent may follow: active links made by an administrator, to
+// enabled learner accounts only.
+export function children(s: State, parentId: string): User[] {
+  return s.rows
+    .filter(
+      (r) =>
+        r.kind === "guardian" && r.ref === parentId && r.status === "Active",
+    )
+    .map((r) =>
+      s.users.find(
+        (x) => x.id === r.student && x.role === "student" && x.enabled,
+      ),
+    )
+    .filter((x): x is User => !!x);
+}
+// What a parent sees is what each linked child sees, read-only, without the
+// child's private messages, notes, goals, support tickets or quiz questions.
+const privateToLearner = [
+  "message",
+  "notice",
+  "note",
+  "goal",
+  "ticket",
+  "file",
+  "attempt",
+  "quiz-key",
+];
+function guardianView(s: State, u: User) {
+  const rows = new Map<string, Row>(),
+    people = new Map<string, ReturnType<typeof noSecrets>>();
+  const linked = children(s, u.id);
+  for (const link of s.rows)
+    if (
+      link.kind === "guardian" &&
+      link.ref === u.id &&
+      link.status === "Active" &&
+      linked.some((c) => c.id === link.student)
+    )
+      rows.set(link.id, link);
+  for (const child of linked) {
+    const seen = view(s, child);
+    for (const r of seen.rows)
+      if (!privateToLearner.includes(r.kind))
+        rows.set(r.id, r.kind === "quiz" ? { ...r, questions: undefined } : r);
+    for (const x of seen.users)
+      if (x.id !== u.id) people.set(x.id, { ...x, email: "" });
+  }
+  return {
+    users: [...people.values()],
+    rows: [...rows.values()],
+    me: noSecrets(u),
+    blocked: [] as string[],
+    version: s.version,
+  };
+}
 export function view(s: State, u: User) {
   check(u?.enabled);
+  if (u.role === "parent") return guardianView(s, u);
   let admin = u.role === "admin",
     teacher = u.role === "teacher";
   const courses = s.rows
@@ -390,6 +446,8 @@ export function publicRequest(s: State, p: any) {
 }
 export function operate(s: State, u: User, p: any) {
   check(u?.enabled);
+  // Parents follow their children's learning and change nothing.
+  check(u.role !== "parent");
   let admin = u.role === "admin",
     teacher = u.role === "teacher",
     student = u.role === "student";
@@ -758,6 +816,7 @@ export function operate(s: State, u: User, p: any) {
       quiz: ["Published", "Draft"],
       book: ["Published", "Draft", "Archived"],
       enrollment: ["Active", "Withdrawn"],
+      guardian: ["Active", "Removed"],
       session: ["Scheduled", "Completed", "Cancelled"],
       subscription: ["Active", "Cancelled"],
       ticket: ["New", "In progress", "Resolved"],
@@ -792,7 +851,20 @@ export function operate(s: State, u: User, p: any) {
       ))
         studentConflict(s, event, r.student!);
     }
-    if (r.student && status !== r.status)
+    if (r.kind === "guardian" && status === "Active")
+      check(
+        !s.rows.some(
+          (x) =>
+            x.id !== r.id &&
+            x.kind === "guardian" &&
+            x.ref === r.ref &&
+            x.student === r.student &&
+            x.status === "Active",
+        ),
+        "Already linked",
+        409,
+      );
+    if (r.student && r.kind !== "guardian" && status !== r.status)
       notify(
         r.student,
         r.title + " · " + status,
@@ -905,6 +977,24 @@ export function operate(s: State, u: User, p: any) {
       body: str(p.body, 5000, true),
       ref: recipient.id,
     });
+    return;
+  }
+  if (k === "guardian") {
+    check(admin);
+    const parent = account(p.ref, "parent"),
+      child = account(p.student, "student");
+    check(
+      !s.rows.some(
+        (x) =>
+          x.kind === "guardian" &&
+          x.ref === parent.id &&
+          x.student === child.id &&
+          x.status === "Active",
+      ),
+      "Already linked",
+      409,
+    );
+    add(k, child.name, "Active", { ref: parent.id, student: child.id });
     return;
   }
   if (["ticket", "note", "goal"].includes(k)) {

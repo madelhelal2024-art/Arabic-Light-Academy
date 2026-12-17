@@ -72,7 +72,11 @@ type Data = {
 type Section = [string, any, string[]];
 const nav: Record<Role, Section[]> = {
   admin: [
-    ["People Management", Users, ["Users", "Students", "Instructors"]],
+    [
+      "People Management",
+      Users,
+      ["Users", "Students", "Instructors", "Parents", "Guardian links"],
+    ],
     [
       "Site Builder",
       PanelsTopLeft,
@@ -161,6 +165,26 @@ const nav: Record<Role, Section[]> = {
       ["Announcements", "Messages", "Notifications", "Support", "Settings"],
     ],
   ],
+  parent: [
+    [
+      "My children",
+      Users,
+      [
+        "Children",
+        "Courses",
+        "Class schedule",
+        "Attendance",
+        "Assignments",
+        "Quizzes",
+        "Submissions",
+        "Evaluations",
+        "Progress",
+        "Certificates",
+      ],
+    ],
+    ["Billing", Wallet, ["Subscriptions", "Payments"]],
+    ["Communication", MessageSquare, ["Announcements"]],
+  ],
 };
 const kinds: Record<string, string> = {
   "Placement requests": "placement",
@@ -183,6 +207,8 @@ const kinds: Record<string, string> = {
   Certificates: "certificate",
   Books: "book",
   "My library": "book",
+  "Guardian links": "guardian",
+  Children: "guardian",
   Orders: "order",
   "Audit log": "audit",
   Support: "ticket",
@@ -195,6 +221,7 @@ const statuses: Record<string, string[]> = {
   course: ["Published", "Draft", "Archived"],
   book: ["Published", "Draft", "Archived"],
   enrollment: ["Active", "Withdrawn"],
+  guardian: ["Active", "Removed"],
   session: ["Scheduled", "Completed", "Cancelled"],
   subscription: ["Active", "Cancelled"],
   ticket: ["New", "In progress", "Resolved"],
@@ -207,6 +234,7 @@ const descriptors: Record<string, string> = {
   lesson: "course title body url?",
   resource: "course title body url? file?",
   enrollment: "course student",
+  guardian: "ref student",
   session: "course title start end url? body?",
   attendance: "course ref student status body?",
   assignment: "course title body end? url?",
@@ -351,7 +379,7 @@ function Form({
     by = (k: string) => data.rows.filter((x) => x.kind === k);
   const opts = (v: string[]) => v.map((x) => [x, x]);
   const spec: Record<string, string[][]> = {
-    role: opts(["teacher", "student", "admin"]),
+    role: opts(["teacher", "student", "parent", "admin"]),
     program: opts(programs),
     status: opts(["Present", "Absent", "Excused"]),
     mode: opts(
@@ -377,11 +405,13 @@ function Form({
       )
       .map((x) => [x.id, x.name]),
     ref:
-      action === "message"
-        ? users.filter((x) => x.id !== data.me.id).map((x) => [x.id, x.name])
-        : by("session")
-            .filter((x) => x.course === course && x.status !== "Cancelled")
-            .map((x) => [x.id, x.title + " · " + dt(x.start)]),
+      action === "guardian"
+        ? users.filter((x) => x.role === "parent").map((x) => [x.id, x.name])
+        : action === "message"
+          ? users.filter((x) => x.id !== data.me.id).map((x) => [x.id, x.name])
+          : by("session")
+              .filter((x) => x.course === course && x.status !== "Cancelled")
+              .map((x) => [x.id, x.title + " · " + dt(x.start)]),
   };
   const localDate = (t?: string) => {
     if (!t) return "";
@@ -729,15 +759,38 @@ export default function Portal({ initial }: { initial: Data }) {
     [item, focus] = useState<Row>(),
     [error, err] = useState(""),
     [busy, wait] = useState(false),
-    [loaded, mount] = useState(false);
+    [loaded, mount] = useState(false),
+    [childId, pickChild] = useState("");
   const { me, users, rows } = d,
     admin = me.role === "admin",
     teacher = me.role === "teacher",
     student = me.role === "student",
+    parent = me.role === "parent",
+    staff = admin || teacher,
     sections = nav[me.role];
   const person = users.find((x) => x.id === memberId);
   const input = useRef<HTMLInputElement>(null);
-  const by = (k: string) => rows.filter((x) => x.kind === k),
+  // A parent with several children can focus on one of them.
+  const kids = rows.filter((x) => x.kind === "guardian"),
+    childCourses = new Set(
+      rows
+        .filter(
+          (x) =>
+            x.kind === "enrollment" &&
+            x.student === childId &&
+            x.status === "Active",
+        )
+        .map((x) => x.course),
+    ),
+    forChild = (x: Row) =>
+      !parent ||
+      !childId ||
+      (x.kind === "guardian" || x.student
+        ? x.student === childId
+        : x.kind === "course"
+          ? childCourses.has(x.id)
+          : !x.course || childCourses.has(x.course));
+  const by = (k: string) => rows.filter((x) => x.kind === k && forChild(x)),
     name = (id?: string) => users.find((x) => x.id === id)?.name || "",
     course = (id?: string) => rows.find((x) => x.id === id)?.title || "";
   const today = loaded ? Date.now() : 0;
@@ -821,6 +874,7 @@ export default function Portal({ initial }: { initial: Data }) {
   const kind = kinds[page];
   const allowed = (action: string) => !d.blocked.includes(action);
   const canAdd =
+    !parent &&
     allowed(kind) &&
     !!descriptors[kind] &&
     (kind === "message" ||
@@ -838,9 +892,15 @@ export default function Portal({ initial }: { initial: Data }) {
               "lesson",
             ].includes(kind)
           : kind !== "ticket"));
-  const people = ["Users", "Students", "Instructors"].includes(page);
+  const people = ["Users", "Students", "Instructors", "Parents"].includes(page);
   const peopleRole =
-    page === "Students" ? "student" : page === "Instructors" ? "teacher" : "";
+    page === "Students"
+      ? "student"
+      : page === "Instructors"
+        ? "teacher"
+        : page === "Parents"
+          ? "parent"
+          : "";
   const match = (v: string) => v.toLowerCase().includes(query.toLowerCase());
   let list = by(kind).filter(
     (r) =>
@@ -961,7 +1021,7 @@ export default function Portal({ initial }: { initial: Data }) {
             {tx("· Automatic grading")}
           </p>
         ) : null}
-        {r.questions?.length && !student ? (
+        {r.questions?.length && staff ? (
           <QuizKey
             quiz={r}
             keyRow={by("quiz-key").find((x) => x.ref === r.id)}
@@ -1024,7 +1084,7 @@ export default function Portal({ initial }: { initial: Data }) {
           )}
           {allowed(r.kind) &&
             ((admin && ["course", "book"].includes(r.kind)) ||
-              (!student &&
+              (staff &&
                 [
                   "lesson",
                   "assignment",
@@ -1038,7 +1098,7 @@ export default function Portal({ initial }: { initial: Data }) {
               </button>
             )}
           {r.kind === "session" &&
-            !admin &&
+            (student || teacher) &&
             r.status === "Scheduled" &&
             Date.parse(r.start!) > today &&
             allowed(student ? "ticket" : "session") && (
@@ -1072,13 +1132,13 @@ export default function Portal({ initial }: { initial: Data }) {
               {tx("Update status")}
             </button>
           )}
-          {r.kind === "session" && !student && allowed("session") && (
+          {r.kind === "session" && staff && allowed("session") && (
             <button onClick={() => show("reschedule", r)}>
               {tx("Reschedule")}
             </button>
           )}
           {r.kind === "quiz" &&
-            !student &&
+            staff &&
             allowed("quiz") &&
             !tests.some((x) => x.ref === r.id) && (
               <button onClick={() => show("editQuiz", r)}>
@@ -1095,7 +1155,7 @@ export default function Portal({ initial }: { initial: Data }) {
                 {tx("Submit answer")}
               </button>
             ))}
-          {r.kind === "submission" && !student && allowed("grade") && (
+          {r.kind === "submission" && staff && allowed("grade") && (
             <button className="primary" onClick={() => show("grade", r)}>
               {tx("Grade")}
             </button>
@@ -1215,7 +1275,9 @@ export default function Portal({ initial }: { initial: Data }) {
                 ? tx("Academy administration")
                 : teacher
                   ? tx("Your courses and class activity")
-                  : tx("Your learning dashboard")}
+                  : parent
+                    ? tx("Your children's learning")
+                    : tx("Your learning dashboard")}
             </p>
           </div>
         </div>
@@ -1227,7 +1289,9 @@ export default function Portal({ initial }: { initial: Data }) {
                   ? "Website Studio"
                   : teacher
                     ? "Teaching Studio"
-                    : "My library",
+                    : parent
+                      ? "Children"
+                      : "My library",
               )
             }
           >
@@ -1242,10 +1306,12 @@ export default function Portal({ initial }: { initial: Data }) {
               ? tx("Website Studio")
               : teacher
                 ? tx("Teaching Studio")
-                : tx("My library")}
+                : parent
+                  ? tx("My children")
+                  : tx("My library")}
           </button>
-          <button onClick={() => go(student ? "Progress" : "Reports")}>
-            <BarChart3 /> {student ? tx("Progress") : tx("Reports")}
+          <button onClick={() => go(staff ? "Reports" : "Progress")}>
+            <BarChart3 /> {staff ? tx("Reports") : tx("Progress")}
           </button>
         </div>
       </section>
@@ -1274,10 +1340,14 @@ export default function Portal({ initial }: { initial: Data }) {
               : "No upcoming classes",
         )}
         {queue(
-          student ? "My assignments" : "Upcoming sessions",
-          student ? by("assignment") : upcoming,
-          student ? "Assignments" : "Class schedule",
-          student ? "No assignments yet" : "No sessions scheduled",
+          staff
+            ? "Upcoming sessions"
+            : parent
+              ? "Assignments"
+              : "My assignments",
+          staff ? upcoming : by("assignment"),
+          staff ? "Class schedule" : "Assignments",
+          staff ? "No sessions scheduled" : "No assignments yet",
         )}
       </div>
       <div className="panel">
@@ -1293,7 +1363,9 @@ export default function Portal({ initial }: { initial: Data }) {
               ]
             : teacher
               ? ["Class schedule", "Attendance", "Assignments", "Messages"]
-              : ["Courses", "Attendance", "Books", "Messages"]
+              : parent
+                ? ["Children", "Class schedule", "Attendance", "Payments"]
+                : ["Courses", "Attendance", "Books", "Messages"]
           ).map((x) => (
             <button key={x} onClick={() => go(x)}>
               {tx(x)}
@@ -1306,7 +1378,7 @@ export default function Portal({ initial }: { initial: Data }) {
   );
   const reports = (
     <div className="stack">
-      {!student && (
+      {staff && (
         <section className="panel stack">
           <h2>{tx("Teaching hours")}</h2>
           {users
@@ -1486,14 +1558,16 @@ export default function Portal({ initial }: { initial: Data }) {
                 <td>
                   {r.kind === "placement"
                     ? r.program + " · " + r.period + " · " + r.zone
-                    : r.amount != null
-                      ? "$" + r.amount
-                      : r.score != null
-                        ? r.score + "/100"
-                        : course(r.course) ||
-                          name(r.teacher) ||
-                          name(r.author) ||
-                          r.kind}
+                    : r.kind === "guardian"
+                      ? tx("Parent") + " · " + (name(r.ref) || me.name)
+                      : r.amount != null
+                        ? "$" + r.amount
+                        : r.score != null
+                          ? r.score + "/100"
+                          : course(r.course) ||
+                            name(r.teacher) ||
+                            name(r.author) ||
+                            r.kind}
                 </td>
                 <td>
                   <span className={"tag " + r.status}>{tx(r.status)}</span>
@@ -1575,7 +1649,9 @@ export default function Portal({ initial }: { initial: Data }) {
                         ? tx("Academy operations")
                         : teacher
                           ? tx("Courses & content")
-                          : tx("My learning")}
+                          : parent
+                            ? tx("Following your children")
+                            : tx("My learning")}
                     </h4>
                   )}
                   {i === 4 && <h4>{tx("Engagement & reports")}</h4>}
@@ -1633,6 +1709,20 @@ export default function Portal({ initial }: { initial: Data }) {
             </button>
             <span className="tag">{tx("Preview · test data only")}</span>
             <div className="row">
+              {parent && kids.length > 1 && (
+                <select
+                  aria-label={tx("Child")}
+                  value={childId}
+                  onChange={(e) => pickChild(e.target.value)}
+                >
+                  <option value="">{tx("All children")}</option>
+                  {kids.map((k) => (
+                    <option key={k.id} value={k.student}>
+                      {name(k.student) || k.title}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 className="lang"
                 aria-label={tr("Language")}
@@ -1807,6 +1897,7 @@ export default function Portal({ initial }: { initial: Data }) {
                           <option value="">{tx("All roles")}</option>
                           <option value="student">{tx("Student")}</option>
                           <option value="teacher">{tx("Instructor")}</option>
+                          <option value="parent">{tx("Parent")}</option>
                           <option value="admin">{tx("Administrator")}</option>
                         </select>
                       )}
@@ -1984,4 +2075,8 @@ const sectionsForRoles = [
   ["admin", "People, billing, publication and course administration"],
   ["teacher", "Assigned courses, enrolled learners, grading and attendance"],
   ["student", "Own enrollments, submissions, progress and library"],
+  [
+    "parent",
+    "Linked children's schedule, attendance, results and billing, read-only",
+  ],
 ];

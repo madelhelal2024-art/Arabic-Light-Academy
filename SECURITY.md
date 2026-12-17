@@ -8,3 +8,7 @@ Before rollout test concurrent approvals, expired sessions, revoked roster acces
 - Only admins build courses, enroll students in bulk, reassign teachers and link a new account to a course. The course is checked before the account is created, so a refused link does not leave an unused sign-in.
 - Closed 17 December 2026: migration `20261217120000_learner_visibility` adds a restrictive RLS policy, so a learner cannot read a lesson in a hidden unit, anything linked to such a lesson or to a draft lesson, or a quiz before it opens. The server view also withholds a quiz's questions from learners until it opens; before this change the questions reached the learner's browser early.
 - `attempt` records fall outside the RLS read policy for non-admins, which is the safe default.
+
+# Parent accounts · 17 December 2026
+- Only administrators link a parent to a student; links are records, not client claims. The server builds the parent's view from each linked child's own view, so a parent never sees more than the child, and drops messages, notices, notes, goals, tickets, files, attempts, quiz keys and quiz questions.
+- `operate()` refuses every action from a parent. RLS keeps the default deny for the role: a parent reads only their own profile directly.
