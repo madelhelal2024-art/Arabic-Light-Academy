@@ -1495,6 +1495,7 @@ export const lessonModes = [
   "Link",
   "Interactive",
   "Live",
+  "HTML",
 ];
 function quizSettings(p: any): Partial<Row> {
   const minutes =

@@ -44,7 +44,7 @@ import {
   type Role,
 } from "../lib/domain";
 import { api } from "./api";
-import CourseBuilder, { Outline } from "./CourseBuilder";
+import CourseBuilder, { Outline, HtmlLesson } from "./CourseBuilder";
 import CourseGallery from "./CourseGallery";
 import QuestionBank from "./QuestionBank";
 import Builder from "./Builder";
@@ -1180,6 +1180,9 @@ export default function Portal({
           <p className="pre" dir="auto">
             {r.body}
           </p>
+        )}
+        {r.kind === "lesson" && r.mode === "HTML" && r.file && (
+          <HtmlLesson file={r.file} />
         )}
         {r.questions?.length ? (
           <p>

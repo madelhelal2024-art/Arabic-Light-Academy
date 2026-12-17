@@ -35,7 +35,13 @@ export async function GET(
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline",
-        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'",
+        "Content-Security-Policy":
+          file.mode === "text/html"
+            ? // Lessons run scripts and may load libraries, fonts and media
+              // over HTTPS, but as an opaque origin: no cookies, storage or
+              // access to the academy, and no navigation of the portal.
+              "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads; default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; base-uri 'none'; frame-ancestors 'self'"
+            : "default-src 'none'; frame-ancestors 'self'",
       },
     });
   } catch (e) {

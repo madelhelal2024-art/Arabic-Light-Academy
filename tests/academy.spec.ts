@@ -1088,3 +1088,97 @@ test("Question bank: build a bank, generate questions and turn them into a quiz"
   const seen = await (await page.request.get("/api/academy")).json();
   expect(seen.rows.some((r: any) => r.kind === "bank")).toBe(false);
 });
+
+test("HTML lessons run sandboxed: no cookies, no portal access", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const probe = `<!doctype html><html><body><h1 id="t">Interactive lesson</h1><script>
+    let parentRead = "blocked";
+    try { parentRead = parent.document.title ? "read" : "read"; } catch (e) {}
+    let cookieRead = "blocked";
+    try { cookieRead = document.cookie ? "read" : "empty"; } catch (e) {}
+    document.body.dataset.parent = parentRead;
+    document.body.dataset.cookie = cookieRead;
+    fetch("/api/academy").then((r) => (document.body.dataset.api = String(r.status)), () => (document.body.dataset.api = "failed"));
+  </script></body></html>`;
+  const up = await page.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    multipart: {
+      file: {
+        name: "lesson.html",
+        mimeType: "text/html",
+        buffer: Buffer.from(probe),
+      },
+    },
+  });
+  expect(up.status()).toBe(200);
+  const { fileId } = await up.json();
+  const served = await page.request.get("/api/files/" + fileId);
+  expect(served.headers()["content-security-policy"]).toContain(
+    "sandbox allow-scripts",
+  );
+  expect(served.headers()["content-security-policy"]).not.toContain(
+    "allow-same-origin",
+  );
+  // A file that only claims to be HTML is refused.
+  const fake = await page.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    multipart: {
+      file: {
+        name: "x.html",
+        mimeType: "text/html",
+        buffer: Buffer.from("%PDF-1.4 not html"),
+      },
+    },
+  });
+  expect(fake.status()).toBe(400);
+  const state = await act(page, { action: "list", kind: "submission" });
+  expect(state).toBeTruthy();
+  const all = await (await page.request.get("/api/academy")).json();
+  const teacher = all.users.find((u: any) => u.role === "teacher");
+  const student = all.users.find((u: any) => u.role === "student");
+  await act(page, {
+    action: "buildCourse",
+    title: "HTML course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    teacher: teacher.id,
+    status: "Published",
+    student: student.id,
+    units: [
+      {
+        title: "Unit",
+        lessons: [
+          {
+            title: "Interactive",
+            mode: "HTML",
+            status: "Published",
+            file: fileId,
+            minutes: 10,
+          },
+        ],
+      },
+    ],
+  });
+  const learner = await browser.newPage({ baseURL: base });
+  await sign(learner, "student");
+  await learner
+    .getByRole("button", { name: "Courses", exact: true })
+    .first()
+    .click();
+  await learner
+    .getByRole("row")
+    .filter({ hasText: "HTML course" })
+    .getByText("View")
+    .click();
+  await learner.locator("summary", { hasText: "Interactive" }).first().click();
+  const frame = learner.frameLocator(".html-lesson iframe");
+  await expect(frame.locator("#t")).toHaveText("Interactive lesson");
+  const body = frame.locator("body");
+  await expect(body).toHaveAttribute("data-parent", "blocked");
+  await expect(body).toHaveAttribute("data-cookie", "blocked");
+  await expect(body).toHaveAttribute("data-api", /failed|401/);
+  await learner.close();
+});

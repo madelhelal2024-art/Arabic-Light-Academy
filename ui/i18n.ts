@@ -1115,6 +1115,12 @@ const ar: Record<string, string> = {
   "Bank changed. Refresh before editing.":
     "تغيّر البنك. حدّث الصفحة قبل التعديل.",
   "Print or save as PDF": "طباعة أو حفظ PDF",
+  // HTML lessons
+  HTML: "درس HTML",
+  "Interactive lesson": "درس تفاعلي",
+  "Open full screen": "فتح بملء الشاشة",
+  "Choose a PDF, PNG, JPEG, WebP or HTML file":
+    "اختر ملف PDF أو PNG أو JPEG أو WebP أو HTML",
 };
 
 export function translate(lang: Lang, text: string) {

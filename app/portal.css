@@ -2022,3 +2022,16 @@ html[dir="rtl"] .bar i {
     grid-template-columns: 1fr;
   }
 }
+/* HTML lessons */
+.html-lesson {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.html-lesson iframe {
+  width: 100%;
+  height: min(72vh, 680px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+}

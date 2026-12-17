@@ -77,6 +77,26 @@ function organize(c: Row | null, rows: Row[]) {
   }
   return list;
 }
+// An HTML lesson runs in a sandbox with no access to the academy: no
+// cookies, storage or same-origin requests, and no navigation of the page.
+export function HtmlLesson({ file }: { file: string }) {
+  const src = "/api/files/" + file;
+  return (
+    <div className="html-lesson">
+      <iframe
+        src={src}
+        title={tx("Interactive lesson")}
+        sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
+        allow="fullscreen"
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+      <a className="button" href={src} target="_blank" rel="noreferrer">
+        {tx("Open full screen")}
+      </a>
+    </div>
+  );
+}
 function ReadUnits({ units }: { units: Unit[] }) {
   return (
     <>
@@ -114,6 +134,7 @@ function ReadUnits({ units }: { units: Unit[] }) {
                     src={l.url}
                   />
                 )}
+                {l.file && l.mode === "HTML" && <HtmlLesson file={l.file} />}
                 {l.url && l.mode === "Audio" && (
                   <audio controls preload="none" src={l.url} />
                 )}
@@ -1338,7 +1359,11 @@ export default function CourseBuilder({
                         {t("Upload file")} {t("(optional)")}
                         <input
                           type="file"
-                          accept="image/jpeg,image/webp,image/png,application/pdf"
+                          accept={
+                            l.mode === "HTML"
+                              ? ".html,.htm,text/html"
+                              : "image/jpeg,image/webp,image/png,application/pdf"
+                          }
                           onChange={(e) => {
                             const chosen = e.target.files?.[0];
                             if (chosen)

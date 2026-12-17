@@ -157,18 +157,31 @@ export async function POST(req: NextRequest) {
       );
       const bytes = Buffer.from(await f.arrayBuffer()),
         magic = bytes.subarray(0, 12).toString("hex");
-      const allowed = magic.startsWith("255044462d")
-        ? "application/pdf"
-        : magic.startsWith("89504e470d0a1a0a")
-          ? "image/png"
-          : magic.startsWith("ffd8ff")
-            ? "image/jpeg"
-            : magic.startsWith("52494646") && magic.endsWith("57454250")
-              ? "image/webp"
-              : null;
+      // An HTML lesson: UTF-8 text that starts with markup. It is only ever
+      // served sandboxed, as its own opaque origin.
+      const head = bytes
+        .subarray(0, 2048)
+        .toString("utf8")
+        .replace(/^\uFEFF/, "");
+      const html =
+        f.type === "text/html" &&
+        /\.html?$/i.test(f.name) &&
+        /^\s*</.test(head) &&
+        !bytes.includes(0);
+      const allowed = html
+        ? "text/html"
+        : magic.startsWith("255044462d")
+          ? "application/pdf"
+          : magic.startsWith("89504e470d0a1a0a")
+            ? "image/png"
+            : magic.startsWith("ffd8ff")
+              ? "image/jpeg"
+              : magic.startsWith("52494646") && magic.endsWith("57454250")
+                ? "image/webp"
+                : null;
       check(
         allowed && f.type === allowed,
-        "Choose a PDF, PNG, JPEG or WebP",
+        "Choose a PDF, PNG, JPEG, WebP or HTML file",
         400,
       );
       let r = record("file", str(f.name, 250, true), "Private", u.id, {
