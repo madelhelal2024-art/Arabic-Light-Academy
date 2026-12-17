@@ -27,6 +27,7 @@ export function bookList(s: State) {
     .sort(
       (a, b) =>
         (a.bookSeries || "\uffff").localeCompare(b.bookSeries || "\uffff") ||
+        (a.part || "").localeCompare(b.part || "") ||
         Number(b.format === "pack") - Number(a.format === "pack") ||
         (a.position ?? 999) - (b.position ?? 999) ||
         a.title.localeCompare(b.title),
@@ -44,7 +45,11 @@ function savings(s: State, b: Row, ar: boolean) {
   const now = priceOf(b);
   return (
     '<p class="pack-note">' +
-    (ar ? "السلسلة كاملة · " : "The whole series · ") +
+    (b.part
+      ? (ar ? "كتب " : "All books of ") + esc(b.part) + " · "
+      : ar
+        ? "السلسلة كاملة · "
+        : "The whole series · ") +
     inside.length +
     (ar ? " كتب" : " books") +
     (apart > now
@@ -106,6 +111,7 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
   const books = bookList(s);
   const levels = [...new Set(books.map((b) => b.level).filter(Boolean))];
   const series = [...new Set(books.map((b) => b.bookSeries).filter(Boolean))];
+  const parts = [...new Set(books.map((b) => b.part).filter(Boolean))];
   const ages = ageGroups.filter((a) => books.some((b) => b.ageGroup === a));
   const select = (
     id: string,
@@ -147,6 +153,14 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
       ar ? "كل السلاسل" : "All series",
       series.map((x) => [x!, x!]),
     ) +
+    (parts.length
+      ? select(
+          "store-part",
+          ar ? "الجزء" : "Part",
+          ar ? "كل الأجزاء" : "All parts",
+          parts.map((x) => [x!, x!]),
+        )
+      : "") +
     '<a class="cart-link" href="' +
     base +
     '/bookstore/cart">' +
@@ -167,6 +181,8 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
           esc(b.level) +
           '" data-series="' +
           esc(b.bookSeries) +
+          '" data-part="' +
+          esc(b.part) +
           '" data-text="' +
           esc(
             (
@@ -174,7 +190,9 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
               " " +
               (b.body || "") +
               " " +
-              (b.bookSeries || "")
+              (b.bookSeries || "") +
+              " " +
+              (b.part || "")
             ).toLowerCase(),
           ) +
           '"><a class="book-cover" href="' +
@@ -191,6 +209,7 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
           esc(
             [
               b.bookSeries,
+              b.part,
               b.ageGroup ? (ar ? ageAr[b.ageGroup] : b.ageGroup) : "",
               b.level,
             ]
@@ -236,6 +255,7 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
   const facts: [string, string][] = (
     [
       [ar ? "السلسلة" : "Series", b.bookSeries || ""],
+      [ar ? "الجزء" : "Part", b.part || ""],
       [
         ar ? "الفئة العمرية" : "Age group",
         b.ageGroup ? (ar ? ageAr[b.ageGroup] : b.ageGroup) : "",
@@ -377,7 +397,10 @@ function related(
       : "";
   }
   if (!b.bookSeries) return "";
-  const all = bookList(s).filter((x) => x.bookSeries === b.bookSeries);
+  // Siblings are the books of the same part when the series has parts.
+  const all = bookList(s).filter(
+    (x) => x.bookSeries === b.bookSeries && (x.part || "") === (b.part || ""),
+  );
   const pack = all.find((x) => x.format === "pack" && x.items?.includes(b.id));
   const others = all.filter((x) => x.id !== b.id && x.format !== "pack");
   if (!pack && !others.length) return "";
@@ -385,7 +408,11 @@ function related(
     '<section class="related">' +
     (pack
       ? '<div class="pack-offer"><div><b>' +
-        (ar ? "اشترِ السلسلة كاملة" : "Get the whole series") +
+        (b.part
+          ? (ar ? "اشترِ كتب " : "Get all books of ") + esc(b.part)
+          : ar
+            ? "اشترِ السلسلة كاملة"
+            : "Get the whole series") +
         "</b> " +
         esc(pack.title) +
         savings(s, pack, ar) +
@@ -399,8 +426,9 @@ function related(
       : "") +
     (others.length
       ? "<h2>" +
-        (ar ? "من نفس السلسلة: " : "More from ") +
-        esc(b.bookSeries) +
+        (b.part
+          ? (ar ? "بقية كتب " : "More from ") + esc(b.part)
+          : (ar ? "من نفس السلسلة: " : "More from ") + esc(b.bookSeries)) +
         '</h2><div class="mini-grid">' +
         others.map(card).join("") +
         "</div>"

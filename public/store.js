@@ -73,14 +73,16 @@
       const q = ($("#store-search")?.value || "").trim().toLowerCase(),
         age = $("#store-age")?.value,
         level = $("#store-level")?.value,
-        series = $("#store-series")?.value;
+        series = $("#store-series")?.value,
+        part = $("#store-part")?.value;
       let shown = 0;
       for (const card of $$(".book-card", catalogue)) {
         const ok =
           (!q || card.dataset.text.includes(q)) &&
           (!age || card.dataset.age === age) &&
           (!level || card.dataset.level === level) &&
-          (!series || card.dataset.series === series);
+          (!series || card.dataset.series === series) &&
+          (!part || card.dataset.part === part);
         card.hidden = !ok;
         shown += ok ? 1 : 0;
       }

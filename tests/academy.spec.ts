@@ -1498,6 +1498,7 @@ test("Bookstore: a series package sells its books together and opens all of them
       amount: "10",
       currency: "USD",
       bookSeries: "Quran Arabic test",
+      part: "Juz Amma",
       position: String(n + 1),
     });
     const d = await (await page.request.get("/api/academy")).json();
@@ -1515,6 +1516,7 @@ test("Bookstore: a series package sells its books together and opens all of them
     amount: "15",
     currency: "USD",
     bookSeries: "Quran Arabic test",
+    part: "Juz Amma",
     video: "https://muse.ai/v/AbCd123-intro",
   });
   const all = await (await page.request.get("/api/academy")).json();
@@ -1530,6 +1532,8 @@ test("Bookstore: a series package sells its books together and opens all of them
   );
   await visitor.goto("/ar/bookstore/" + ids[1]);
   await expect(visitor.locator(".pack-offer")).toContainText("QA whole series");
+  await expect(visitor.locator(".pack-offer")).toContainText("Juz Amma");
+  await expect(visitor.locator(".related h2")).toContainText("Juz Amma");
   // A package and one of its books cannot share a cart.
   const clash = await visitor.request.post("/api/store", {
     headers: { Origin: base, "X-Academy": "1" },

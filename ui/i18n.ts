@@ -1489,7 +1489,6 @@ const ar: Record<string, string> = {
   "One book with its own file or link": "كتاب له ملفه أو رابطه",
   "Series package": "باقة السلسلة",
   "Several books sold together at a lower price": "عدة كتب تُباع معًا بسعر أقل",
-  "Order in the series": "الترتيب داخل السلسلة",
   "Books in the package": "كتب الباقة",
   "Add at least two books first.": "أضف كتابين على الأقل أولًا.",
   books: "كتب",
@@ -1502,6 +1501,9 @@ const ar: Record<string, string> = {
   "A package cannot contain a package": "لا يمكن وضع باقة داخل باقة",
   "A package cannot contain itself": "لا يمكن أن تحتوي الباقة على نفسها",
   "Choose at least two books for the package": "اختر كتابين على الأقل للباقة",
+  "Part (optional)": "الجزء (اختياري)",
+  "e.g. Juz' Amma": "مثال: جزء عمّ",
+  "Order in the series": "الترتيب داخل الجزء أو السلسلة",
 };
 
 export function translate(lang: Lang, text: string) {

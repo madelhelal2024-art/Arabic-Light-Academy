@@ -251,6 +251,7 @@ export function cleanBookStore(p: any, attachImage: (id: unknown) => string) {
     .map(attachImage);
   return {
     bookSeries: str(p.bookSeries, 120),
+    part: str(p.part, 120),
     ageGroup: p.ageGroup
       ? ageGroups.includes(p.ageGroup)
         ? p.ageGroup

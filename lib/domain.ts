@@ -105,6 +105,8 @@ export type Row = {
   bankItems?: BankItem[];
   // Store: book details, multi-book orders and coupons.
   bookSeries?: string;
+  // A part of a series, such as one juz' with its own set of books.
+  part?: string;
   // How a book is read: "html" (sandboxed viewer), "pdf" or "link".
   format?: string;
   ageGroup?: string;

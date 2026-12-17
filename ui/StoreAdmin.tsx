@@ -100,7 +100,7 @@ export function BooksAdmin({
               </div>
               <div className="stack body">
                 <small className="category">
-                  {[b.bookSeries, b.ageGroup, b.level]
+                  {[b.bookSeries, b.part, b.ageGroup, b.level]
                     .filter(Boolean)
                     .join(" · ")}
                 </small>
@@ -170,6 +170,7 @@ function BookEditor({
     title: b?.title || "",
     body: b?.body || "",
     bookSeries: b?.bookSeries || "",
+    part: b?.part || "",
     ageGroup: b?.ageGroup || "",
     level: b?.level || "",
     cover: b?.cover || "",
@@ -284,6 +285,16 @@ function BookEditor({
           />
         </label>
         <label>
+          {tx("Part (optional)")}
+          <input
+            maxLength={120}
+            dir="auto"
+            value={f.part}
+            placeholder={tx("e.g. Juz' Amma")}
+            onChange={(e) => put({ part: e.target.value })}
+          />
+        </label>
+        <label>
           {tx("Order in the series")}
           <input
             type="number"
@@ -367,9 +378,9 @@ function BookEditor({
             books
               .filter(
                 (x) =>
-                  !f.bookSeries ||
-                  x.bookSeries === f.bookSeries ||
-                  f.pack.includes(x.id),
+                  f.pack.includes(x.id) ||
+                  ((!f.bookSeries || x.bookSeries === f.bookSeries) &&
+                    (!f.part || x.part === f.part)),
               )
               .sort((x, y) => (x.position ?? 999) - (y.position ?? 999))
               .map((x) => (
