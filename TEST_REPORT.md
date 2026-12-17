@@ -4,6 +4,7 @@
 - Simulation: compact administrator view 3.14 MB (from 15.5 MB) built in 161 ms; one filtered page 59 KB in 4 ms.
 - `npm test`: 19 of 19 passed. New test: compact view drops paged kinds only for administrators and marks answered quizzes; pages of 100 with totals and newest first; filters by status, person, course, body text and course name; export up to 5,000; only administrators and only paged kinds.
 - Local mode, Arabic, 250 submissions and 120 attendance rows: Submissions showed 100 / 250, then 200 / 250 after «عرض المزيد»; status Submitted 63; search «إعراب» 1; CSV had 250 rows; grading one submitted answer changed the count to 62 and refreshed the list; Attendance 100 / 120; Demo Learner's profile read 80 / 120 present and 125 submissions. Responses 0 to 97 KB. No page errors.
+- Hosted preview 6jr13d2vd: the administrator's Attendance page loaded from `list` (1 / 1), and «Show older history» added the archived row (2). No page errors.
 
 # Verification · 17 December 2026 · archived history and nightly archive (batch 2)
 - `historyScope()` decides what a caller may read from the archive: administrators all courses and learners; teachers the courses they teach; learners the courses they were enrolled in and only their own attendance; parents the same for linked children. The new `history` action returns before any write path. `academy_archive_read(courses, learners, older_than, limit)` returns that scope newest first, 200 sessions per page with their attendance.
