@@ -1048,6 +1048,24 @@ test("Question bank: build a bank, generate questions and turn them into a quiz"
   page,
 }) => {
   await sign(page, "admin");
+  // A published course of its own, whatever ran before.
+  const staff = (await (await page.request.get("/api/academy")).json()).users;
+  await act(page, {
+    action: "buildCourse",
+    title: "Bank quiz course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    teacher: staff.find((u: any) => u.role === "teacher").id,
+    status: "Published",
+    units: [
+      {
+        title: "Unit",
+        lessons: [
+          { title: "Lesson", mode: "Text", status: "Published", body: "Text" },
+        ],
+      },
+    ],
+  });
   await page.goto("/lms/admin#Question%20bank");
   await page.getByRole("button", { name: "Create a new bank" }).first().click();
   await page.locator("input[name=title]").fill("Greetings bank");
@@ -1072,7 +1090,9 @@ test("Question bank: build a bank, generate questions and turn them into a quiz"
   await boxes.nth(0).check();
   await boxes.nth(1).check();
   await page.getByRole("button", { name: "Create a quiz from these" }).click();
-  await page.locator("select[name=course]").selectOption({ index: 1 });
+  await page
+    .locator("select[name=course]")
+    .selectOption({ label: "Bank quiz course" });
   await page.locator("input[name=title]").fill("Bank quiz");
   await page.getByRole("button", { name: "Create quiz" }).click();
   await expect(page.locator(".question-card")).toHaveCount(5);
