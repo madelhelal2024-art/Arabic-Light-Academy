@@ -519,6 +519,7 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
   box-shadow: 0 10px 26px #c9a22722;
 }
 .cover-stack {
+  overflow: hidden;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -527,12 +528,12 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
   padding: 18px;
 }
 .cover-stack img {
-  width: 42%;
+  width: 30%;
   height: auto !important;
   aspect-ratio: 3 / 4;
   border-radius: 8px;
   box-shadow: 0 8px 18px #0003;
-  margin-inline-start: -14%;
+  margin-inline-start: -8%;
   border: 2px solid #fff;
 }
 .cover-stack img:first-child {
