@@ -31,3 +31,6 @@ The existing unique index allows one submission per quiz and learner, so every e
 
 # Notices and audit · 17 December 2026
 `academy_events(id, kind audit|notice, recipient, data, created)` holds them outside the snapshot. RLS: a signed-in user reads their own notices; administrators read all events. `academy_commit` still writes every row it receives to `academy_records`; it is only used to seed an empty review project.
+
+# Archive · 17 December 2026
+`academy_archive(id, kind session|attendance, data, archived)` is readable by the service role only. `tally` rows in `academy_records` hold `completedMinutes`, `scheduledMinutes`, `completedClasses`, `present` and `marked` for archived data per person; `ref` is the person.

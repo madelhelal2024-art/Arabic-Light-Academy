@@ -54,13 +54,16 @@ export default function Member({
       )
       .map((x) => x.student),
   );
+  // Totals of sessions and attendance moved to the archive.
+  const tally = rows.find((x) => x.kind === "tally" && x.ref === person.id);
   const summary = learner
     ? [
         [
           "Present / marked",
           attendance.filter((x) => x.status === "Present").length +
+            (tally?.present || 0) +
             " / " +
-            attendance.length,
+            (attendance.length + (tally?.marked || 0)),
         ],
         ["Submissions", attempts.length],
         [
@@ -76,7 +79,8 @@ export default function Member({
         ["Learners", enrolled.size],
         [
           "Completed classes",
-          taught.filter((x) => x.status === "Completed").length,
+          taught.filter((x) => x.status === "Completed").length +
+            (tally?.completedClasses || 0),
         ],
         [
           "Scheduled classes",

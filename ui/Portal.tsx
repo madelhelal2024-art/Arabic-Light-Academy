@@ -785,11 +785,13 @@ export default function Portal({ initial }: { initial: Data }) {
     forChild = (x: Row) =>
       !parent ||
       !childId ||
-      (x.kind === "guardian" || x.student
-        ? x.student === childId
-        : x.kind === "course"
-          ? childCourses.has(x.id)
-          : !x.course || childCourses.has(x.course));
+      (x.kind === "tally"
+        ? x.ref === childId
+        : x.kind === "guardian" || x.student
+          ? x.student === childId
+          : x.kind === "course"
+            ? childCourses.has(x.id)
+            : !x.course || childCourses.has(x.course));
   const by = (k: string) => rows.filter((x) => x.kind === k && forChild(x)),
     name = (id?: string) => users.find((x) => x.id === id)?.name || "",
     course = (id?: string) => rows.find((x) => x.id === id)?.title || "";
@@ -867,7 +869,15 @@ export default function Portal({ initial }: { initial: Data }) {
         ]
       : [
           ["Enrolled courses", by("course").length, BookOpen, "Courses"],
-          ["Sessions attended", present.length, CheckCircle, "Attendance"],
+          [
+            "Sessions attended",
+            present.length +
+              by("tally")
+                .filter((t) => (student ? t.ref === me.id : parent))
+                .reduce((n, t) => n + (t.present || 0), 0),
+            CheckCircle,
+            "Attendance",
+          ],
           ["Remaining hours", remaining.toFixed(1), Clock3, "Subscriptions"],
           ["Certificates", by("certificate").length, FileBadge, "Certificates"],
         ];
@@ -1398,7 +1408,19 @@ export default function Portal({ initial }: { initial: Data }) {
                           (n, x) =>
                             n + Date.parse(x.end!) - Date.parse(x.start!),
                           0,
-                        ) / 3600000
+                        ) /
+                        3600000 +
+                      by("tally")
+                        .filter((x) => x.ref === t.id)
+                        .reduce(
+                          (n, x) =>
+                            n +
+                            ((status === "Completed"
+                              ? x.completedMinutes
+                              : x.scheduledMinutes) || 0) /
+                              60,
+                          0,
+                        )
                     ).toFixed(2)}{" "}
                     {tx("h")}
                   </span>

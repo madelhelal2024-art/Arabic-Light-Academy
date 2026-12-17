@@ -747,6 +747,8 @@ const ar: Record<string, string> = {
   "Use each answer once": "استخدم كل إجابة مرة واحدة",
   "Use the layout editor": "استخدم محرر التخطيط",
   "Use weekly intervals": "استخدم فترات أسبوعية",
+  "Choose a date within the last 60 days or later":
+    "اختر تاريخًا خلال آخر 60 يومًا أو بعد ذلك",
   // parents
   "Following your children": "متابعة الأبناء",
   Parents: "أولياء الأمور",

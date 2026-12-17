@@ -67,7 +67,23 @@ export type Row = {
   sourceId?: number;
   required?: boolean;
   needsReview?: boolean;
+  // Totals of archived sessions and attendance, on `tally` rows.
+  completedMinutes?: number;
+  scheduledMinutes?: number;
+  present?: number;
+  marked?: number;
+  completedClasses?: number;
 };
+// Sessions that ended longer ago than this may move to the archive, so new or
+// moved sessions must start later than this to be checked for conflicts.
+export const ARCHIVE_DAYS = 60;
+function withinArchiveWindow(start: string) {
+  check(
+    Date.parse(start) >= Date.now() - ARCHIVE_DAYS * 864e5,
+    "Choose a date within the last " + ARCHIVE_DAYS + " days or later",
+    400,
+  );
+}
 export type State = { version: number; users: User[]; rows: Row[] };
 export const programs = [
   "Arabic Language",
@@ -321,6 +337,9 @@ export function view(s: State, u: User) {
         ].includes(r.kind)
       )
         return r.student === u.id || r.author === u.id;
+      // Archived totals: own, and for teachers those of people they teach.
+      if (r.kind === "tally")
+        return r.ref === u.id || (teacher && peers.has(r.ref!));
       if (!courses.includes(r.course!)) return false;
       if (r.kind === "quiz-key") return teacher;
       if (r.kind === "enrollment")
@@ -954,6 +973,7 @@ export function operate(s: State, u: User, p: any) {
       start: date(p.start),
       end: date(p.end),
     };
+    withinArchiveWindow(next.start);
     conflicts(s, next, r.id);
     patch(r, next);
     for (const e of s.rows.filter(
@@ -1186,6 +1206,7 @@ export function operate(s: State, u: User, p: any) {
     for (const slot of slots) {
       const start = date(slot?.start),
         end = date(slot?.end);
+      withinArchiveWindow(start);
       const last = plan.at(-1);
       if (last) {
         const hours = (Date.parse(start) - Date.parse(last.start!)) / 3600000;

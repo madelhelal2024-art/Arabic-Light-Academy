@@ -802,3 +802,194 @@ test("Notices and audit entries live apart from the snapshot and load per user",
     await db.close();
   }
 });
+
+test("Old sessions and attendance move to the archive with running totals", async () => {
+  const { baseline, delta } = await import("../lib/delta.ts");
+  const [admin, s1, teacher, s2] = users.map((x) => ({ ...x, enabled: true }));
+  const day = 864e5,
+    at = (days, minutes = 0) =>
+      new Date(Date.now() + days * day + minutes * 60e3).toISOString();
+  const courseA = record("course", "A", "Published", admin.id, {
+    teacher: teacher.id,
+  });
+  const courseB = record("course", "B", "Published", admin.id, {
+    teacher: teacher.id,
+  });
+  const session = (c, days, minutes, status) =>
+    record("session", "Class", status, teacher.id, {
+      course: c.id,
+      teacher: teacher.id,
+      start: at(days),
+      end: at(days, minutes),
+    });
+  const old1 = session(courseA, -90, 45, "Completed"),
+    old2 = session(courseA, -80, 30, "Scheduled"),
+    recent = session(courseA, -10, 45, "Completed"),
+    future = session(courseA, 5, 45, "Scheduled"),
+    kept = session(courseB, -90, 45, "Completed");
+  const attend = (ses, st, status) =>
+    record("attendance", "Class", status, teacher.id, {
+      course: ses.course,
+      ref: ses.id,
+      student: st.id,
+    });
+  const subscription = Object.assign(
+    record("subscription", "Monthly", "Active", admin.id, {
+      student: s2.id,
+      mode: "Classes",
+      hours: 8,
+      end: at(30),
+    }),
+    { created: at(-100) },
+  );
+  const s = {
+    version: 0,
+    users: users.map((u) => ({ ...u, enabled: true })),
+    rows: [
+      courseA,
+      courseB,
+      record("enrollment", "A", "Active", admin.id, {
+        course: courseA.id,
+        student: s1.id,
+      }),
+      record("enrollment", "B", "Active", admin.id, {
+        course: courseB.id,
+        student: s2.id,
+      }),
+      subscription,
+      old1,
+      old2,
+      recent,
+      future,
+      kept,
+      attend(old1, s1, "Present"),
+      attend(old2, s1, "Absent"),
+      attend(recent, s1, "Present"),
+      attend(kept, s2, "Present"),
+    ],
+  };
+  assert.throws(
+    () =>
+      operate(structuredClone(s), teacher, {
+        action: "create",
+        kind: "session",
+        course: courseA.id,
+        title: "Backdated",
+        start: at(-90),
+        end: at(-90, 45),
+      }),
+    (e) => e.status === 400,
+  );
+  const db = new PGlite();
+  try {
+    await db.exec(
+      "create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema storage;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated;create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);",
+    );
+    for (const file of readdirSync("supabase/migrations").sort())
+      await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
+    for (const u of s.users)
+      await db.query("insert into auth.users values ($1)", [u.id]);
+    await db.exec("set role service_role");
+    const q = async (sql, args = []) => (await db.query(sql, args)).rows;
+    const snapshot = async () =>
+      (await q("select public.academy_snapshot() x"))[0].x;
+    assert.equal(
+      (
+        await q("select public.academy_apply($1::jsonb) r", [
+          JSON.stringify(
+            delta(s, baseline({ version: 0, users: [], rows: [] })),
+          ),
+        ])
+      )[0].r,
+      true,
+    );
+    const before = (await snapshot()).version;
+    await assert.rejects(() => q("select public.academy_archive_old(10)"));
+    const moved = (await q("select public.academy_archive_old(60) x"))[0].x;
+    assert.deepEqual(moved, { sessions: 2, attendance: 2 });
+    const snap = await snapshot();
+    assert.equal(snap.version, before + 1);
+    const ids = new Set(snap.rows.map((r) => r.id));
+    for (const r of [old1, old2])
+      assert(!ids.has(r.id), "archived " + r.status);
+    for (const r of [recent, future, kept])
+      assert(ids.has(r.id), "kept " + r.start);
+    assert.equal(
+      (await q("select count(*)::int n from public.academy_archive"))[0].n,
+      4,
+    );
+    const tally = (id) =>
+      snap.rows.find((r) => r.kind === "tally" && r.ref === id);
+    assert.equal(Number(tally(teacher.id).completedMinutes), 45);
+    assert.equal(Number(tally(teacher.id).scheduledMinutes), 30);
+    assert.equal(tally(teacher.id).completedClasses, 1);
+    assert.equal(tally(s1.id).present, 1);
+    assert.equal(tally(s1.id).marked, 2);
+    assert.equal(tally(s2.id), undefined, "subscription keeps course B");
+
+    // Running again moves nothing and leaves totals unchanged.
+    assert.deepEqual(
+      (await q("select public.academy_archive_old(60) x"))[0].x,
+      {
+        sessions: 0,
+        attendance: 0,
+      },
+    );
+    const again = await snapshot();
+    assert.deepEqual(
+      again.rows.filter((r) => r.kind === "tally"),
+      snap.rows.filter((r) => r.kind === "tally"),
+    );
+
+    // A later run adds to the existing totals.
+    const more = await snapshot(),
+      moreBase = baseline(more);
+    const old3 = session(courseA, -70, 60, "Completed");
+    more.rows.unshift(old3, attend(old3, s1, "Present"));
+    assert.equal(
+      (
+        await q("select public.academy_apply($1::jsonb) r", [
+          JSON.stringify(delta(more, moreBase)),
+        ])
+      )[0].r,
+      true,
+    );
+    assert.deepEqual(
+      (await q("select public.academy_archive_old(60) x"))[0].x,
+      {
+        sessions: 1,
+        attendance: 1,
+      },
+    );
+    const added = await snapshot();
+    const total = (id) =>
+      added.rows.find((r) => r.kind === "tally" && r.ref === id);
+    assert.equal(Number(total(teacher.id).completedMinutes), 105);
+    assert.equal(total(teacher.id).completedClasses, 2);
+    assert.equal(total(s1.id).present, 2);
+    assert.equal(total(s1.id).marked, 3);
+
+    // Totals are visible to their owner and, for learners, to their teacher.
+    const ref = (u) =>
+      new Set(
+        view(again, u)
+          .rows.filter((r) => r.kind === "tally")
+          .map((r) => r.ref),
+      );
+    assert.deepEqual([...ref(s1)], [s1.id]);
+    assert(ref(teacher).has(teacher.id) && ref(teacher).has(s1.id));
+    assert.equal(ref(s2).size, 0);
+    await db.exec("reset role;set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+      s1.id,
+    ]);
+    await assert.rejects(() =>
+      db.query("select * from public.academy_archive"),
+    );
+    await assert.rejects(() =>
+      db.query("select public.academy_archive_old(60)"),
+    );
+  } finally {
+    await db.close();
+  }
+});
