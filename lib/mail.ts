@@ -30,6 +30,8 @@ export async function sendMail(m: Mail): Promise<boolean> {
         subject: m.subject,
         html: m.html,
         text: m.text,
+        // Replies to automated mail reach the academy inbox.
+        ...(env.EMAIL_REPLY_TO ? { reply_to: env.EMAIL_REPLY_TO } : {}),
       }),
       signal: AbortSignal.timeout(10000),
     });
