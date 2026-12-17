@@ -18,6 +18,11 @@ Deno.serve(async req=>{
    if(error)return deny(502)
    return Response.json(data,{headers:{'cache-control':'no-store'}})
   }
+  if(action==='events'){
+   const {data,error}=await db.rpc('academy_events_for',{recipient:payload.recipient,include_audit:payload.include_audit===true,limit_count:payload.limit_count})
+   if(error)return deny(502)
+   return Response.json(data,{headers:{'cache-control':'no-store'}})
+  }
   if(action==='create'){
    const {data,error}=await db.auth.admin.createUser({email:payload.email,password:payload.password,email_confirm:true})
    if(error)return deny(409)

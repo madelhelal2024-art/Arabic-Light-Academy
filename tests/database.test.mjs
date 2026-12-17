@@ -610,6 +610,9 @@ test("Saving only the changes gives the same stored state as a full commit", asy
           JSON.stringify(arg),
         ])
       ).rows[0].r;
+    // Notices and audit entries are stored apart from the snapshot.
+    const shared = (rows) =>
+      rows.filter((r) => !["notice", "audit"].includes(r.kind));
     const snapshot = async () =>
       (await db.query("select public.academy_snapshot() x")).rows[0].x;
     assert.equal(await rpc("academy_commit", s), true);
@@ -647,7 +650,10 @@ test("Saving only the changes gives the same stored state as a full commit", asy
     assert.equal(await rpc("academy_apply", changes), true);
     const stored = await snapshot();
     assert.equal(stored.version, loaded.version + 1);
-    assert.deepEqual(stored.rows, JSON.parse(JSON.stringify(loaded.rows)));
+    assert.deepEqual(
+      stored.rows,
+      JSON.parse(JSON.stringify(shared(loaded.rows))),
+    );
     assert.equal(
       stored.users.find((u) => u.id === teacher.id).name,
       "Renamed Teacher",
@@ -668,13 +674,129 @@ test("Saving only the changes gives the same stored state as a full commit", asy
     assert.equal(await rpc("academy_apply", edit), true);
     assert.deepEqual(
       (await snapshot()).rows,
-      JSON.parse(JSON.stringify(again.rows)),
+      JSON.parse(JSON.stringify(shared(again.rows))),
     );
     await db.exec("reset role;set role authenticated");
     await assert.rejects(() =>
       db.query("select public.academy_apply($1::jsonb)", [
         JSON.stringify(edit),
       ]),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("Notices and audit entries live apart from the snapshot and load per user", async () => {
+  const { baseline, delta } = await import("../lib/delta.ts");
+  const [admin, student, teacher, outsider] = users.map((x) => ({
+    ...x,
+    enabled: true,
+  }));
+  const course = record("course", "Events", "Published", admin.id, {
+    teacher: teacher.id,
+  });
+  const empty = { version: 0, users: [], rows: [] };
+  const s = {
+    version: 0,
+    users: users.map((u) => ({ ...u, enabled: true })),
+    rows: [course],
+  };
+  operate(s, admin, {
+    action: "create",
+    kind: "enrollment",
+    course: course.id,
+    student: student.id,
+  });
+  operate(s, teacher, {
+    action: "create",
+    kind: "evaluation",
+    course: course.id,
+    student: student.id,
+    title: "Check",
+    score: 80,
+    body: "Good",
+  });
+  s.rows.unshift(
+    record("audit", "create", "Recorded", teacher.id, { body: "evaluation" }),
+  );
+  const notices = s.rows.filter((r) => r.kind === "notice");
+  assert(notices.length >= 2 && notices.every((n) => n.ref === student.id));
+  const db = new PGlite();
+  try {
+    await db.exec(
+      "create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema storage;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated;create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);",
+    );
+    for (const file of readdirSync("supabase/migrations").sort())
+      await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
+    for (const u of s.users)
+      await db.query("insert into auth.users values ($1)", [u.id]);
+    await db.exec("set role service_role");
+    const q = async (sql, args = []) => (await db.query(sql, args)).rows;
+    const apply = async (d) =>
+      (
+        await q("select public.academy_apply($1::jsonb) r", [JSON.stringify(d)])
+      )[0].r;
+    const events = async (u, audit) =>
+      (
+        await q("select public.academy_events_for($1, $2, 100) x", [
+          u.id,
+          audit,
+        ])
+      )[0].x;
+    assert.equal(await apply(delta(s, baseline(empty))), true);
+    const snap = (await q("select public.academy_snapshot() x"))[0].x;
+    assert(!snap.rows.some((r) => ["notice", "audit"].includes(r.kind)));
+    assert.deepEqual(
+      snap.rows.map((r) => r.id),
+      s.rows
+        .filter((r) => !["notice", "audit"].includes(r.kind))
+        .map((r) => r.id),
+    );
+    const mine = await events(student, false);
+    assert.equal(mine.length, notices.length);
+    assert(mine.every((r) => r.kind === "notice" && r.ref === student.id));
+    assert.equal((await events(teacher, false)).length, 0);
+    const staff = await events(admin, true);
+    assert.equal(staff.filter((r) => r.kind === "audit").length, 1);
+
+    // A request loads the student's notices, marks one read and saves.
+    const loaded = snap;
+    const base = baseline(loaded);
+    for (const r of mine) {
+      loaded.rows.push(r);
+      base.rows.set(r.id, JSON.stringify(r));
+    }
+    operate(loaded, student, { action: "read", id: mine[0].id });
+    const d = delta(loaded, base);
+    assert.equal(d.upserts.length, 1);
+    assert.equal(d.inserts.length, 0);
+    assert.equal(await apply(d), true);
+    const after = await events(student, false);
+    assert.equal(after.find((r) => r.id === mine[0].id).status, "Read");
+    assert.equal(
+      (
+        await q(
+          "select count(*)::int n from public.academy_records where kind in ('notice','audit')",
+        )
+      )[0].n,
+      0,
+    );
+
+    // Direct reads: own notices only; administrators see all events.
+    await db.exec("reset role;set role authenticated");
+    const direct = async (u) => {
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+        u.id,
+      ]);
+      return (await db.query("select kind from public.academy_events")).rows;
+    };
+    assert.equal((await direct(student)).length, notices.length);
+    assert.equal((await direct(teacher)).length, 0);
+    assert.equal((await direct(outsider)).length, 0);
+    assert.equal((await direct(admin)).length, notices.length + 1);
+    await assert.rejects(() =>
+      db.query("select public.academy_events_for($1, true, 10)", [admin.id]),
     );
   } finally {
     await db.close();

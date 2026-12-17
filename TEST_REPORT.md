@@ -1,3 +1,10 @@
+# Verification · 17 December 2026 · notices and audit stored apart
+- Measured share in the one-year simulation: sessions 30.8% of bytes, attendance 29.1%, audit 19.4%, submissions 7.8%, evaluations 4.5%, assignments 4.1%, notices 3.6%. Moving audit and notices out reduces each request's snapshot by about 23% (58.6 MB to about 45 MB at 52 weeks). Sessions and attendance remain the bulk.
+- New table `academy_events` for `audit` and `notice`. `academy_apply` routes rows of those kinds there; `academy_events_for(recipient, include_audit, limit)` returns a user's latest notices and, for administrators, the latest audit entries (at most 500). Existing rows were moved.
+- The server loads these per request after identifying the user (100 notices, or 500 with audit for administrators) and records them in the baseline, so unchanged ones are never sent back.
+- `npm test`: 16 of 16 passed. New test: notices and audit go to the events table and not the snapshot; each user gets only their own notices; marking one read is sent as one upsert and updates the event; direct reads show own notices only, administrators all events; the RPC is closed to signed-in users. The change-only save test now compares the snapshot without these kinds.
+- `npx tsc --noEmit` and `npm run build` passed. Hosted `noor-academy`: migration applied, the three stored audit rows moved; `academy-server` version 3 accepts `events`.
+
 # Verification · 17 December 2026 · saving only changes
 - Load simulation, 300 one-to-one learners, 25 teachers, three classes a week with attendance, fortnightly grades, assignments, submissions, notices and audit rows. Full state: 4.8 MB after 4 weeks, 15.1 MB after 13, 29.5 MB after 26, 58.6 MB after 52 (172,502 rows). Every save used to send the whole state, and the Edge Function refuses bodies over 6.5 MB, so saves would have stopped after about six weeks at this size.
 - Saves now send only inserted, changed and deleted rows and changed profiles to the new `academy_apply` RPC, under the same revision check. At 52 weeks, adding one class sends 0.8 KB instead of 58.6 MB. A request that changes nothing sends nothing.

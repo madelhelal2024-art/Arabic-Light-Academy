@@ -69,6 +69,22 @@ export async function load(): Promise<Snapshot> {
   }
   throw new Failure("Supabase is not configured", 503);
 }
+// Notifications for this user and, for administrators, recent audit entries.
+// They are stored apart from the shared snapshot and loaded per request.
+export async function personal(snapshot: Snapshot, u?: User | null) {
+  if (!hosted || !u) return;
+  const admin = u.role === "admin";
+  const rows = await gateway("events", {
+    recipient: u.id,
+    include_audit: admin,
+    limit_count: admin ? 500 : 100,
+  });
+  check(Array.isArray(rows), "Database unavailable", 503);
+  for (const r of rows) {
+    snapshot.state.rows.push(r);
+    snapshot.base?.rows.set(r.id, JSON.stringify(r));
+  }
+}
 export async function save({ state, base }: Snapshot) {
   if (hosted) {
     // Send only what this request changed. The revision check stays global.

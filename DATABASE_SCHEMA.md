@@ -28,3 +28,6 @@ The existing unique index allows one submission per quiz and learner, so every e
 
 # Saving changes · 17 December 2026
 `academy_apply(payload)` takes `{version, inserts, upserts, deletes, users}`. It checks and advances the revision like `academy_commit`, upserts profiles, deletes and updates the listed rows, and inserts new rows before every stored row in payload order. `academy_commit` stays for the preview setup script.
+
+# Notices and audit · 17 December 2026
+`academy_events(id, kind audit|notice, recipient, data, created)` holds them outside the snapshot. RLS: a signed-in user reads their own notices; administrators read all events. `academy_commit` still writes every row it receives to `academy_records`; it is only used to seed an empty review project.

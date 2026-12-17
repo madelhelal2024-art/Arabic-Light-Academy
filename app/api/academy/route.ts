@@ -5,6 +5,7 @@ import {
   login,
   logout,
   identify,
+  personal,
   storeFile,
   limit,
   errorResponse,
@@ -23,9 +24,11 @@ import { NextRequest } from "next/server";
 export const dynamic = "force-dynamic";
 export async function GET() {
   try {
-    let { state } = await load(),
+    const snapshot = await load(),
+      { state } = snapshot,
       u = await identify(state);
     check(u, "Please sign in", 401);
+    await personal(snapshot, u);
     return Response.json(view(state, u), {
       headers: { "Cache-Control": "private, no-store" },
     });
@@ -72,6 +75,7 @@ export async function POST(req: NextRequest) {
     }
     let u = await identify(s);
     check(u, "Sign in again", 401);
+    await personal(snapshot, u);
     let fileId = "";
     if (fileMode) {
       check(u.role !== "student");
