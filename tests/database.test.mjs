@@ -576,3 +576,107 @@ test("Parents follow only linked children, read-only, without private records", 
     await db.close();
   }
 });
+
+test("Saving only the changes gives the same stored state as a full commit", async () => {
+  const { baseline, delta, empty } = await import("../lib/delta.ts");
+  const [admin, student, teacher] = users.map((x) => ({ ...x, enabled: true }));
+  const course = record("course", "Delta", "Published", admin.id, {
+    teacher: teacher.id,
+  });
+  const s = {
+    version: 0,
+    users: users.map((u) => ({ ...u, enabled: true })),
+    rows: [course],
+  };
+  operate(s, admin, {
+    action: "create",
+    kind: "enrollment",
+    course: course.id,
+    student: student.id,
+  });
+  const db = new PGlite();
+  try {
+    await db.exec(
+      "create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema storage;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated;create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);",
+    );
+    for (const file of readdirSync("supabase/migrations").sort())
+      await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
+    for (const u of s.users)
+      await db.query("insert into auth.users values ($1)", [u.id]);
+    await db.exec("set role service_role");
+    const rpc = async (fn, arg) =>
+      (
+        await db.query(`select public.${fn}($1::jsonb) r`, [
+          JSON.stringify(arg),
+        ])
+      ).rows[0].r;
+    const snapshot = async () =>
+      (await db.query("select public.academy_snapshot() x")).rows[0].x;
+    assert.equal(await rpc("academy_commit", s), true);
+
+    // A request loads, changes a few things and saves only those.
+    const loaded = await snapshot(),
+      base = baseline(loaded);
+    assert(empty(delta(loaded, base)));
+    operate(loaded, teacher, {
+      action: "create",
+      kind: "session",
+      course: course.id,
+      title: "Week 1",
+      start: "2098-02-01T10:00:00Z",
+      end: "2098-02-01T10:45:00Z",
+      repeats: [{ start: "2098-02-08T10:00:00Z", end: "2098-02-08T10:45:00Z" }],
+    });
+    const session = loaded.rows.find((r) => r.kind === "session");
+    operate(loaded, admin, {
+      action: "status",
+      id: session.id,
+      status: "Cancelled",
+    });
+    loaded.users.find((u) => u.id === teacher.id).name = "Renamed Teacher";
+    const removed = loaded.rows.findLast((r) => r.kind === "notice");
+    loaded.rows.splice(loaded.rows.indexOf(removed), 1);
+    const changes = delta(loaded, base);
+    assert(changes.inserts.length >= 2 && changes.upserts.length === 0);
+    assert.equal(changes.deletes.length, 1);
+    assert.equal(changes.users.length, 1);
+    assert(
+      JSON.stringify(changes).length < JSON.stringify(loaded).length,
+      "delta is smaller than the full state",
+    );
+    assert.equal(await rpc("academy_apply", changes), true);
+    const stored = await snapshot();
+    assert.equal(stored.version, loaded.version + 1);
+    assert.deepEqual(stored.rows, JSON.parse(JSON.stringify(loaded.rows)));
+    assert.equal(
+      stored.users.find((u) => u.id === teacher.id).name,
+      "Renamed Teacher",
+    );
+
+    // An edit to an existing row is an upsert, and a stale save is refused.
+    const again = await snapshot(),
+      base2 = baseline(again);
+    operate(again, admin, {
+      action: "edit",
+      id: again.rows.find((r) => r.kind === "session").id,
+      title: "Renamed class",
+      body: "",
+    });
+    const edit = delta(again, base2);
+    assert.equal(edit.upserts.length, 1);
+    assert.equal(await rpc("academy_apply", { ...edit, version: 0 }), false);
+    assert.equal(await rpc("academy_apply", edit), true);
+    assert.deepEqual(
+      (await snapshot()).rows,
+      JSON.parse(JSON.stringify(again.rows)),
+    );
+    await db.exec("reset role;set role authenticated");
+    await assert.rejects(() =>
+      db.query("select public.academy_apply($1::jsonb)", [
+        JSON.stringify(edit),
+      ]),
+    );
+  } finally {
+    await db.close();
+  }
+});

@@ -9,6 +9,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import { baseline, delta, empty, type Baseline } from "./delta";
 import {
   check,
   Failure,
@@ -35,7 +36,7 @@ const db = (jwt: string) =>
   });
 
 const localPath = ".test-state-" + (env.ACADEMY_RUN || "local") + ".json";
-type Snapshot = { state: State };
+type Snapshot = { state: State; base?: Baseline };
 function demo(): State {
   check(preview, "Database configuration required", 503);
   return {
@@ -55,7 +56,7 @@ export async function load(): Promise<Snapshot> {
   if (hosted) {
     const data = await gateway("snapshot");
     check(data, "Database unavailable", 503);
-    return { state: data };
+    return { state: data, base: baseline(data) };
   }
   check(preview, "Supabase is not configured", 503);
   if (local) {
@@ -68,9 +69,12 @@ export async function load(): Promise<Snapshot> {
   }
   throw new Failure("Supabase is not configured", 503);
 }
-export async function save({ state }: Snapshot) {
+export async function save({ state, base }: Snapshot) {
   if (hosted) {
-    const data = await gateway("commit", state);
+    // Send only what this request changed. The revision check stays global.
+    const changes = delta(state, base!);
+    if (empty(changes)) return;
+    const data = await gateway("apply", changes);
     check(data, "Concurrent change. Reload and retry.", 409);
     state.version++;
     return;

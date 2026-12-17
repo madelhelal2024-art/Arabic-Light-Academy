@@ -25,3 +25,6 @@ No schema change. New fields live in `academy_records.data`.
 | attempt (new kind) | `ref` quiz, `course`, `student`, `start`; status Started then Finished |
 
 The existing unique index allows one submission per quiz and learner, so every exam has one attempt.
+
+# Saving changes · 17 December 2026
+`academy_apply(payload)` takes `{version, inserts, upserts, deletes, users}`. It checks and advances the revision like `academy_commit`, upserts profiles, deletes and updates the listed rows, and inserts new rows before every stored row in payload order. `academy_commit` stays for the preview setup script.

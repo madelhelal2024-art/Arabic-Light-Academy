@@ -13,8 +13,8 @@ Deno.serve(async req=>{
   const raw=await req.text()
   if(raw.length>6500000||!await crypto.subtle.verify({name:'Ed25519'},key,bytes(auth),new TextEncoder().encode('academy-server\n'+at+'\n'+raw)))return deny()
   const {action,payload}=JSON.parse(raw)
-  if(action==='snapshot'||action==='commit'){
-   const {data,error}=action==='snapshot'?await db.rpc('academy_snapshot'):await db.rpc('academy_commit',{payload})
+  if(action==='snapshot'||action==='commit'||action==='apply'){
+   const {data,error}=action==='snapshot'?await db.rpc('academy_snapshot'):await db.rpc(action==='apply'?'academy_apply':'academy_commit',{payload})
    if(error)return deny(502)
    return Response.json(data,{headers:{'cache-control':'no-store'}})
   }

@@ -1,3 +1,10 @@
+# Verification · 17 December 2026 · saving only changes
+- Load simulation, 300 one-to-one learners, 25 teachers, three classes a week with attendance, fortnightly grades, assignments, submissions, notices and audit rows. Full state: 4.8 MB after 4 weeks, 15.1 MB after 13, 29.5 MB after 26, 58.6 MB after 52 (172,502 rows). Every save used to send the whole state, and the Edge Function refuses bodies over 6.5 MB, so saves would have stopped after about six weeks at this size.
+- Saves now send only inserted, changed and deleted rows and changed profiles to the new `academy_apply` RPC, under the same revision check. At 52 weeks, adding one class sends 0.8 KB instead of 58.6 MB. A request that changes nothing sends nothing.
+- `npm test`: 15 of 15 passed. New test: after applying a delta with new rows, a removed row and a renamed profile, the stored snapshot equals the in-memory state, order included; an edit is sent as one upsert; a stale revision is refused; authenticated users cannot call the RPC.
+- `npx tsc --noEmit` and `npm run build` passed. Migration applied to `noor-academy`; `academy-server` version 2 accepts `apply` and still accepts `commit`.
+- Still open: every request reads the whole snapshot (58.6 MB at 52 weeks), and the slowest view took 1.3 s at that size. Reads are the next step.
+
 # Verification · 17 December 2026 · parent accounts
 - `npx tsc --noEmit` and `npm run build` passed. `npm test`: 14 of 14 passed. The new test covers: only an administrator links, only a parent account to a student account, never twice; the parent sees the linked child's course, evaluation, payment and quiz (without questions) and nothing of another learner; no messages, notices or notes; emails blanked; every write refused; removing the link or disabling the child ends access; the database accepts the role and RLS returns no records to a parent.
 - First run failed: a parent still saw the link row after the child was disabled. The view now lists links only for active children.
