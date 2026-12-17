@@ -3,6 +3,7 @@
 - Saves now send only inserted, changed and deleted rows and changed profiles to the new `academy_apply` RPC, under the same revision check. At 52 weeks, adding one class sends 0.8 KB instead of 58.6 MB. A request that changes nothing sends nothing.
 - `npm test`: 15 of 15 passed. New test: after applying a delta with new rows, a removed row and a renamed profile, the stored snapshot equals the in-memory state, order included; an edit is sent as one upsert; a stale revision is refused; authenticated users cannot call the RPC.
 - `npx tsc --noEmit` and `npm run build` passed. Migration applied to `noor-academy`; `academy-server` version 2 accepts `apply` and still accepts `commit`.
+- Hosted preview k6m0rnrnb on `noor-academy`: a visitor's placement request was stored at position 0 ahead of older rows; the admin then set it to Contacted with a note from the UI, and the same row changed in place while the revision advanced from 5 to 6.
 - Still open: every request reads the whole snapshot (58.6 MB at 52 weeks), and the slowest view took 1.3 s at that size. Reads are the next step.
 
 # Verification · 17 December 2026 · parent accounts
