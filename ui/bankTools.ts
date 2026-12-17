@@ -90,6 +90,7 @@ export const csvColumns = [
   "explanation",
   "hint",
   "passage",
+  "audio",
 ];
 const cell = (v: unknown) => {
   const s = String(v ?? "");
@@ -128,6 +129,7 @@ export function toCsv(items: BankItem[]) {
       q.explanation,
       q.hint,
       q.passage,
+      q.audio || "",
     ]
       .map(cell)
       .join(",");
@@ -189,6 +191,7 @@ export function fromCsv(text: string): any[] {
       explanation: get(r, "explanation"),
       hint: get(r, "hint"),
       passage: get(r, "passage"),
+      audio: get(r, "audio"),
     };
     const correct = get(r, "correct"),
       accepted = get(r, "accepted");

@@ -1119,8 +1119,9 @@ const ar: Record<string, string> = {
   HTML: "درس HTML",
   "Interactive lesson": "درس تفاعلي",
   "Open full screen": "فتح بملء الشاشة",
-  "Choose a PDF, PNG, JPEG, WebP or HTML file":
-    "اختر ملف PDF أو PNG أو JPEG أو WebP أو HTML",
+  "Choose a PDF, PNG, JPEG, WebP, HTML or audio file":
+    "اختر ملف PDF أو PNG أو JPEG أو WebP أو HTML أو ملفًا صوتيًا",
+  "Audio link for a listening question": "رابط الصوت لسؤال الاستماع",
 };
 
 export function translate(lang: Lang, text: string) {

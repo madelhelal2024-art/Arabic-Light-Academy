@@ -1134,6 +1134,35 @@ test("HTML lessons run sandboxed: no cookies, no portal access", async ({
     },
   });
   expect(fake.status()).toBe(400);
+  // Audio is accepted only when its bytes are audio.
+  const mp3 = await page.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    multipart: {
+      file: {
+        name: "a.mp3",
+        mimeType: "audio/mpeg",
+        buffer: Buffer.from(
+          "ID3\u0004\u0000\u0000\u0000\u0000\u0000\u0000 audio",
+        ),
+      },
+    },
+  });
+  expect(mp3.status()).toBe(200);
+  const played = await page.request.get(
+    "/api/files/" + (await mp3.json()).fileId,
+  );
+  expect(played.headers()["content-type"]).toBe("audio/mpeg");
+  const notAudio = await page.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    multipart: {
+      file: {
+        name: "a.mp3",
+        mimeType: "audio/mpeg",
+        buffer: Buffer.from("<html>not audio</html>"),
+      },
+    },
+  });
+  expect(notAudio.status()).toBe(400);
   const state = await act(page, { action: "list", kind: "submission" });
   expect(state).toBeTruthy();
   const all = await (await page.request.get("/api/academy")).json();

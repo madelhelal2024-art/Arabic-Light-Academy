@@ -135,6 +135,9 @@ function ReadUnits({ units }: { units: Unit[] }) {
                   />
                 )}
                 {l.file && l.mode === "HTML" && <HtmlLesson file={l.file} />}
+                {l.file && l.mode === "Audio" && (
+                  <audio controls preload="none" src={"/api/files/" + l.file} />
+                )}
                 {l.url && l.mode === "Audio" && (
                   <audio controls preload="none" src={l.url} />
                 )}
@@ -1362,7 +1365,9 @@ export default function CourseBuilder({
                           accept={
                             l.mode === "HTML"
                               ? ".html,.htm,text/html"
-                              : "image/jpeg,image/webp,image/png,application/pdf"
+                              : l.mode === "Audio"
+                                ? "audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a"
+                                : "image/jpeg,image/webp,image/png,application/pdf"
                           }
                           onChange={(e) => {
                             const chosen = e.target.files?.[0];

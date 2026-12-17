@@ -2,7 +2,7 @@
 // difficulty, Bloom level, tags, explanation, hint and optional reading
 // passage. Banks never reach teachers or learners; questions copied from a
 // bank into a quiz go through the quiz rules, which keep keys separate.
-import { check } from "./domain.ts";
+import { check, safeUrl } from "./domain.ts";
 import { prepareQuestions, questionTypes } from "./assessment.ts";
 
 export const difficulties = ["Easy", "Medium", "Hard"] as const;
@@ -30,6 +30,8 @@ export type BankItem = {
   explanation: string;
   hint: string;
   passage: string;
+  // A listening question's recording, as an HTTPS or site link.
+  audio?: string;
 };
 export const MAX_BANK_ITEMS = 1000;
 
@@ -42,6 +44,12 @@ const text = (v: unknown, max: number) => {
 const strings = (v: unknown) =>
   Array.isArray(v) ? v.map((x) => String(x ?? "").trim()) : [];
 
+// A recording kept by the academy (/api/files/…) or an HTTPS link.
+function audioLink(v: unknown) {
+  if (typeof v === "string" && /^\/api\/files\/[a-z0-9-]{8,40}$/i.test(v))
+    return v;
+  return safeUrl(v, false) || undefined;
+}
 // One question: the server's quiz rules check it, then its details are kept.
 export function cleanItem(q: any): BankItem {
   check(q && typeof q === "object", "Invalid question", 400);
@@ -88,6 +96,7 @@ export function cleanItem(q: any): BankItem {
     explanation: text(q.explanation, 2000),
     hint: text(q.hint, 500),
     passage: text(q.passage, 6000),
+    audio: audioLink(q.audio),
   };
 }
 export function cleanItems(list: unknown): BankItem[] {

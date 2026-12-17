@@ -168,20 +168,32 @@ export async function POST(req: NextRequest) {
         /\.html?$/i.test(f.name) &&
         /^\s*</.test(head) &&
         !bytes.includes(0);
+      // Audio for listening questions and audio lessons.
+      const audio = f.type.startsWith("audio/")
+        ? magic.startsWith("494433") || /^fff[2-9a-f]/.test(magic)
+          ? "audio/mpeg"
+          : magic.startsWith("52494646") && magic.endsWith("57415645")
+            ? "audio/wav"
+            : magic.slice(8, 16) === "66747970"
+              ? "audio/mp4"
+              : null
+        : null;
       const allowed = html
         ? "text/html"
-        : magic.startsWith("255044462d")
-          ? "application/pdf"
-          : magic.startsWith("89504e470d0a1a0a")
-            ? "image/png"
-            : magic.startsWith("ffd8ff")
-              ? "image/jpeg"
-              : magic.startsWith("52494646") && magic.endsWith("57454250")
-                ? "image/webp"
-                : null;
+        : audio
+          ? audio
+          : magic.startsWith("255044462d")
+            ? "application/pdf"
+            : magic.startsWith("89504e470d0a1a0a")
+              ? "image/png"
+              : magic.startsWith("ffd8ff")
+                ? "image/jpeg"
+                : magic.startsWith("52494646") && magic.endsWith("57454250")
+                  ? "image/webp"
+                  : null;
       check(
-        allowed && f.type === allowed,
-        "Choose a PDF, PNG, JPEG, WebP or HTML file",
+        allowed && (f.type === allowed || !!audio),
+        "Choose a PDF, PNG, JPEG, WebP, HTML or audio file",
         400,
       );
       let r = record("file", str(f.name, 250, true), "Private", u.id, {

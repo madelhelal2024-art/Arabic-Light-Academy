@@ -72,6 +72,7 @@ const emptyMeta = (): Omit<BankItem, "type" | "prompt" | "points"> => ({
   explanation: "",
   hint: "",
   passage: "",
+  audio: "",
 });
 function download(name: string, text: string, mime: string) {
   const a = document.createElement("a");
@@ -718,6 +719,7 @@ function BankPage({
                       </button>
                     </div>
                   </div>
+                  {q.audio && <audio controls preload="none" src={q.audio} />}
                   {q.passage && (
                     <p className="passage" dir="auto">
                       {q.passage.slice(0, 220)}
@@ -857,6 +859,7 @@ function QuestionEditor({
           explanation: old.explanation,
           hint: old.hint,
           passage: old.passage,
+          audio: old.audio || "",
         }
       : emptyMeta(),
   );
@@ -945,6 +948,17 @@ function QuestionEditor({
                 />
               </label>
             )}
+            <label>
+              {tx("Audio link for a listening question")} {tx("(optional)")}
+              <input
+                dir="ltr"
+                type="url"
+                placeholder="https://"
+                value={meta.audio || ""}
+                onChange={(e) => put({ audio: e.target.value })}
+              />
+            </label>
+            {meta.audio && <audio controls preload="none" src={meta.audio} />}
           </div>
           <div className="panel">
             <QuizAuthor
