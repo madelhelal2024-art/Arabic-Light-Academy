@@ -75,6 +75,8 @@ export type Row = {
   completedClasses?: number;
   // Set on rows read from the archive; they are history and read-only.
   archived?: boolean;
+  // Set on quizzes in the compact administrator view once responses exist.
+  answered?: boolean;
 };
 // Sessions that ended longer ago than this may move to the archive, so new or
 // moved sessions must start later than this to be checked for conflicts.
@@ -256,6 +258,71 @@ export function children(s: State, parentId: string): User[] {
       ),
     )
     .filter((x): x is User => !!x);
+}
+// Kinds that grow with every class and are read as lists. Administrators
+// load them a page at a time instead of with every view.
+export const pagedKinds = [
+  "submission",
+  "evaluation",
+  "assignment",
+  "attendance",
+];
+// Administrator view without the paged kinds. Quizzes carry `answered` so
+// the portal still knows which ones can no longer be edited.
+export function compactView(s: State, u: User) {
+  const v = view(s, u);
+  if (u.role !== "admin") return v;
+  const answered = new Set(
+    s.rows.filter((r) => r.kind === "submission").map((r) => r.ref),
+  );
+  return {
+    ...v,
+    rows: v.rows
+      .filter((r) => !pagedKinds.includes(r.kind))
+      .map((r) =>
+        r.kind === "quiz" && answered.has(r.id) ? { ...r, answered: true } : r,
+      ),
+  };
+}
+// One page of a paged kind for administrators, newest first, filtered by
+// status, person, course and a text query on titles, names and courses.
+export function listRows(s: State, u: User, p: any) {
+  check(u?.enabled && u.role === "admin");
+  const kinds = Array.isArray(p.kinds) ? p.kinds : [p.kind];
+  check(
+    kinds.length >= 1 &&
+      kinds.every((k: unknown) => pagedKinds.includes(k as string)),
+    "Unknown action",
+    400,
+  );
+  const status = p.status ? str(p.status, 40) : "",
+    person = p.person ? str(p.person, 40) : "",
+    course = p.course ? str(p.course, 40) : "",
+    query = str(p.query, 120).toLowerCase(),
+    offset = Math.max(0, Math.floor(Number(p.offset) || 0)),
+    limit = Math.min(
+      p.export ? 5000 : 100,
+      Math.max(1, Math.floor(Number(p.limit) || 100)),
+    );
+  const names = new Map<string, string>([
+    ...s.users.map((x) => [x.id, x.name] as [string, string]),
+    ...s.rows
+      .filter((r) => r.kind === "course")
+      .map((r) => [r.id, r.title] as [string, string]),
+  ]);
+  const found = s.rows.filter(
+    (r) =>
+      kinds.includes(r.kind) &&
+      (!status || r.status === status) &&
+      (!person || r.student === person) &&
+      (!course || r.course === course) &&
+      (!query ||
+        [r.title, r.status, r.body, names.get(r.student!), names.get(r.course!)]
+          .join(" ")
+          .toLowerCase()
+          .includes(query)),
+  );
+  return { rows: found.slice(offset, offset + limit), total: found.length };
 }
 // Which archived sessions and attendance a person may read: courses they
 // teach, or courses they or their linked children were enrolled in, and only

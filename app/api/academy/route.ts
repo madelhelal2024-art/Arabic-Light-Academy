@@ -13,7 +13,6 @@ import {
 } from "../../../lib/server";
 import { savePage } from "../../../lib/site";
 import {
-  view,
   check,
   record,
   publicRequest,
@@ -21,6 +20,8 @@ import {
   ensureAllowed,
   str,
   historyScope,
+  compactView,
+  listRows,
 } from "../../../lib/domain";
 import { NextRequest } from "next/server";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function GET() {
       u = await identify(state);
     check(u, "Please sign in", 401);
     await personal(snapshot, u);
-    return Response.json(view(state, u), {
+    return Response.json(compactView(state, u), {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (e) {
@@ -77,6 +78,10 @@ export async function POST(req: NextRequest) {
     }
     let u = await identify(s);
     check(u, "Sign in again", 401);
+    if (p.action === "list")
+      return Response.json(listRows(s, u, p), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
     if (p.action === "history")
       return Response.json(
         { rows: await history(historyScope(s, u), p.before) },
@@ -159,7 +164,7 @@ export async function POST(req: NextRequest) {
       }),
     );
     await save(snapshot);
-    return Response.json({ ...view(s, u), fileId });
+    return Response.json({ ...compactView(s, u), fileId });
   } catch (e) {
     return errorResponse(e);
   }

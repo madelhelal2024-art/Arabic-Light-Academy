@@ -1153,3 +1153,114 @@ test("Archived history is read within each person's scope, page by page", async 
     await db.close();
   }
 });
+
+test("Administrators get a compact view and page through large lists", async () => {
+  const { compactView, listRows, pagedKinds } =
+    await import("../lib/domain.ts");
+  const [admin, s1, teacher, s2] = users.map((x) => ({ ...x, enabled: true }));
+  const course = record("course", "Paged", "Published", admin.id, {
+      teacher: teacher.id,
+    }),
+    other = record("course", "Other", "Published", admin.id, {
+      teacher: teacher.id,
+    });
+  const s = {
+    version: 3,
+    users: users.map((u) => ({ ...u, enabled: true })),
+    rows: [course, other],
+  };
+  const quiz = record("quiz", "Q", "Published", teacher.id, {
+      course: course.id,
+    }),
+    untouched = record("quiz", "Q2", "Published", teacher.id, {
+      course: course.id,
+    });
+  s.rows.push(quiz, untouched);
+  for (let i = 0; i < 150; i++)
+    s.rows.unshift(
+      record(
+        "submission",
+        "Answer " + i,
+        i % 3 ? "Graded" : "Submitted",
+        s1.id,
+        {
+          course: i % 2 ? course.id : other.id,
+          student: i % 5 ? s1.id : s2.id,
+          ref: quiz.id,
+          body: i === 42 ? "needle in the answer" : "text",
+        },
+      ),
+    );
+  s.rows.unshift(
+    record("attendance", "Class", "Present", teacher.id, {
+      course: course.id,
+      student: s1.id,
+    }),
+  );
+  // Compact view: no paged kinds for administrators, quizzes marked answered.
+  const v = compactView(s, admin);
+  assert(!v.rows.some((r) => pagedKinds.includes(r.kind)));
+  assert.equal(v.rows.find((r) => r.id === quiz.id).answered, true);
+  assert.equal(v.rows.find((r) => r.id === untouched.id).answered, undefined);
+  assert.deepEqual(
+    compactView(s, teacher),
+    view(s, teacher),
+    "others unchanged",
+  );
+  // Paging, newest first, with totals.
+  const page1 = listRows(s, admin, { kind: "submission" });
+  assert.equal(page1.total, 150);
+  assert.equal(page1.rows.length, 100);
+  assert.equal(page1.rows[0].title, "Answer 149");
+  const page2 = listRows(s, admin, { kind: "submission", offset: 100 });
+  assert.equal(page2.rows.length, 50);
+  assert.equal(page2.rows.at(-1).title, "Answer 0");
+  // Filters.
+  assert.equal(
+    listRows(s, admin, { kind: "submission", status: "Submitted" }).total,
+    50,
+  );
+  assert.equal(
+    listRows(s, admin, { kind: "submission", person: s2.id }).total,
+    30,
+  );
+  assert.equal(
+    listRows(s, admin, { kind: "submission", course: course.id }).total,
+    75,
+  );
+  assert.equal(
+    listRows(s, admin, { kind: "submission", query: "NEEDLE" }).total,
+    1,
+  );
+  assert.equal(
+    listRows(s, admin, { kind: "submission", query: "paged" }).total,
+    75,
+    "course name",
+  );
+  assert.equal(
+    listRows(s, admin, {
+      kinds: pagedKinds,
+      person: s1.id,
+      export: true,
+      limit: 5000,
+    }).total,
+    121,
+  );
+  assert.equal(
+    listRows(s, admin, { kind: "submission", limit: 5000 }).rows.length,
+    100,
+    "normal pages stay at 100",
+  );
+  assert.equal(
+    listRows(s, admin, { kind: "submission", export: true, limit: 5000 }).rows
+      .length,
+    150,
+  );
+  // Only administrators, only paged kinds.
+  assert.throws(() => listRows(s, teacher, { kind: "submission" }));
+  assert.throws(() => listRows(s, s1, { kind: "submission" }));
+  assert.throws(
+    () => listRows(s, admin, { kind: "course" }),
+    (e) => e.status === 400,
+  );
+});

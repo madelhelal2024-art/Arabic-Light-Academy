@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { load, identify, personal } from "../../../lib/server";
-import { view } from "../../../lib/domain";
+import { compactView } from "../../../lib/domain";
 import Portal from "../../../ui/Portal";
 export default async function Dashboard({
   params,
@@ -13,5 +13,5 @@ export default async function Dashboard({
   if (!me) redirect("/login");
   await personal(snapshot, me);
   if ((await params).role !== me.role) redirect("/lms/" + me.role);
-  return <Portal initial={view(state, me)} />;
+  return <Portal initial={compactView(state, me)} />;
 }

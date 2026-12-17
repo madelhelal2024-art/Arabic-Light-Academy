@@ -36,7 +36,13 @@ import {
   Layers3,
   FileBadge,
 } from "lucide-react";
-import { programs, type User, type Row, type Role } from "../lib/domain";
+import {
+  pagedKinds,
+  programs,
+  type User,
+  type Row,
+  type Role,
+} from "../lib/domain";
 import { api } from "./api";
 import CourseBuilder, { Outline } from "./CourseBuilder";
 import Builder from "./Builder";
@@ -228,6 +234,13 @@ const statuses: Record<string, string[]> = {
   order: ["Approved", "Rejected", "Revoked"],
   payment: ["Pending", "Confirmed", "Refunded"],
   quiz: ["Published", "Draft"],
+};
+// Status choices for administrator lists loaded a page at a time.
+const pagedStatuses: Record<string, string[]> = {
+  attendance: ["Present", "Absent", "Excused"],
+  submission: ["Submitted", "Graded"],
+  evaluation: ["Reviewed"],
+  assignment: ["Published", "Draft"],
 };
 const descriptors: Record<string, string> = {
   course: "title program teacher body?",
@@ -767,7 +780,14 @@ export default function Portal({ initial }: { initial: Data }) {
     [loaded, mount] = useState(false),
     [childId, pickChild] = useState(""),
     [older, keepOlder] = useState<Row[]>([]),
-    [olderDone, finishOlder] = useState(false);
+    [olderDone, finishOlder] = useState(false),
+    // Administrators load large lists from the server a page at a time.
+    [pagedRows, setPagedRows] = useState<{
+      key: string;
+      rows: Row[];
+      total: number;
+    }>({ key: "", rows: [], total: 0 }),
+    [personRows, setPersonRows] = useState<Row[]>([]);
   const { me, users } = d,
     // Archived history loaded on request; kept apart so refreshes keep it.
     rows = older.length ? [...d.rows, ...older] : d.rows,
@@ -939,6 +959,13 @@ export default function Portal({ initial }: { initial: Data }) {
         ].join(" "),
       ),
   );
+  const pagedMode = admin && pagedKinds.includes(kind),
+    pagedKey = [kind, query, status, d.version].join("|");
+  if (pagedMode)
+    list = [
+      ...(pagedRows.key === pagedKey ? pagedRows.rows : []),
+      ...list.filter((r) => r.archived),
+    ];
   if (kind === "notice") list = list.filter((r) => r.ref === me.id);
   if (kind === "session") list.sort((a, b) => a.start!.localeCompare(b.start!));
   const show = (m: string, x?: Row) => {
@@ -946,6 +973,81 @@ export default function Portal({ initial }: { initial: Data }) {
     focus(x);
     err("");
   };
+  useEffect(() => {
+    if (!pagedMode) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const { rows: page, total } = await api({
+          action: "list",
+          kind,
+          query,
+          status,
+          offset: 0,
+        });
+        if (live) setPagedRows({ key: pagedKey, rows: page, total });
+      } catch (e: any) {
+        if (live) err(tx(e.message));
+      }
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [pagedMode, pagedKey]);
+  useEffect(() => {
+    if (!admin || !memberId) return setPersonRows([]);
+    let live = true;
+    api({
+      action: "list",
+      kinds: pagedKinds,
+      person: memberId,
+      export: true,
+      limit: 5000,
+    })
+      .then(({ rows: found }) => live && setPersonRows(found))
+      .catch(() => live && setPersonRows([]));
+    return () => {
+      live = false;
+    };
+  }, [admin, memberId, d.version]);
+  async function loadMore() {
+    if (busy) return;
+    wait(true);
+    try {
+      const { rows: more, total } = await api({
+        action: "list",
+        kind,
+        query,
+        status,
+        offset: pagedRows.rows.length,
+      });
+      setPagedRows((x) => ({ ...x, rows: [...x.rows, ...more], total }));
+    } catch (e: any) {
+      err(tx(e.message));
+    } finally {
+      wait(false);
+    }
+  }
+  async function exportAll() {
+    if (!pagedMode) return csv(list, page);
+    wait(true);
+    try {
+      const { rows: all } = await api({
+        action: "list",
+        kind,
+        query,
+        status,
+        export: true,
+        limit: 5000,
+      });
+      csv(all, page);
+    } catch (e: any) {
+      err(tx(e.message));
+    } finally {
+      wait(false);
+    }
+  }
   useEffect(() => {
     mount(true);
     function route() {
@@ -1191,6 +1293,7 @@ export default function Portal({ initial }: { initial: Data }) {
               {r.kind === "quiz" &&
                 staff &&
                 allowed("quiz") &&
+                !r.answered &&
                 !tests.some((x) => x.ref === r.id) && (
                   <button onClick={() => show("editQuiz", r)}>
                     {translate(lang, "Edit questions")}
@@ -1605,65 +1708,79 @@ export default function Portal({ initial }: { initial: Data }) {
           </tbody>
         </table>
       ) : list.length ? (
-        <table>
-          <thead>
-            <tr>
-              <th>{kind === "placement" ? tx("Learner") : tx("Title")}</th>
-              <th>
-                {kind === "placement"
-                  ? tx("Program & local time")
-                  : tx("Details")}
-              </th>
-              <th>{tx("Status")}</th>
-              <th>{kind === "session" ? tx("Starts") : tx("Updated")}</th>
-              <th>{tx("Actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((r) => (
-              <tr key={r.id}>
-                <td dir="auto">
-                  <b>{r.title}</b>
-                  <small>{r.email || name(r.student) || r.program}</small>
-                </td>
-                <td>
-                  {r.kind === "placement"
-                    ? r.program + " · " + r.period + " · " + r.zone
-                    : r.kind === "guardian"
-                      ? tx("Parent") + " · " + (name(r.ref) || me.name)
-                      : r.amount != null
-                        ? "$" + r.amount
-                        : r.score != null
-                          ? r.score + "/100"
-                          : course(r.course) ||
-                            name(r.teacher) ||
-                            name(r.author) ||
-                            r.kind}
-                </td>
-                <td>
-                  <span className={"tag " + r.status}>{tx(r.status)}</span>
-                </td>
-                <td>{loaded ? dt(r.start || r.updated) : ""}</td>
-                <td>
-                  <button onClick={() => show("details", r)}>
-                    {tx("View")}
-                  </button>
-                  {admin && r.kind === "course" && (
-                    <button
-                      onClick={() => {
-                        err("");
-                        build(r);
-                        window.scrollTo(0, 0);
-                      }}
-                    >
-                      {tx("Build")}
-                    </button>
-                  )}
-                </td>
+        <>
+          <table>
+            <thead>
+              <tr>
+                <th>{kind === "placement" ? tx("Learner") : tx("Title")}</th>
+                <th>
+                  {kind === "placement"
+                    ? tx("Program & local time")
+                    : tx("Details")}
+                </th>
+                <th>{tx("Status")}</th>
+                <th>{kind === "session" ? tx("Starts") : tx("Updated")}</th>
+                <th>{tx("Actions")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r.id}>
+                  <td dir="auto">
+                    <b>{r.title}</b>
+                    <small>{r.email || name(r.student) || r.program}</small>
+                  </td>
+                  <td>
+                    {r.kind === "placement"
+                      ? r.program + " · " + r.period + " · " + r.zone
+                      : r.kind === "guardian"
+                        ? tx("Parent") + " · " + (name(r.ref) || me.name)
+                        : r.amount != null
+                          ? "$" + r.amount
+                          : r.score != null
+                            ? r.score + "/100"
+                            : course(r.course) ||
+                              name(r.teacher) ||
+                              name(r.author) ||
+                              r.kind}
+                  </td>
+                  <td>
+                    <span className={"tag " + r.status}>{tx(r.status)}</span>
+                  </td>
+                  <td>{loaded ? dt(r.start || r.updated) : ""}</td>
+                  <td>
+                    <button onClick={() => show("details", r)}>
+                      {tx("View")}
+                    </button>
+                    {admin && r.kind === "course" && (
+                      <button
+                        onClick={() => {
+                          err("");
+                          build(r);
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        {tx("Build")}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {pagedMode && (
+            <div className="row between">
+              <small>
+                {pagedRows.rows.length} / {pagedRows.total}
+              </small>
+              {pagedRows.rows.length < pagedRows.total && (
+                <button disabled={busy} onClick={loadMore}>
+                  {tx("Load more")}
+                </button>
+              )}
+            </div>
+          )}
+        </>
       ) : (
         <div className="empty">
           <Inbox />
@@ -2019,17 +2136,22 @@ export default function Portal({ initial }: { initial: Data }) {
                         onChange={(e) => limit(e.target.value)}
                       >
                         <option value="">{tx("All statuses")}</option>
-                        {[...new Set(by(kind).map((x) => x.status))].map(
-                          (x) => (
-                            <option key={x} value={x}>
-                              {tx(x)}
-                            </option>
+                        {[
+                          ...new Set(
+                            [
+                              ...(pagedMode ? pagedStatuses[kind] || [] : []),
+                              ...list.map((x) => x.status),
+                            ].filter(Boolean),
                           ),
-                        )}
+                        ].map((x) => (
+                          <option key={x} value={x}>
+                            {tx(x)}
+                          </option>
+                        ))}
                       </select>
                       <button
-                        disabled={!list.length}
-                        onClick={() => csv(list, page)}
+                        disabled={!list.length || busy}
+                        onClick={exportAll}
                       >
                         <Download />
                         {tx("Export CSV")}
@@ -2106,7 +2228,7 @@ export default function Portal({ initial }: { initial: Data }) {
                 <Member
                   person={person}
                   admin={admin}
-                  rows={rows}
+                  rows={admin ? [...rows, ...personRows] : rows}
                   show={(r) => show("details", r)}
                   busy={busy}
                   send={send}

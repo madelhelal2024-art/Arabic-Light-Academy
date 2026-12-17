@@ -752,6 +752,7 @@ const ar: Record<string, string> = {
   "Show older history": "عرض السجل الأقدم",
   "No older history": "لا يوجد سجل أقدم",
   "Archived history · read-only": "سجل مؤرشف · للاطلاع فقط",
+  "Load more": "عرض المزيد",
   // parents
   "Following your children": "متابعة الأبناء",
   Parents: "أولياء الأمور",
