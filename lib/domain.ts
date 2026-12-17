@@ -290,7 +290,14 @@ export function view(s: State, u: User) {
     .map((r) =>
       r.kind === "book" && !admin && !entitled(s, u.id, r)
         ? { ...r, url: "", file: "" }
-        : r,
+        : // A learner sees that a quiz exists, not its questions, before it opens.
+          r.kind === "quiz" &&
+            !admin &&
+            !teacher &&
+            r.start &&
+            Date.parse(r.start) > Date.now()
+          ? { ...r, questions: undefined }
+          : r,
     );
   return {
     users: s.users

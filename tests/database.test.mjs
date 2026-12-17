@@ -325,3 +325,103 @@ test("Schedule requests enforce membership, review authority and duration", () =
   });
   assert.equal(lesson.end, "2098-04-02T13:00:00.000Z");
 });
+
+test("Learners cannot read hidden units or unopened quizzes, through the view or RLS", async () => {
+  const [admin, student, teacher] = users.map((x) => ({ ...x, enabled: true }));
+  const course = record("course", "Units", "Published", admin.id, {
+    teacher: teacher.id,
+  });
+  course.unitHidden = [true, false];
+  const lesson = (title, unitIndex, status = "Published") =>
+    Object.assign(
+      record("lesson", title, status, teacher.id, { course: course.id }),
+      { unitIndex },
+    );
+  const hidden = lesson("Hidden unit", 0),
+    open = lesson("Open unit", 1),
+    draft = lesson("Draft lesson", 1, "Draft");
+  const quiz = (title, props) =>
+    record("quiz", title, "Published", teacher.id, {
+      course: course.id,
+      questions: [{ prompt: "Noun", options: ["كتاب", "يكتب"] }],
+      ...props,
+    });
+  const onHidden = quiz("On hidden lesson", { ref: hidden.id }),
+    onDraft = quiz("On draft lesson", { ref: draft.id }),
+    future = quiz("Opens later", { start: "2098-01-01T09:00:00.000Z" }),
+    past = quiz("Already open", { start: "2020-01-01T09:00:00.000Z" }),
+    onOpen = quiz("On open lesson", { ref: open.id });
+  const s = {
+    version: 0,
+    users: users.map((u) => ({ ...u, enabled: true })),
+    rows: [
+      course,
+      hidden,
+      open,
+      draft,
+      onHidden,
+      onDraft,
+      future,
+      past,
+      onOpen,
+      record("enrollment", "Units", "Active", admin.id, {
+        student: student.id,
+        course: course.id,
+      }),
+    ],
+  };
+  const seen = view(s, student).rows,
+    ids = new Set(seen.map((r) => r.id));
+  for (const r of [hidden, draft, onHidden, onDraft])
+    assert(!ids.has(r.id), r.title);
+  for (const r of [open, past, onOpen, future]) assert(ids.has(r.id), r.title);
+  assert.equal(seen.find((r) => r.id === future.id).questions, undefined);
+  assert.equal(seen.find((r) => r.id === past.id).questions.length, 1);
+  assert.equal(
+    view(s, teacher).rows.find((r) => r.id === future.id).questions.length,
+    1,
+  );
+
+  const db = new PGlite();
+  try {
+    await db.exec(
+      "create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema storage;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated;create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);",
+    );
+    for (const file of readdirSync("supabase/migrations").sort())
+      await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
+    for (const u of users)
+      await db.query("insert into auth.users values ($1)", [u.id]);
+    await db.exec("set role service_role");
+    assert.equal(
+      (
+        await db.query("select public.academy_commit($1::jsonb) result", [
+          JSON.stringify(s),
+        ])
+      ).rows[0].result,
+      true,
+    );
+    const read = async (u) => {
+      await db.exec("reset role;set role authenticated");
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+        u.id,
+      ]);
+      const rows = (
+        await db.query(
+          "select id::text from public.academy_records where kind in ('lesson','quiz')",
+        )
+      ).rows.map((r) => r.id);
+      await db.exec("reset role");
+      return new Set(rows);
+    };
+    const learner = await read(student);
+    for (const r of [hidden, draft, onHidden, onDraft, future])
+      assert(!learner.has(r.id), "RLS leaks " + r.title);
+    for (const r of [open, past, onOpen])
+      assert(learner.has(r.id), "RLS hides " + r.title);
+    const staff = await read(teacher);
+    for (const r of [hidden, onHidden, onDraft, future, past, onOpen])
+      assert(staff.has(r.id), "teacher loses " + r.title);
+  } finally {
+    await db.close();
+  }
+});

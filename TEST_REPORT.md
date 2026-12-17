@@ -1,3 +1,10 @@
+# Verification · 17 December 2026 · learner visibility
+- `npx tsc --noEmit` passed. `npm run build` passed. Prettier check passed on the changed files.
+- `npm test`: 13 of 13 passed. New test: through `view()` and through RLS in PGlite, a learner does not get a lesson in a hidden unit, a quiz on that lesson, a quiz on a draft lesson or a quiz before its start; the learner still gets open lessons and quizzes, and before opening sees the quiz without its questions. The teacher still reads all of them.
+- First run failed: inside the policy function a parameter named `data` was shadowed by the column `data`, so the linked-lesson lookup leaked. Parameters renamed; test then passed.
+- Hosted `noor-academy`: migration applied. In a rolled-back transaction with the synthetic student and teacher, the student read the open lesson and its quiz but not the hidden lesson, its quiz or the future quiz; the teacher read all five rows. The rollback left only the earlier placement record.
+- Not run: Playwright suite.
+
 # Verification · 17 December 2026 · hosting moved to Supabase noor-academy
 - Applied the three migrations in order to Supabase project `noor-academy` (eu-central-1). The project also holds an unrelated earlier site's tables; names do not overlap and no academy table existed before.
 - Rotated the Ed25519 key pair. Deployed `academy-server` with the new verify key and JWT verification off, as documented. The private key is only in the Vercel Preview variable `ACADEMY_SIGNING_KEY`.

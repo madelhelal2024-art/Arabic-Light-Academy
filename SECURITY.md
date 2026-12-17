@@ -6,5 +6,5 @@ Before rollout test concurrent approvals, expired sessions, revoked roster acces
 # Courses and exams · 17 December 2026
 - Grading, time limits, opening dates and due dates run on the server. Keys stay in `quiz-key` records, which learners never receive from the API and RLS does not expose to them.
 - Only admins build courses, enroll students in bulk, reassign teachers and link a new account to a course. The course is checked before the account is created, so a refused link does not leave an unused sign-in.
-- Known gap: hidden units, and quizzes that have not opened yet, are enforced in the server view. RLS still lets an enrolled learner read any non-draft lesson or quiz of the course by querying the database directly. Learners have no direct database access in this app today. Closing the gap needs a migration, so it is left for review.
+- Closed 17 December 2026: migration `20261217120000_learner_visibility` adds a restrictive RLS policy, so a learner cannot read a lesson in a hidden unit, anything linked to such a lesson or to a draft lesson, or a quiz before it opens. The server view also withholds a quiz's questions from learners until it opens; before this change the questions reached the learner's browser early.
 - `attempt` records fall outside the RLS read policy for non-admins, which is the safe default.
