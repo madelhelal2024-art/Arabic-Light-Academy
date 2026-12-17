@@ -45,6 +45,7 @@ import {
 } from "../lib/domain";
 import { api } from "./api";
 import CourseBuilder, { Outline } from "./CourseBuilder";
+import CourseGallery from "./CourseGallery";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -918,6 +919,9 @@ export default function Portal({
         ];
   const kind = kinds[page];
   const allowed = (action: string) => !d.blocked.includes(action);
+  // Only administrators build courses; teachers see theirs read-only.
+  const author = admin;
+  const canBuild = () => admin;
   const canAdd =
     !parent &&
     allowed(kind) &&
@@ -1136,6 +1140,9 @@ export default function Portal({
       }
       update(data);
       if (p?.action === "buildCourse") {
+        try {
+          localStorage.removeItem("course-draft:" + (p.id || "new"));
+        } catch {}
         build(undefined);
         filter("");
         limit("");
@@ -1974,19 +1981,30 @@ export default function Portal({
                     : tx("Show older history")}
                 </button>
               )}
+              {author &&
+                page === "Courses" &&
+                building === undefined &&
+                !(canAdd && admin) && (
+                  <button className="primary" onClick={() => build(null)}>
+                    <Plus />
+                    {tx("Create a new course")}
+                  </button>
+                )}
               {canAdd && building === undefined && (
                 <button
                   className="primary"
                   onClick={() =>
-                    admin && kind === "course" ? build(null) : show(kind)
+                    author && kind === "course" ? build(null) : show(kind)
                   }
                 >
                   <Plus />
-                  {kind === "message"
-                    ? tx("New message")
-                    : kind === "attendance"
-                      ? tx("Record attendance")
-                      : tx("Add " + kind)}
+                  {kind === "course"
+                    ? tx("Create a new course")
+                    : kind === "message"
+                      ? tx("New message")
+                      : kind === "attendance"
+                        ? tx("Record attendance")
+                        : tx("Add " + kind)}
                 </button>
               )}
               {people && admin && (
@@ -1997,8 +2015,11 @@ export default function Portal({
               )}
             </div>
             {error && !modal && <p role="alert">{error}</p>}
-            {admin && page === "Courses" && building !== undefined ? (
+            {author && page === "Courses" && building !== undefined ? (
               <CourseBuilder
+                key={building?.id || "new"}
+                me={me.id}
+                admin={admin}
                 course={building}
                 users={users}
                 rows={rows}
@@ -2078,6 +2099,17 @@ export default function Portal({
                   })}
                 </div>
               </div>
+            ) : page === "Courses" && staff ? (
+              <CourseGallery
+                rows={rows}
+                canEdit={canBuild}
+                open={(r) => show("details", r)}
+                edit={(r) => {
+                  err("");
+                  build(r);
+                  window.scrollTo(0, 0);
+                }}
+              />
             ) : (
               <div className="panel stack">
                 <div className="row">

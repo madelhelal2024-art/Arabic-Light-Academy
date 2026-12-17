@@ -367,14 +367,16 @@ test("Admin navigation, placement follow-up, scoped course edits and logout", as
     .getByRole("button", { name: "Courses", exact: true })
     .click();
   await page
-    .getByRole("row")
+    .locator(".course-card")
     .filter({ hasText: "Beginner class" })
     .getByRole("button", { name: "View", exact: true })
     .click();
   await page.getByText("Edit details").click();
   await page.locator("input[name=title]").fill("Reading practice");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator("tbody")).toContainText("Reading practice");
+  await expect(page.locator(".course-gallery")).toContainText(
+    "Reading practice",
+  );
   const result = await (await page.request.get("/api/academy")).json();
   const course = result.rows.find((x: any) => x.title === "Reading practice");
   expect(course.kind).toBe("course");
@@ -384,7 +386,11 @@ test("Admin navigation, placement follow-up, scoped course edits and logout", as
   await sign(page, "teacher");
   await act(page, { action: "edit", id: course.id, title: "No" }, 403);
   await page.goto("/lms/teacher#Courses");
-  await expect(page.locator("tbody")).toContainText("Reading practice");
+  await expect(page.locator(".course-gallery")).toContainText(
+    "Reading practice",
+  );
+  // Teachers see their courses read-only: no course builder.
+  await expect(page.getByRole("button", { name: "Build" })).toHaveCount(0);
 });
 
 test("Header menu, file protection, drag and drop and undoable archiving", async ({
@@ -845,38 +851,70 @@ test("Account provisioning, user-controlled passwords in test mode, disabled ses
   );
   await fresh.close();
 });
-test("Mobile scheduling request and administrative decision",async({page,browser})=>{
-await sign(page,"admin")
-const learner=await browser.newPage({viewport:{width:390,height:844}})
-await sign(learner,"student")
-const d=await (await page.request.get("/api/academy")).json()
-const teacher=d.users.find((x:any)=>x.role==="teacher").id
-const student=d.users.find((x:any)=>x.role==="student"&&x.enabled).id
-const create=async(kind:string,p:any)=>(await act(page,{action:"create",kind,...p})).rows.find((x:any)=>x.kind===kind)
-const course=(await create("course",{title:"Move check",teacher,program:"Arabic Language"})).id
-await create("enrollment",{student,course})
-const lesson=await create("session",{course,title:"Move fixture",mode:"Trial",start:"2096-01-02T10:00Z",end:"2096-01-02T11:00Z"})
-await learner.goto("/lms/student#Class%20schedule")
-await learner.reload()
-await learner.getByRole("button",{name:"Day",exact:true}).click()
-await learner.getByRole("button",{name:"List",exact:true}).click()
-await learner.locator("tr").filter({hasText:"Move fixture"}).getByText("View",{exact:true}).click()
-await learner.getByText("Request new time").click()
-await learner.locator('[name=start]').fill("2096-01-03T11:00")
-await learner.locator('[name=body]').fill("Time change")
-await learner.getByRole("button",{name:"Save",exact:true}).click()
-await expect(learner.getByRole("dialog")).toHaveCount(0)
-await page.goto("/lms/admin#Support")
-await page.reload()
-await page.locator("tr").filter({hasText:"Move fixture"}).getByText("View",{exact:true}).click()
-await page.getByText("Approve new time").click()
-await expect(page.locator("tbody")).toContainText("Approved")
-const state=await (await learner.request.get("/api/academy")).json()
-expect(state.rows.find((x:any)=>x.id===lesson.id).start).toContain("2096-01-03")
-await learner.close()
-})
+test("Mobile scheduling request and administrative decision", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const learner = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  await sign(learner, "student");
+  const d = await (await page.request.get("/api/academy")).json();
+  const teacher = d.users.find((x: any) => x.role === "teacher").id;
+  const student = d.users.find(
+    (x: any) => x.role === "student" && x.enabled,
+  ).id;
+  const create = async (kind: string, p: any) =>
+    (await act(page, { action: "create", kind, ...p })).rows.find(
+      (x: any) => x.kind === kind,
+    );
+  const course = (
+    await create("course", {
+      title: "Move check",
+      teacher,
+      program: "Arabic Language",
+    })
+  ).id;
+  await create("enrollment", { student, course });
+  const lesson = await create("session", {
+    course,
+    title: "Move fixture",
+    mode: "Trial",
+    start: "2096-01-02T10:00Z",
+    end: "2096-01-02T11:00Z",
+  });
+  await learner.goto("/lms/student#Class%20schedule");
+  await learner.reload();
+  await learner.getByRole("button", { name: "Day", exact: true }).click();
+  await learner.getByRole("button", { name: "List", exact: true }).click();
+  await learner
+    .locator("tr")
+    .filter({ hasText: "Move fixture" })
+    .getByText("View", { exact: true })
+    .click();
+  await learner.getByText("Request new time").click();
+  await learner.locator("[name=start]").fill("2096-01-03T11:00");
+  await learner.locator("[name=body]").fill("Time change");
+  await learner.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(learner.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/lms/admin#Support");
+  await page.reload();
+  await page
+    .locator("tr")
+    .filter({ hasText: "Move fixture" })
+    .getByText("View", { exact: true })
+    .click();
+  await page.getByText("Approve new time").click();
+  await expect(page.locator("tbody")).toContainText("Approved");
+  const state = await (await learner.request.get("/api/academy")).json();
+  expect(state.rows.find((x: any) => x.id === lesson.id).start).toContain(
+    "2096-01-03",
+  );
+  await learner.close();
+});
 
-test("Admin course builder preserves drafts and publishes to enrolled learners", async ({
+test("Admin course wizard preserves drafts and publishes to enrolled learners", async ({
   page,
   browser,
 }) => {
@@ -888,24 +926,78 @@ test("Admin course builder preserves drafts and publishes to enrolled learners",
     .locator("nav")
     .getByRole("button", { name: "Courses", exact: true })
     .click();
-  await page.getByRole("button", { name: "Add course", exact: true }).click();
-  const form = page.locator(".course-builder");
+  await page
+    .getByRole("button", { name: "Create a new course", exact: true })
+    .click();
+  const form = page.locator(".wizard");
+  const step = (name: string) =>
+    form.locator(".stepper").getByRole("button", { name }).click();
   await form.getByLabel("Course title").fill("My Arabic course");
   await form.getByLabel("Instructor").selectOption({ index: 1 });
+  await step("Build the course");
   await form.getByText("Add unit").click();
   await form.getByLabel("Unit 1").fill("Unit one");
   await form.getByText("Add lesson").click();
   await form.getByLabel("Lesson title").fill("Greetings");
   await form.getByLabel("Lesson content").fill("مَرْحَبًا");
   await form.getByText("Save draft").click();
-  const row = page.getByRole("row").filter({ hasText: "My Arabic course" });
-  await expect(row).toContainText("Draft");
+  const card = page
+    .locator(".course-card")
+    .filter({ hasText: "My Arabic course" });
+  await expect(card).toContainText("Draft");
   await page.reload();
-  await row.getByText("Build").click();
+  await card.getByText("Build").click();
+  await step("Build the course");
+  await form.locator("details.lesson-box summary").first().click();
   await expect(form.getByLabel("Lesson content")).toHaveValue("مَرْحَبًا");
+  // Publishing waits for the readiness checklist.
+  await step("Review and publish");
+  await expect(
+    form.getByRole("button", { name: "Publish course" }),
+  ).toBeDisabled();
+  await step("Basic information");
+  await form
+    .getByLabel("Short summary")
+    .fill("A short course on Arabic greetings.");
+  await form
+    .getByLabel("Full description")
+    .fill(
+      "Learners greet people, introduce themselves and practise short everyday conversations in Arabic, with guided listening and speaking.",
+    );
+  await step("Learning content");
+  const outcomes = form.locator(".list-editor").first().locator("input");
+  for (const [n, v] of ["Greet", "Introduce yourself", "Say goodbye"].entries())
+    await outcomes.nth(n).fill(v);
+  await form
+    .locator(".list-editor")
+    .nth(1)
+    .locator("input")
+    .first()
+    .fill("None");
+  await step("Build the course");
+  for (const title of ["Introductions", "Farewells"]) {
+    await form.getByText("Add lesson").click();
+    await form.getByLabel("Lesson title").last().fill(title);
+    await form
+      .getByLabel("Lesson content")
+      .last()
+      .fill(title + " text");
+  }
+  await step("Media");
+  await form.locator(".media-pick input[type=file]").setInputFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(form.locator(".cover-preview img")).toBeVisible();
+  await step("Review and publish");
+  await expect(form.locator(".ring")).toContainText("100%");
   await form.getByLabel("Enroll on publication").selectOption({ index: 1 });
-  await form.getByText("Publish course").click();
-  await expect(row).toContainText("Published");
+  await form.getByRole("button", { name: "Publish course" }).click();
+  await expect(card).toContainText("Published");
   const learner = await browser.newPage({ baseURL: base });
   await sign(learner, "student");
   await act(learner, { action: "buildCourse" }, 403);

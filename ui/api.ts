@@ -16,3 +16,19 @@ export async function api(p?: any) {
   }
   return json;
 }
+
+// The course architect: proposals only, nothing is saved.
+export async function ai(p: any) {
+  const res = await fetch("/api/ai", {
+    method: "POST",
+    headers: { "content-type": "application/json", "X-Academy": "1" },
+    body: JSON.stringify(p),
+    cache: "no-store",
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) location.assign("/login");
+    throw Error(json.error || "Please try again");
+  }
+  return json;
+}

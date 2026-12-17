@@ -437,3 +437,62 @@ test("Course builder keeps lesson types, live times and hidden units", () => {
     3,
   );
 });
+
+test("Only administrators build courses; prices and sales are checked", () => {
+  const w = world();
+  const lesson = (t) => ({
+    title: t,
+    mode: "Text",
+    status: "Published",
+    body: "Notes " + t,
+  });
+  const base = {
+    action: "buildCourse",
+    title: "Wizard course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    teacher: w.teacher.id,
+    summary: "A first course in everyday Arabic.",
+    audience: "Adult beginners",
+    units: [{ title: "U1", lessons: [lesson("A"), lesson("B"), lesson("C")] }],
+  };
+  // Teachers and students cannot build or publish courses.
+  assert.throws(() => w.run(w.teacher, { ...base, status: "Draft" }));
+  assert.throws(() => w.run(w.student, { ...base, status: "Draft" }));
+  // The sale price must be lower than the price.
+  assert.throws(
+    () =>
+      w.run(w.admin, {
+        ...base,
+        status: "Published",
+        amount: "50",
+        salePrice: "60",
+      }),
+    /lower/,
+  );
+  assert.throws(
+    () => w.run(w.admin, { ...base, status: "Review" }),
+    /valid option/,
+  );
+  w.run(w.admin, {
+    ...base,
+    status: "Published",
+    amount: "120",
+    currency: "USD",
+    salePrice: "90",
+    certificate: true,
+  });
+  const c = w.s.rows.find(
+    (r) => r.kind === "course" && r.title === "Wizard course",
+  );
+  assert.equal(c.status, "Published");
+  assert.equal(c.amount, 120);
+  assert.equal(c.salePrice, 90);
+  assert.equal(c.summary, "A first course in everyday Arabic.");
+  assert.equal(c.certificate, true);
+  // The assigned teacher sees the published course; a free course stores no price.
+  assert.ok(view(w.s, w.teacher).rows.some((r) => r.id === c.id));
+  w.run(w.admin, { ...base, title: "Free course", status: "Draft" });
+  assert.equal(w.s.rows.find((r) => r.title === "Free course").amount, 0);
+  assert.ok(!view(w.s, w.teacher).rows.some((r) => r.title === "Free course"));
+});

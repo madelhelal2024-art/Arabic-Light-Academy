@@ -64,6 +64,22 @@ export type Row = {
   goals?: string;
   language?: string;
   requirements?: string;
+  // Course wizard: short summary, audience, preview video, sale price and
+  // window, currency, learner features and search details. The cover image is
+  // the course's `file`, and its full price its `amount`.
+  summary?: string;
+  audience?: string;
+  video?: string;
+  currency?: string;
+  salePrice?: number;
+  saleStart?: string;
+  saleEnd?: string;
+  certificate?: boolean;
+  discussions?: boolean;
+  reviews?: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+  keywords?: string;
   sourceId?: number;
   required?: boolean;
   needsReview?: boolean;
@@ -89,6 +105,7 @@ function withinArchiveWindow(start: string) {
   );
 }
 export type State = { version: number; users: User[]; rows: Row[] };
+export const currencies = ["USD", "EUR", "GBP", "SAR", "AED", "EGP"];
 export const programs = [
   "Arabic Language",
   "Islamic Studies",
@@ -696,6 +713,7 @@ export function operate(s: State, u: User, p: any) {
     return;
   }
   if (p.action === "buildCourse") {
+    // Building and publishing courses is for administrators only.
     check(admin);
     const old = p.id ? find(p.id, "course") : undefined;
     check(
@@ -704,17 +722,51 @@ export function operate(s: State, u: User, p: any) {
       409,
     );
     const status = choice(p.status, ["Draft", "Published"]);
+    const paid = p.amount != null && p.amount !== "" && Number(p.amount) > 0;
+    const amount = paid ? num(p.amount, 100000, 0.01) : 0;
+    const salePrice =
+      paid && p.salePrice != null && p.salePrice !== ""
+        ? num(p.salePrice, 100000, 0)
+        : undefined;
+    check(
+      salePrice == null || salePrice < amount,
+      "The sale price must be lower than the full price.",
+      400,
+    );
+    const saleStart =
+        salePrice != null && p.saleStart ? date(p.saleStart) : undefined,
+      saleEnd = salePrice != null && p.saleEnd ? date(p.saleEnd) : undefined;
+    check(
+      !saleStart || !saleEnd || saleStart < saleEnd,
+      "The sale must end after it starts.",
+      400,
+    );
     const fields = {
       title: title(),
       body: body(),
       titleAr: str(p.titleAr, 160),
+      summary: str(p.summary, 500),
       goals: str(p.goals, 1500),
       language: str(p.language, 80),
       requirements: str(p.requirements, 2000),
+      audience: str(p.audience, 1500),
       teacher: account(p.teacher, "teacher").id,
       program: choice(p.program, programs),
       level: str(p.level, 90),
       mode: choice(p.mode, ["Live", "Self-paced", "Hybrid"]),
+      file: p.cover ? attach(p.cover, old?.file) : "",
+      video: safeUrl(p.video, false),
+      amount,
+      currency: choice(p.currency || "USD", currencies),
+      salePrice,
+      saleStart,
+      saleEnd,
+      certificate: p.certificate === true,
+      discussions: p.discussions === true,
+      reviews: p.reviews === true,
+      seoTitle: str(p.seoTitle, 200),
+      seoDescription: str(p.seoDescription, 500),
+      keywords: str(p.keywords, 300),
       status,
     };
     check(Array.isArray(p.units), "Invalid units", 400);

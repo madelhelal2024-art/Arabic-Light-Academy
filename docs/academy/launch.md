@@ -12,6 +12,7 @@ Production uses the Supabase project `noor-academy` (eu-central-1) and the Verce
 2. Decide backups: Supabase Pro (daily backups) or a scheduled export.
 3. Review prices (Standard 13 h at $11 costs more than Premium 14 h at $10), policies and terms, and guardian consent wording.
 4. In machineasp.net add `CNAME portal -> cname.vercel-dns.com` only after step «Clean preview data» below.
+5. Claude: add `ANTHROPIC_API_KEY` to Vercel as a sensitive variable for Preview and Production. Without it, previews show sample proposals in the course architect and production says the assistant is not set up. Usage is limited to 6 requests a minute and 40 an hour per administrator.
 
 ## In order on launch day
 1. Send one test email from the preview (forgot password) and confirm delivery.

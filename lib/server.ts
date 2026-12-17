@@ -146,10 +146,10 @@ export async function identify(state: State) {
   return u;
 }
 const attempts = new Map<string, { n: number; at: number }>();
-export function limit(key: string, count: number) {
+export function limit(key: string, count: number, windowMs = 60000) {
   let now = Date.now(),
     a = attempts.get(key);
-  if (!a || now > a.at) a = { n: 0, at: now + 60000 };
+  if (!a || now > a.at) a = { n: 0, at: now + windowMs };
   if (attempts.size > 4000)
     for (let [k, o] of attempts) if (o.at < now) attempts.delete(k);
   check(++a.n <= count, "Too many requests, try later", 429);
