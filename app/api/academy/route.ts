@@ -25,6 +25,7 @@ import {
 import { savePage } from "../../../lib/site";
 import {
   check,
+  Failure,
   record,
   publicRequest,
   operate,
@@ -174,147 +175,172 @@ export async function POST(req: NextRequest) {
         { rows: await history(historyScope(s, u), p.before) },
         { headers: { "Cache-Control": "private, no-store" } },
       );
-    await personal(snapshot, u);
     let fileId = "";
-    if (fileMode) {
-      check(u.role !== "student");
-      ensureAllowed(s, u, "resource");
-      let f = (await req.formData()).get("file");
-      check(
-        f instanceof File && f.size > 0 && f.size < 4000000,
-        "Files must be under 4 MB",
-        400,
-      );
-      const bytes = Buffer.from(await f.arrayBuffer()),
-        magic = bytes.subarray(0, 12).toString("hex");
-      // An HTML lesson: UTF-8 text that starts with markup. It is only ever
-      // served sandboxed, as its own opaque origin.
-      const head = bytes
-        .subarray(0, 2048)
-        .toString("utf8")
-        .replace(/^\uFEFF/, "");
-      const html =
-        f.type === "text/html" &&
-        /\.html?$/i.test(f.name) &&
-        /^\s*</.test(head) &&
-        !bytes.includes(0);
-      // Audio for listening questions and audio lessons.
-      const audio = f.type.startsWith("audio/")
-        ? magic.startsWith("494433") || /^fff[2-9a-f]/.test(magic)
-          ? "audio/mpeg"
-          : magic.startsWith("52494646") && magic.endsWith("57415645")
-            ? "audio/wav"
-            : magic.slice(8, 16) === "66747970"
-              ? "audio/mp4"
-              : null
-        : null;
-      const allowed = html
-        ? "text/html"
-        : audio
-          ? audio
-          : magic.startsWith("255044462d")
-            ? "application/pdf"
-            : magic.startsWith("89504e470d0a1a0a")
-              ? "image/png"
-              : magic.startsWith("ffd8ff")
-                ? "image/jpeg"
-                : magic.startsWith("52494646") && magic.endsWith("57454250")
-                  ? "image/webp"
-                  : null;
-      check(
-        allowed && (f.type === allowed || !!audio),
-        "Choose a PDF, PNG, JPEG, WebP, HTML or audio file",
-        400,
-      );
-      let r = record("file", str(f.name, 250, true), "Private", u.id, {
-        mode: allowed,
-      });
-      await storeFile(r.id, bytes, allowed);
-      fileId = r.id;
-      s.rows.unshift(r);
-    } else if (p.action === "account") {
-      check(u.role === "admin");
-      // Check the course first, so a refused link never leaves an unused account.
-      const course = p.course
-        ? s.rows.find(
-            (r) =>
-              r.kind === "course" &&
-              r.id === p.course &&
-              r.status === "Published",
+    const mails: (() => Promise<unknown>)[] = [];
+    // Every save checks one global revision, so two people saving at the same
+    // moment make the later save fail. Changes that are safe to repeat are
+    // applied again to fresh data, up to eight times, before the error is
+    // shown. Uploads and new accounts have outside effects and are not repeated.
+    for (let attempt = 1; ; attempt++) {
+      await personal(snapshot, u);
+      try {
+        if (fileMode) {
+          check(u.role !== "student");
+          ensureAllowed(s, u, "resource");
+          let f = (await req.formData()).get("file");
+          check(
+            f instanceof File && f.size > 0 && f.size < 4000000,
+            "Files must be under 4 MB",
+            400,
+          );
+          const bytes = Buffer.from(await f.arrayBuffer()),
+            magic = bytes.subarray(0, 12).toString("hex");
+          // An HTML lesson: UTF-8 text that starts with markup. It is only ever
+          // served sandboxed, as its own opaque origin.
+          const head = bytes
+            .subarray(0, 2048)
+            .toString("utf8")
+            .replace(/^\uFEFF/, "");
+          const html =
+            f.type === "text/html" &&
+            /\.html?$/i.test(f.name) &&
+            /^\s*</.test(head) &&
+            !bytes.includes(0);
+          // Audio for listening questions and audio lessons.
+          const audio = f.type.startsWith("audio/")
+            ? magic.startsWith("494433") || /^fff[2-9a-f]/.test(magic)
+              ? "audio/mpeg"
+              : magic.startsWith("52494646") && magic.endsWith("57415645")
+                ? "audio/wav"
+                : magic.slice(8, 16) === "66747970"
+                  ? "audio/mp4"
+                  : null
+            : null;
+          const allowed = html
+            ? "text/html"
+            : audio
+              ? audio
+              : magic.startsWith("255044462d")
+                ? "application/pdf"
+                : magic.startsWith("89504e470d0a1a0a")
+                  ? "image/png"
+                  : magic.startsWith("ffd8ff")
+                    ? "image/jpeg"
+                    : magic.startsWith("52494646") && magic.endsWith("57454250")
+                      ? "image/webp"
+                      : null;
+          check(
+            allowed && (f.type === allowed || !!audio),
+            "Choose a PDF, PNG, JPEG, WebP, HTML or audio file",
+            400,
+          );
+          let r = record("file", str(f.name, 250, true), "Private", u.id, {
+            mode: allowed,
+          });
+          await storeFile(r.id, bytes, allowed);
+          fileId = r.id;
+          s.rows.unshift(r);
+        } else if (p.action === "account") {
+          check(u.role === "admin");
+          // Check the course first, so a refused link never leaves an unused account.
+          const course = p.course
+            ? s.rows.find(
+                (r) =>
+                  r.kind === "course" &&
+                  r.id === p.course &&
+                  r.status === "Published",
+              )
+            : undefined;
+          check(
+            !p.course || (course && ["student", "teacher"].includes(p.role)),
+            "Choose a published course for a student or teacher",
+            400,
+          );
+          await createUser(s, p);
+          const created = s.users.at(-1)!;
+          const welcome =
+            site + "/reset?token=" + passwordToken(created, 7 * 24 * 60);
+          mails.push(() =>
+            sendMail(welcomeMail(created.email, created.name, welcome, 7)),
+          );
+          if (course)
+            operate(
+              s,
+              u,
+              p.role === "student"
+                ? {
+                    action: "create",
+                    kind: "enrollment",
+                    course: course.id,
+                    student: created.id,
+                  }
+                : {
+                    action: "assignTeacher",
+                    course: course.id,
+                    teacher: created.id,
+                  },
+            );
+        } else if (["draft", "publication", "remove"].includes(p.action))
+          savePage(s, u, p);
+        else {
+          const before =
+            p.action === "status"
+              ? s.rows.find((r) => r.id === p.id && r.kind === "order")?.status
+              : undefined;
+          operate(s, u, p);
+          // An order approved by hand gets the same receipt as a paid one.
+          const order = s.rows.find((r) => r.id === p.id && r.kind === "order");
+          const buyer = order && s.users.find((x) => x.id === order.student);
+          if (
+            order &&
+            buyer &&
+            before !== "Approved" &&
+            order.status === "Approved"
           )
-        : undefined;
-      check(
-        !p.course || (course && ["student", "teacher"].includes(p.role)),
-        "Choose a published course for a student or teacher",
-        400,
-      );
-      await createUser(s, p);
-      const created = s.users.at(-1)!;
-      const welcome =
-        site + "/reset?token=" + passwordToken(created, 7 * 24 * 60);
-      after(() =>
-        sendMail(welcomeMail(created.email, created.name, welcome, 7)),
-      );
-      if (course)
-        operate(
-          s,
-          u,
-          p.role === "student"
-            ? {
-                action: "create",
-                kind: "enrollment",
-                course: course.id,
-                student: created.id,
-              }
-            : {
-                action: "assignTeacher",
-                course: course.id,
-                teacher: created.id,
-              },
-        );
-    } else if (["draft", "publication", "remove"].includes(p.action))
-      savePage(s, u, p);
-    else {
-      const before =
-        p.action === "status"
-          ? s.rows.find((r) => r.id === p.id && r.kind === "order")?.status
-          : undefined;
-      operate(s, u, p);
-      // An order approved by hand gets the same receipt as a paid one.
-      const order = s.rows.find((r) => r.id === p.id && r.kind === "order");
-      const buyer = order && s.users.find((x) => x.id === order.student);
-      if (
-        order &&
-        buyer &&
-        before !== "Approved" &&
-        order.status === "Approved"
-      )
-        after(() =>
-          sendMail(
-            storeReceipt(
-              buyer.email,
-              buyer.name,
-              {
-                id: order.id,
-                titles: (order.items || [order.ref!]).map(
-                  (id) => s.rows.find((r) => r.id === id)?.title || "",
+            mails.push(() =>
+              sendMail(
+                storeReceipt(
+                  buyer.email,
+                  buyer.name,
+                  {
+                    id: order.id,
+                    titles: (order.items || [order.ref!]).map(
+                      (id) => s.rows.find((r) => r.id === id)?.title || "",
+                    ),
+                    amount: order.amount || 0,
+                    currency: order.currency || "USD",
+                    discount: order.discount,
+                    via: "Manual approval",
+                  },
+                  site + "/lms",
                 ),
-                amount: order.amount || 0,
-                currency: order.currency || "USD",
-                discount: order.discount,
-                via: "Manual approval",
-              },
-              site + "/lms",
-            ),
-          ),
+              ),
+            );
+        }
+        s.rows.unshift(
+          record("audit", str(p.action, 25, true), "Recorded", u.id, {
+            body: str(p.role || p.kind || p.page?.slug || p.id, 80),
+          }),
         );
+        await save(snapshot);
+        break;
+      } catch (e) {
+        const conflict =
+          e instanceof Failure &&
+          e.status === 409 &&
+          e.message.startsWith("Concurrent change");
+        if (!conflict || attempt === 8 || fileMode || p.action === "account")
+          throw e;
+        mails.length = 0;
+        // A random, growing pause, so retries do not collide again.
+        await new Promise((ok) => setTimeout(ok, Math.random() * 60 * attempt));
+        snapshot = await load();
+        s = snapshot.state;
+        u = await identify(s);
+        check(u, "Sign in again", 401);
+      }
     }
-    s.rows.unshift(
-      record("audit", str(p.action, 25, true), "Recorded", u.id, {
-        body: str(p.role || p.kind || p.page?.slug || p.id, 80),
-      }),
-    );
-    await save(snapshot);
+    for (const send of mails) after(send);
     return Response.json({ ...compactView(s, u), fileId });
   } catch (e) {
     return errorResponse(e);

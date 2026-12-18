@@ -8,7 +8,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { baseline, delta, empty, type Baseline } from "./delta";
 import {
   check,
@@ -39,6 +39,8 @@ const db = (jwt: string) =>
     global: jwt ? { headers: { Authorization: "Bearer " + jwt } } : {},
   });
 
+// Local saves run one at a time, so the revision check above is exact.
+let saving: Promise<unknown> = Promise.resolve();
 const localPath = ".test-state-" + (env.ACADEMY_RUN || "local") + ".json";
 type Snapshot = { state: State; base?: Baseline };
 function demo(): State {
@@ -119,11 +121,27 @@ export async function save({ state, base }: Snapshot) {
     return;
   }
   check(preview);
-  state.version++;
   if (local) {
-    await writeFile(localPath, JSON.stringify(state), { mode: 0o600 });
-    return;
+    // Like the database, a save fails when someone else saved first.
+    const write = saving.then(async () => {
+      const disk = await readFile(localPath, "utf8")
+        .then((t) => JSON.parse(t).version as number)
+        .catch(() => 0);
+      check(
+        disk === state.version,
+        "Concurrent change. Reload and retry.",
+        409,
+      );
+      state.version++;
+      // Write a new file and swap it in, so a reader never sees half a file.
+      const temp = localPath + "." + process.pid + ".tmp";
+      await writeFile(temp, JSON.stringify(state), { mode: 0o600 });
+      await rename(temp, localPath);
+    });
+    saving = write.catch(() => {});
+    return write;
   }
+  state.version++;
   throw new Failure("Supabase is not configured", 503);
 }
 function sign(value: string) {

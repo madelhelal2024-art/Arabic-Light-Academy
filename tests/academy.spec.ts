@@ -2084,3 +2084,36 @@ test("Bundles and learning paths: admin builds them, learners buy or join and ar
   expect(has("Offer course C")).toBe(true);
   await learner.close();
 });
+
+test("Simultaneous saves by different people all succeed", async ({
+  browser,
+}) => {
+  // Every save checks one global revision. Twelve requests at once used to
+  // fail with "Concurrent change"; the server now re-applies them to fresh data.
+  const learner = await browser.newPage();
+  const admin = await browser.newPage();
+  await sign(learner, "student");
+  await sign(admin, "admin");
+  const results = await Promise.all(
+    Array.from({ length: 12 }, (_, i) =>
+      (i % 2 ? admin : learner).request.post("/api/academy", {
+        headers: { Origin: base, "X-Academy": "1" },
+        data:
+          i % 2
+            ? { action: "saveCategory", title: "Race " + i }
+            : {
+                action: "create",
+                kind: "note",
+                title: "Race note " + i,
+                body: "x",
+              },
+      }),
+    ),
+  );
+  const statuses = await Promise.all(results.map(async (r) => r.status() + (r.ok() ? "" : " " + (await r.text()).slice(0, 80))));
+  expect(statuses).toEqual(Array(12).fill("200"));
+  const rows = (await (await admin.request.get("/api/academy")).json()).rows;
+  expect(rows.filter((r: any) => /^Race /.test(r.title)).length).toBe(12);
+  await learner.close();
+  await admin.close();
+});
