@@ -2733,3 +2733,68 @@ test("Course from a PDF: units, objectives and a question bank per unit exam", a
   });
   expect(refused.status()).toBe(400);
 });
+
+test("Blog: an Arabic-only post is offered in Arabic only; old blog addresses move", async ({
+  page,
+}) => {
+  await sign(page, "admin");
+  const blank = ["", ""];
+  const part = (key: string, type: string, ar: string[]) => ({
+    key,
+    type,
+    en: blank,
+    ar,
+    style: {},
+    images: [],
+    links: [],
+    alts: [],
+  });
+  await act(page, {
+    action: "publication",
+    base: "",
+    page: {
+      slug: "arabic-only-post",
+      post: true,
+      byline: "Arabic Light Academy",
+      category: "Arabic Language",
+      arCategory: "اللغة العربية",
+      title: "مقال عربي فقط",
+      arTitle: "مقال عربي فقط",
+      description: "",
+      arDescription: "وصف المقال",
+      canonical: "",
+      share: "",
+      noindex: false,
+      nofollow: false,
+      sitemap: true,
+      blocks: [
+        part("s0", "article", ["", "مقدمة بلا عنوان."]),
+        part("s1", "article", ["القسم الأول", "- نقطة\n- نقطة ثانية"]),
+        part("q0", "faq", ["سؤال؟", "جواب."]),
+      ],
+      menu: [{ en: "Home", ar: "الرئيسية", href: "/" }],
+      rates: [12, 11, 10],
+    },
+  });
+  const en = await page.request.get("/arabic-only-post", { maxRedirects: 0 });
+  expect(en.status()).toBe(301);
+  expect(en.headers().location).toBe("/ar/arabic-only-post");
+  const ar = await (await page.request.get("/ar/arabic-only-post")).text();
+  expect(ar).toContain("القسم الأول");
+  expect(ar).not.toContain("<h2></h2>");
+  expect(await (await page.request.get("/blog")).text()).not.toContain(
+    "arabic-only-post",
+  );
+  expect(await (await page.request.get("/ar/blog")).text()).toContain(
+    "arabic-only-post",
+  );
+  const map = await (await page.request.get("/sitemap.xml")).text();
+  expect(map).toContain("/ar/arabic-only-post");
+  expect(map).not.toMatch(/\d\/arabic-only-post</);
+  const old = await page.request.get("/blog/Arabic-Only-Post", {
+    maxRedirects: 0,
+  });
+  expect(old.headers().location).toBe("/arabic-only-post");
+  const list = await page.request.get("/blogs", { maxRedirects: 0 });
+  expect(list.headers().location).toBe("/blog");
+});

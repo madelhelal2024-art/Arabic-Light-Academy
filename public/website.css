@@ -888,3 +888,4 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
 .social-links .social-link svg {
   flex: none;
 }
+.blog-card time{white-space:nowrap;unicode-bidi:isolate}

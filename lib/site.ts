@@ -316,6 +316,15 @@ export function slugify(val: unknown) {
   );
   return v;
 }
+// The languages a page has content in. Posts written in one language only
+// are not offered, listed or indexed in the other.
+export function pageLangs(p: Page | undefined): Locale[] {
+  if (!p?.post) return ["en", "ar"];
+  const has = (l: Locale) =>
+    p.blocks.some((b) => (b[l] || []).some((t) => String(t || "").trim()));
+  const out = (["en", "ar"] as Locale[]).filter(has);
+  return out.length ? out : ["en", "ar"];
+}
 export function validatePage(p: Page) {
   check(
     p && typeof p.slug === "string" && p.slug === p.slug.trim(),
@@ -606,9 +615,7 @@ export function render(
         (b.type === "picture"
           ? visual
           : b.type === "article"
-            ? "<h2>" +
-              t(0) +
-              "</h2>" +
+            ? (t(0) ? "<h2>" + t(0) + "</h2>" : "") +
               richText(b[lang][1] ?? b.en[1] ?? "", lang)
             : b.type === "video"
               ? "<h2>" +

@@ -2,6 +2,7 @@ import {
   builtins,
   render,
   published,
+  pageLangs,
   esc,
   categoriesMenu,
   programsMenu,
@@ -42,6 +43,16 @@ export async function GET(
   if (slug === "bookstore" || slug.startsWith("bookstore/"))
     return moved("/library" + slug.slice("bookstore".length));
   if (slug === "courses") return moved("/library/courses");
+  // The old site's blog addresses: /blogs and /blog/<article>.
+  if (slug === "blogs") return moved("/blog");
+  if (slug.startsWith("blog/"))
+    return moved(
+      "/" +
+        slug
+          .slice(5)
+          .replace(/[^a-z0-9-]/gi, "")
+          .toLowerCase(),
+    );
   let libraryTab: "" | "books" | "courses" = "";
   if (slug === "library/courses") {
     slug = "courses";
@@ -82,23 +93,25 @@ export async function GET(
       '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
         urls
           .flatMap((n) =>
-            ["", "/ar"].map(
-              (lang) =>
-                "<url><loc>" +
-                esc(
-                  new URL(
-                    lang +
-                      "/" +
-                      ({
-                        home: "",
-                        bookstore: "library",
-                        courses: "library/courses",
-                      }[n] ?? n),
-                    req.url,
-                  ).href,
-                ) +
-                "</loc></url>",
-            ),
+            pageLangs(published(state, n))
+              .map((l) => (l === "ar" ? "/ar" : ""))
+              .map(
+                (lang) =>
+                  "<url><loc>" +
+                  esc(
+                    new URL(
+                      lang +
+                        "/" +
+                        ({
+                          home: "",
+                          bookstore: "library",
+                          courses: "library/courses",
+                        }[n] ?? n),
+                      req.url,
+                    ).href,
+                  ) +
+                  "</loc></url>",
+              ),
           )
           .join("") +
         "</urlset>",
@@ -181,6 +194,12 @@ export async function GET(
       status: 404,
       headers: { "Content-Type": "text/html" },
     });
+  // A post written in one language: the other language's address leads to it.
+  if (page.post && !pageLangs(page).includes(lang))
+    return new Response(null, {
+      status: 301,
+      headers: { Location: (ar ? "" : "/ar") + "/" + slug },
+    });
   let extra = "";
   const versions = page.post
     ? state.rows.filter(
@@ -195,7 +214,10 @@ export async function GET(
     : undefined;
   if (slug === "blog") {
     const posts = state.rows.filter(
-      (r) => r.kind === "publication" && r.page.post,
+      (r) =>
+        r.kind === "publication" &&
+        r.page.post &&
+        pageLangs(r.page).includes(lang),
     );
     const category = (p: typeof page) =>
       ar ? p?.arCategory || p?.category : p?.category;
@@ -238,8 +260,11 @@ export async function GET(
               esc(ar ? p.arDescription : p.description) +
               "</p><small>" +
               esc(author) +
-              " · " +
+              ' · <time dir="ltr" datetime="' +
               esc(created.slice(0, 10)) +
+              '">' +
+              esc(created.slice(0, 10)) +
+              "</time>" +
               "</small></a></article>"
             );
           })
