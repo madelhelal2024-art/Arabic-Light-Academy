@@ -18,6 +18,11 @@ Deno.serve(async req=>{
    if(error)return deny(502)
    return Response.json(data,{headers:{'cache-control':'no-store'}})
   }
+  if(action==='revision'){
+   const {data,error}=await db.rpc('academy_revision')
+   if(error)return deny(502)
+   return Response.json(data,{headers:{'cache-control':'no-store'}})
+  }
   if(action==='events'){
    const {data,error}=await db.rpc('academy_events_for',{recipient:payload.recipient,include_audit:payload.include_audit===true,limit_count:payload.limit_count})
    if(error)return deny(502)

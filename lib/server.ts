@@ -58,10 +58,22 @@ function demo(): State {
     })),
   };
 }
+// The last snapshot this server instance read. Every change to the data
+// raises the database's revision, so a held snapshot whose revision is still
+// current is exact; asking for the revision is far smaller than the snapshot.
+let held: { version: number; state: State } | undefined;
 export async function load(): Promise<Snapshot> {
   if (hosted) {
+    if (held) {
+      const revision = await gateway("revision").catch(() => null);
+      if (Number(revision) === held.version) {
+        const state = structuredClone(held.state);
+        return { state, base: baseline(state) };
+      }
+    }
     const data = await gateway("snapshot");
     check(data, "Database unavailable", 503);
+    held = { version: Number(data.version), state: structuredClone(data) };
     return { state: data, base: baseline(data) };
   }
   check(preview, "Supabase is not configured", 503);
