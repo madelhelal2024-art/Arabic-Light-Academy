@@ -544,7 +544,12 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
                   '" src="' +
                   esc(frame) +
                   '" allow="fullscreen; encrypted-media" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe></div>'
-                : "") +
+                : l.mode === "Video" && l.url
+                  ? // A video file at an HTTPS address plays in the page.
+                    '<div class="video-frame"><video controls preload="metadata" src="' +
+                    esc(l.url) +
+                    '"></video></div>'
+                  : "") +
               (l.rich ||
                 (l.body ? '<p class="pre">' + esc(l.body) + "</p>" : "")) +
               "</details></li>"

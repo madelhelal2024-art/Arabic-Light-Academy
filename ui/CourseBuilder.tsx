@@ -153,7 +153,9 @@ function LessonBody({ l, locked }: { l: Lesson; locked?: boolean }) {
       )}
       {l.summary && <RichView html={l.summary} />}
       {frame &&
-      ["Video", "Interactive", "Presentation"].includes(l.mode || "") ? (
+      ["Video", "Interactive", "Presentation", "PDF", "File"].includes(
+        l.mode || "",
+      ) ? (
         <div className="embed-preview">
           <iframe
             src={frame}
