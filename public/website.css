@@ -804,3 +804,7 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
   content: " ▾";
   font-size: 0.8em;
 }
+/* The header's dropdowns open above the page sections. */
+.header {
+  z-index: 100;
+}
