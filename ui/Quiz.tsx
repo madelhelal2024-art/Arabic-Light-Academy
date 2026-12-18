@@ -276,7 +276,6 @@ export function QuizAuthor({
               {t("Question")} {i + 1} · {t(kindLabels[type])}
             </legend>
             <div className="prompt-editor">
-              <span className="field-label">{t("Prompt")}</span>
               <RichText
                 label={t("Prompt")}
                 rows={3}

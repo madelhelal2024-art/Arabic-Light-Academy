@@ -951,7 +951,6 @@ function QuestionEditor({
             </label>
             {reading && (
               <div className="passage-editor">
-                <span className="field-label">{tx("Reading passage")}</span>
                 <RichText
                   label={tx("Reading passage")}
                   rows={6}
