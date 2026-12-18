@@ -97,7 +97,11 @@ export type Row = {
   opens?: string;
   days?: number;
   attachments?: string[];
-  // Course extras: instructor blog and content protection.
+  // Course extras: instructor blog and content protection; `drip` turns on
+  // the lessons' release rules. A learner's copy of a lesson not open yet
+  // is `locked`, without its content.
+  drip?: boolean;
+  locked?: boolean;
   blog?: boolean;
   watermark?: boolean;
   noDownload?: boolean;
@@ -545,6 +549,29 @@ export function view(s: State, u: User) {
         (teacher || (r.status !== "Draft" && !hiddenUnit(s, r)))
       );
     })
+    .map((r) => {
+      // Scheduled lessons stay closed to learners until they open.
+      if (!admin && !teacher && (r.kind === "lesson" || r.kind === "quiz")) {
+        const lesson =
+          r.kind === "lesson"
+            ? r
+            : s.rows.find((x) => x.kind === "lesson" && x.id === r.ref);
+        const opens = lesson && opening(s, lesson, u.id);
+        if (opens && r.kind === "quiz") return { ...r, questions: undefined };
+        if (opens)
+          return {
+            ...r,
+            body: "",
+            rich: "",
+            url: "",
+            file: "",
+            attachments: [],
+            locked: true,
+            opens,
+          };
+      }
+      return r;
+    })
     .map((r) =>
       r.kind === "book" && !admin && !entitled(s, u.id, r)
         ? { ...r, url: "", file: "" }
@@ -569,6 +596,26 @@ export function view(s: State, u: User) {
     blocked: restrictions(s, u.role),
     version: s.version,
   };
+}
+// When a scheduled lesson opens for a learner, if it is not open yet: on its
+// date, or a number of days after the learner's enrolment. Only courses with
+// content scheduling turned on use these rules.
+export function opening(s: State, lesson: Row, student: string) {
+  const c = s.rows.find((x) => x.kind === "course" && x.id === lesson.course);
+  if (!c?.drip) return "";
+  let at = 0;
+  if (lesson.release === "date" && lesson.opens) at = Date.parse(lesson.opens);
+  if (lesson.release === "days" && lesson.days) {
+    const e = s.rows.find(
+      (x) =>
+        x.kind === "enrollment" &&
+        x.course === c.id &&
+        x.student === student &&
+        x.status === "Active",
+    );
+    if (e) at = Date.parse(e.created) + lesson.days * 864e5;
+  }
+  return at > Date.now() ? new Date(at).toISOString() : "";
 }
 // A lesson in a hidden unit, and a quiz linked to such a lesson, stay with staff.
 function hiddenUnit(s: State, r: Row): boolean {
@@ -734,6 +781,12 @@ export function operate(s: State, u: User, p: any) {
     );
     check(!a.start || Date.parse(a.start) <= Date.now(), "Not open yet", 409);
     check(!a.end || Date.parse(a.end) > Date.now(), "Due date passed", 409);
+    const lessonOf = s.rows.find((x) => x.kind === "lesson" && x.id === a.ref);
+    check(
+      !lessonOf || !opening(s, lessonOf, u.id),
+      "This lesson is not open yet",
+      409,
+    );
     check(
       !s.rows.some(
         (x) => x.kind === "submission" && x.ref === a.id && x.student === u.id,
@@ -860,6 +913,7 @@ export function operate(s: State, u: User, p: any) {
       discussions: p.discussions === true,
       reviews: p.reviews === true,
       blog: p.blog === true,
+      drip: p.drip === true,
       watermark: p.watermark === true,
       noDownload: p.noDownload === true,
       seoTitle: str(p.seoTitle, 200),
@@ -1515,6 +1569,12 @@ export function operate(s: State, u: User, p: any) {
         active(s, u, a.course),
     );
     check(!a.end || Date.parse(a.end) > Date.now(), "Due date passed", 409);
+    const scheduled = s.rows.find((x) => x.kind === "lesson" && x.id === a.ref);
+    check(
+      !scheduled || !opening(s, scheduled, u.id),
+      "This lesson is not open yet",
+      409,
+    );
     check(
       !s.rows.some((x) => x.kind === k && x.ref === a.id && x.student === u.id),
       "Already submitted",

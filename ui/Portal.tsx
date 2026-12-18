@@ -46,6 +46,7 @@ import {
 import { api } from "./api";
 import CourseBuilder, { Outline, HtmlLesson } from "./CourseBuilder";
 import CourseGallery from "./CourseGallery";
+import { CourseDetails, LessonsManager, UnitsManager } from "./CourseAdmin";
 import QuestionBank from "./QuestionBank";
 import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
 import Builder from "./Builder";
@@ -99,7 +100,7 @@ const nav: Record<Role, Section[]> = {
         "Create a new course",
         "Published courses",
         "Drafts",
-        "Curriculum",
+        "Units and lessons",
         "Resources",
         "Certificates",
       ],
@@ -207,6 +208,8 @@ const nav: Record<Role, Section[]> = {
     ["Communication", MessageSquare, ["Announcements"]],
   ],
 };
+// A course page to open once navigation to All courses has happened.
+let pendingView: { mode: "details" | "units"; id: string } | null = null;
 // Administrator menu shortcuts that open the Courses page in a given state.
 const courseViews: Record<string, string> = {
   "All courses": "",
@@ -804,6 +807,11 @@ export default function Portal({
   const tr = (text: string) => translate(lang, text);
   const [d, update] = useState(initial),
     [page, setPage] = useState("Dashboard"),
+    // An administrator's open course: its details or its unit management.
+    [courseView, viewCourse] = useState<{
+      mode: "details" | "units";
+      id: string;
+    } | null>(null),
     [shortcut, setShortcut] = useState(""),
     [courseStatus, setCourseStatus] = useState(""),
     [hide, collapse] = useState(false),
@@ -1108,6 +1116,8 @@ export default function Portal({
         label = "All courses";
       let g = sections.find((a) => a[2].includes(label));
       build(undefined);
+      viewCourse(pendingView);
+      pendingView = null;
       const view =
         g && Object.hasOwn(courseViews, label) ? courseViews[label] : null;
       setShortcut(view == null ? "" : label);
@@ -2222,13 +2232,65 @@ export default function Portal({
               <CouponsAdmin rows={rows} busy={busy} send={send} />
             ) : page === "Question bank" && admin ? (
               <QuestionBank rows={rows} busy={busy} send={send} />
+            ) : page === "Units and lessons" && admin ? (
+              <LessonsManager
+                rows={rows}
+                busy={busy}
+                send={send}
+                openCourse={(c) => {
+                  pendingView = { mode: "units", id: c.id };
+                  go("All courses");
+                }}
+              />
+            ) : page === "Courses" &&
+              admin &&
+              courseView &&
+              rows.some(
+                (r) => r.kind === "course" && r.id === courseView.id,
+              ) ? (
+              (() => {
+                const c = rows.find(
+                  (r) => r.kind === "course" && r.id === courseView.id,
+                )!;
+                return courseView.mode === "units" ? (
+                  <UnitsManager
+                    course={c}
+                    rows={rows}
+                    busy={busy}
+                    send={send}
+                    back={() => viewCourse({ mode: "details", id: c.id })}
+                    view={() => viewCourse({ mode: "details", id: c.id })}
+                  />
+                ) : (
+                  <CourseDetails
+                    course={c}
+                    rows={rows}
+                    users={users}
+                    busy={busy}
+                    send={send}
+                    back={() => viewCourse(null)}
+                    edit={() => {
+                      err("");
+                      build(c);
+                      window.scrollTo(0, 0);
+                    }}
+                    units={() => viewCourse({ mode: "units", id: c.id })}
+                    announce={() => go("Announcements")}
+                  />
+                );
+              })()
             ) : page === "Courses" && staff ? (
               <CourseGallery
                 key={courseStatus}
                 initialStatus={courseStatus}
+                create={admin ? () => go("Create a new course") : undefined}
                 rows={rows}
                 canEdit={canBuild}
-                open={(r) => show("details", r)}
+                open={(r) =>
+                  admin
+                    ? viewCourse({ mode: "details", id: r.id })
+                    : show("details", r)
+                }
                 edit={(r) => {
                   err("");
                   build(r);

@@ -389,14 +389,22 @@ test("Admin navigation, placement follow-up, scoped course edits and logout", as
   await page
     .locator(".course-card")
     .filter({ hasText: "Beginner class" })
-    .getByRole("button", { name: "View", exact: true })
+    .getByRole("button", { name: "View details" })
     .click();
-  await page.getByText("Edit details").click();
-  await page.locator("input[name=title]").fill("Reading practice");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator(".course-gallery")).toContainText(
-    "Reading practice",
-  );
+  // The course details page leads to the wizard for edits.
+  await expect(page.locator(".course-hero")).toContainText("Beginner class");
+  await page.getByRole("button", { name: "Edit course" }).click();
+  await page
+    .locator(".wizard")
+    .getByLabel("Course name")
+    .fill("Reading practice");
+  await page
+    .locator(".wizard .stepper")
+    .getByRole("button", { name: "Review and publish" })
+    .click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  // Saving returns to the course's details page.
+  await expect(page.locator(".course-hero")).toContainText("Reading practice");
   const result = await (await page.request.get("/api/academy")).json();
   const course = result.rows.find((x: any) => x.title === "Reading practice");
   expect(course.kind).toBe("course");
@@ -962,6 +970,7 @@ test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, pub
     .click();
   await page
     .getByRole("button", { name: "Create a new course", exact: true })
+    .first()
     .click();
   const form = page.locator(".wizard");
   const step = (name: string) =>
@@ -970,7 +979,7 @@ test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, pub
   await form.getByLabel("Course name").fill("My Arabic course");
   // Saving a draft keeps the builder open on the saved course.
   await form.getByRole("button", { name: "Save as draft" }).click();
-  await expect(form.locator(".wizard-head h2")).toContainText("Edit course");
+  await expect(form.locator(".wizard-head h2")).toContainText("Edit:");
   await expect(form.locator(".wizard-head .tag")).toContainText("Draft");
   await step("Build the course");
   await form.getByRole("button", { name: "Add the first unit" }).click();
@@ -1064,7 +1073,7 @@ test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, pub
   await expect(drawer.locator(".box")).toContainText("2 questions");
   await drawer.getByRole("button", { name: "Save lesson" }).click();
   await step("Media");
-  await form.locator(".media-pick input[type=file]").setInputFiles({
+  await form.locator(".cover-actions input[type=file]").setInputFiles({
     name: "cover.png",
     mimeType: "image/png",
     buffer: Buffer.from(
@@ -1072,13 +1081,13 @@ test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, pub
       "base64",
     ),
   });
-  await expect(form.locator(".cover-preview img")).toBeVisible();
+  await expect(form.locator(".cover-stage img")).toBeVisible();
   await step("Settings");
   await form
     .getByRole("combobox", { name: "Instructor" })
     .selectOption({ index: 1 });
   await step("Review and publish");
-  await expect(form.locator(".ring")).toContainText("100%");
+  await expect(form.locator(".readiness .ring")).toContainText("100%");
   await form.getByLabel("Enroll on publication").selectOption({ index: 1 });
   await form.getByRole("button", { name: "Publish course" }).click();
   await expect(card).toContainText("Published");
@@ -1680,4 +1689,80 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
   });
   expect(join.status()).toBe(409);
   await visitor.close();
+});
+
+test("Course details, unit and lesson management, and scheduled lessons", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const all = await (await page.request.get("/api/academy")).json();
+  const teacher = all.users.find((u: any) => u.role === "teacher").id;
+  const student = all.users.find((u: any) => u.role === "student").id;
+  const later = new Date(Date.now() + 7 * 864e5).toISOString();
+  await act(page, {
+    action: "buildCourse",
+    title: "Managed course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    teacher,
+    status: "Published",
+    drip: true,
+    student,
+    units: [
+      {
+        title: "First unit",
+        lessons: [
+          {
+            title: "Open now",
+            mode: "Text",
+            status: "Published",
+            body: "Open text",
+          },
+          {
+            title: "Opens later",
+            mode: "Text",
+            status: "Published",
+            body: "Later text",
+            release: "date",
+            opens: later,
+          },
+        ],
+      },
+      { title: "Second unit", lessons: [] },
+    ],
+  });
+  // The learner sees the scheduled lesson's title, not its content.
+  const learner = await browser.newPage({ baseURL: base });
+  await sign(learner, "student");
+  const seen = (await (await learner.request.get("/api/academy")).json()).rows;
+  const locked = seen.find(
+    (r: any) => r.kind === "lesson" && r.title === "Opens later",
+  );
+  expect(locked.locked).toBe(true);
+  expect(locked.body).toBe("");
+  expect(
+    seen.find((r: any) => r.kind === "lesson" && r.title === "Open now").body,
+  ).toBe("Open text");
+  await learner.close();
+  // Administrator pages: details, units, lessons.
+  await page.goto("/lms/admin#All%20courses");
+  await page.reload();
+  await page
+    .locator(".course-card", { hasText: "Managed course" })
+    .getByText("View details")
+    .click();
+  await expect(page.locator(".course-hero")).toContainText("Managed course");
+  await page.getByRole("button", { name: "Manage content" }).click();
+  await expect(page.locator(".unit-line")).toHaveCount(2);
+  const second = page.locator(".unit-line", { hasText: "Second unit" });
+  await second.getByTitle("Hide from learners").click();
+  await expect(second.locator(".pill.Draft")).toBeVisible();
+  await page.goto("/lms/admin#Units%20and%20lessons");
+  await page.getByPlaceholder("Search lessons…").fill("Opens later");
+  await expect(page.locator(".lesson-line")).toHaveCount(1);
+  const course = (
+    await (await page.request.get("/api/academy")).json()
+  ).rows.find((r: any) => r.kind === "course" && r.title === "Managed course");
+  expect(course.unitHidden).toEqual([false, true]);
 });

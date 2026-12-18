@@ -105,7 +105,7 @@ export function CourseCard({
           <div className="row actions">
             {open && (
               <button type="button" onClick={open}>
-                <Eye /> {tx("View")}
+                <Eye /> {tx("View details")}
               </button>
             )}
             {edit && (
@@ -127,8 +127,10 @@ export default function CourseGallery({
   open,
   edit,
   initialStatus = "",
+  create,
 }: {
   initialStatus?: string;
+  create?: () => void;
   rows: Row[];
   canEdit: (c: Row) => boolean;
   open: (c: Row) => void;
@@ -136,6 +138,7 @@ export default function CourseGallery({
 }) {
   const [query, search] = useState("");
   const [program, pickProgram] = useState("");
+  const [level, pickLevel] = useState("");
   const [status, pickStatus] = useState(initialStatus);
   const [order, sort] = useState("newest");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
@@ -165,17 +168,21 @@ export default function CourseGallery({
     .filter(
       (c) =>
         (!program || c.program === program) &&
+        (!level || c.level === level) &&
         (!status || c.status === status) &&
         (c.title + " " + (c.titleAr || "") + " " + (c.summary || ""))
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
     )
     .sort((a, b) =>
-      order === "title"
-        ? a.title.localeCompare(b.title)
-        : order === "oldest"
-          ? a.created.localeCompare(b.created)
-          : b.updated.localeCompare(a.updated),
+      order === "students"
+        ? (counts.students.get(b.id)?.size || 0) -
+          (counts.students.get(a.id)?.size || 0)
+        : order === "title"
+          ? a.title.localeCompare(b.title)
+          : order === "oldest"
+            ? a.created.localeCompare(b.created)
+            : b.updated.localeCompare(a.updated),
     );
   const pages = Math.max(1, Math.ceil(found.length / pageSize));
   const at = Math.min(page, pages - 1);
@@ -214,6 +221,11 @@ export default function CourseGallery({
         <div className="row between">
           <h2>{tx("Course list")}</h2>
           <div className="row">
+            {create && (
+              <button type="button" className="primary" onClick={create}>
+                <Pencil /> {tx("Create a new course")}
+              </button>
+            )}
             <button
               type="button"
               className={"icon" + (layout === "grid" ? " selected" : "")}
@@ -256,6 +268,19 @@ export default function CourseGallery({
             ))}
           </select>
           <select
+            value={level}
+            onChange={(e) => (pickLevel(e.target.value), turn(0))}
+          >
+            <option value="">{tx("All levels")}</option>
+            {[...new Set(courses.map((c) => c.level).filter(Boolean))].map(
+              (l) => (
+                <option key={l} value={l}>
+                  {tx(l!)}
+                </option>
+              ),
+            )}
+          </select>
+          <select
             value={status}
             onChange={(e) => (pickStatus(e.target.value), turn(0))}
           >
@@ -270,6 +295,7 @@ export default function CourseGallery({
             <option value="newest">{tx("Recently updated")}</option>
             <option value="oldest">{tx("Oldest")}</option>
             <option value="title">{tx("Title")}</option>
+            <option value="students">{tx("Most students")}</option>
           </select>
         </div>
         {shown.length ? (

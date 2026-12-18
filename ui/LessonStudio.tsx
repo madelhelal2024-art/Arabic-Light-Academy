@@ -54,6 +54,7 @@ export type Lesson = {
   opens?: string;
   days?: number;
   attachments?: string[];
+  locked?: boolean;
 };
 export type Unit = {
   title: string;
@@ -1009,6 +1010,11 @@ export function LessonDrawer(props: DrawerProps) {
             <legend>
               {tx("Availability and scheduling")} {tx("(optional)")}
             </legend>
+            <small>
+              {tx(
+                "Release rules apply when Content scheduling is on in the course settings.",
+              )}
+            </small>
             {[
               ["now", "Available as soon as the learner enrols"],
               ["date", "Available from a set date"],

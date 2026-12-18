@@ -23,6 +23,21 @@ import {
   Send,
   X,
   GripVertical,
+  Users,
+  Video,
+  Check,
+  FileText,
+  Upload,
+  FolderOpen,
+  Gift,
+  CreditCard,
+  TrendingUp,
+  Target,
+  Percent,
+  ShieldCheck,
+  CalendarClock,
+  ClipboardCheck,
+  Save,
   EllipsisVertical,
   Pencil,
   Lightbulb,
@@ -60,7 +75,7 @@ import {
 } from "./LessonStudio";
 import { embedUrl } from "../lib/embed";
 
-function organize(c: Row | null, rows: Row[]) {
+export function organize(c: Row | null, rows: Row[]) {
   const list: Unit[] = (c?.units || []).map((title, i) => ({
     title,
     body: c?.unitNotes?.[i] || "",
@@ -98,6 +113,7 @@ function organize(c: Row | null, rows: Row[]) {
       opens: l.opens,
       days: l.days,
       attachments: l.attachments || [],
+      locked: l.locked,
     });
   }
   return list;
@@ -129,6 +145,12 @@ function LessonBody({ l, locked }: { l: Lesson; locked?: boolean }) {
     : {};
   return (
     <div className="lesson-read" {...stop}>
+      {l.locked && (
+        <p className="notice">
+          {tx("This lesson opens on")}{" "}
+          {l.opens ? new Date(l.opens).toLocaleDateString() : ""}
+        </p>
+      )}
       {l.summary && <RichView html={l.summary} />}
       {frame &&
       ["Video", "Interactive", "Presentation"].includes(l.mode || "") ? (
@@ -345,6 +367,7 @@ type Info = {
   discussions: boolean;
   reviews: boolean;
   blog: boolean;
+  drip: boolean;
   watermark: boolean;
   noDownload: boolean;
   seoTitle: string;
@@ -362,6 +385,10 @@ const localDate = (v?: string) => {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 };
+const symbol = (currency: string) =>
+  ({ USD: "$", EUR: "€", GBP: "£", SAR: "ر.س", AED: "د.إ", EGP: "ج.م" })[
+    currency
+  ] || currency;
 const escape = (v: string) =>
   v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 function start(c: Row | null, me: string, admin: boolean): Info {
@@ -400,6 +427,7 @@ function start(c: Row | null, me: string, admin: boolean): Info {
     discussions: c ? !!c.discussions : true,
     reviews: c ? !!c.reviews : true,
     blog: !!c?.blog,
+    drip: !!c?.drip,
     watermark: !!c?.watermark,
     noDownload: !!c?.noDownload,
     seoTitle: c?.seoTitle || "",
@@ -466,6 +494,8 @@ function ListEditor({
   min,
   set,
   note,
+  kind,
+  add,
 }: {
   label: string;
   badge: string;
@@ -474,16 +504,21 @@ function ListEditor({
   min: number;
   set: (v: string[]) => void;
   note?: string;
+  kind: "goal" | "need" | "who";
+  add: string;
 }) {
   const shown =
     items.length < Math.max(min, 1)
       ? [...items, ...Array(Math.max(min, 1) - items.length).fill("")]
       : items;
   const filled = items.filter((x) => x.trim()).length;
+  const Icon = kind === "goal" ? CircleCheck : kind === "need" ? Info : Users;
   return (
-    <section className="form-card stack list-editor">
+    <section className={"form-card stack list-editor kind-" + kind}>
       <div className="row between">
-        <h3>{tx(label)}</h3>
+        <h3>
+          <Icon /> {tx(label)}
+        </h3>
         <span
           className={
             "badge" + (min && filled >= min ? " good" : min ? " need" : "")
@@ -492,10 +527,12 @@ function ListEditor({
           {tx(badge)}
         </span>
       </div>
-      {note && <small>{tx(note)}</small>}
+      {note && <small className="section-note">{tx(note)}</small>}
       {shown.map((v, i) => (
-        <div className="row" key={i}>
-          <span className="num">{i + 1}</span>
+        <div className="item-row" key={i}>
+          <i className="item-ico">
+            <Icon />
+          </i>
           <input
             dir="auto"
             maxLength={200}
@@ -507,26 +544,27 @@ function ListEditor({
               set(next);
             }}
           />
-          {shown.length > 1 && (
-            <button
-              type="button"
-              className="icon"
-              title={tx("Remove")}
-              onClick={() => set(shown.filter((_, k) => k !== i))}
-            >
-              <X />
-            </button>
-          )}
+          <button
+            type="button"
+            className="icon danger"
+            title={tx("Remove")}
+            disabled={shown.length <= 1 && !v}
+            onClick={() =>
+              set(shown.length > 1 ? shown.filter((_, k) => k !== i) : [""])
+            }
+          >
+            <Trash2 />
+          </button>
         </div>
       ))}
       <div>
         <button
           type="button"
-          className="plain"
+          className="soft-add"
           disabled={shown.length >= 20}
           onClick={() => set([...shown, ""])}
         >
-          <Plus /> {tx("Add another item")}
+          <Plus /> {tx(add)}
         </button>
       </div>
     </section>
@@ -954,6 +992,22 @@ export default function CourseBuilder({
   const [restore, offer] = useState<any>(null);
   const [savedAt, stamp] = useState("");
   const [architect, openArchitect] = useState(false);
+  const [library, openLibrary] = useState(false);
+  const [videoSource, setVideoSource] = useState(() =>
+    !c?.video
+      ? ""
+      : /vimeo/.test(c.video)
+        ? "vimeo"
+        : /muse\.ai/.test(c.video)
+          ? "muse"
+          : /youtu/.test(c.video)
+            ? "youtube"
+            : "link",
+  );
+  // Pictures already uploaded to the academy, for the media library.
+  const pictures = rows
+    .filter((r) => r.kind === "file" && /^image\//.test(r.mode || ""))
+    .slice(0, 60);
   const [unitWindow, openUnit] = useState<number | "new" | null>(null);
   const [picker, openPicker] = useState<number | null>(null);
   const [drawer, openDrawer] = useState<Open | null>(() => {
@@ -1091,6 +1145,7 @@ export default function CourseBuilder({
       discussions: info.discussions,
       reviews: info.reviews,
       blog: info.blog,
+      drip: info.drip,
       watermark: info.watermark,
       noDownload: info.noDownload,
       seoTitle: info.seoTitle,
@@ -1106,16 +1161,22 @@ export default function CourseBuilder({
               : undefined,
         })),
       })),
-      visibleQuizzes: enabled.filter((id) =>
-        list
-          .flatMap((u) => u.lessons)
-          .some(
-            (l) =>
-              l.id &&
-              l.status === "Published" &&
-              quizzes.some((q) => q.id === id && q.ref === l.id),
-          ),
-      ),
+      // Quizzes keep their current visibility, including ones created from a
+      // lesson drawer after this builder opened; a hidden lesson hides its quiz.
+      visibleQuizzes: rows
+        .filter(
+          (q) =>
+            c &&
+            q.kind === "quiz" &&
+            q.course === c.id &&
+            q.ref &&
+            q.status === "Published" &&
+            !q.needsReview &&
+            list
+              .flatMap((u) => u.lessons)
+              .some((l) => l.id === q.ref && l.status === "Published"),
+        )
+        .map((q) => q.id),
       status,
       student: admin && status === "Published" ? student : "",
     }).then((ok) => {
@@ -1434,6 +1495,9 @@ export default function CourseBuilder({
           "e.g. Understand short everyday conversations",
           "e.g. Another skill the learner will gain",
         ]}
+        kind="goal"
+        add="Add a learning point"
+        note="Add the main points the learner will gain after finishing the course. Make each one specific and measurable."
         items={info.outcomes}
         min={3}
         set={(v) => put({ outcomes: v })}
@@ -1445,6 +1509,9 @@ export default function CourseBuilder({
           "e.g. No previous Arabic needed",
           "e.g. A computer or phone with internet",
         ]}
+        kind="need"
+        add="Add a requirement"
+        note="State what the learner needs to know or have before starting the course."
         items={info.requirements}
         min={1}
         set={(v) => put({ requirements: v })}
@@ -1456,6 +1523,9 @@ export default function CourseBuilder({
           "e.g. Adult beginners",
           "e.g. Parents who want to teach their children",
         ]}
+        kind="who"
+        add="Add a target group"
+        note="Describe who the course is for, to help learners know whether it suits them."
         items={info.audience}
         min={0}
         set={(v) => put({ audience: v })}
@@ -1469,7 +1539,9 @@ export default function CourseBuilder({
         </div>
         <p className="big-number">{minutes ? duration(minutes) : "—"}</p>
         <small>
-          {tx("The course duration is the sum of its lesson durations.")}{" "}
+          {tx(
+            "Calculated automatically from the total duration of the course lessons, and shown the same in the dashboard and on the website.",
+          )}{" "}
           {total.length} {tx("lessons")}
           {total.some((l) => !l.minutes)
             ? " · " +
@@ -1800,56 +1872,126 @@ export default function CourseBuilder({
     </div>,
     // 4. Media
     <div className="stack" key="media">
-      <section className="form-card">
-        <div className="media-pick">
-          <div className="cover-preview">
-            {info.cover ? (
+      <section className="form-card stack">
+        <div className="row between">
+          <h3>
+            <ImageIcon /> {tx("Course image")}
+          </h3>
+          <span className={"badge" + (info.cover ? " good" : " need")}>
+            {tx("Required")}
+          </span>
+        </div>
+        <small className="section-note">
+          {tx(
+            "An attractive image shown in course lists and search results. 1280×720 pixels works best.",
+          )}
+        </small>
+        <div className={"cover-stage" + (info.cover ? " has" : "")}>
+          {info.cover ? (
+            <>
               <img src={"/api/files/" + info.cover} alt="" />
-            ) : (
+              <button
+                type="button"
+                className="icon remove"
+                title={tx("Remove image")}
+                onClick={() => put({ cover: "" })}
+              >
+                <X />
+              </button>
+            </>
+          ) : (
+            <span>
               <ImageIcon />
-            )}
-          </div>
-          <div className="stack">
-            <b>{tx("Course image")}</b>
-            <small>
-              {tx("Recommended 1280×720 · PNG, JPEG or WebP under 4 MB")}
-            </small>
+              {tx("No image yet")}
+            </span>
+          )}
+        </div>
+        <div className="row cover-actions">
+          <button
+            type="button"
+            className="primary"
+            onClick={() => openLibrary(true)}
+          >
+            <FolderOpen /> {tx("Choose from the library")}
+          </button>
+          <label className="button">
+            <Upload />{" "}
+            {uploading === "cover" ? tx("Uploading…") : tx("Upload new")}
             <input
               type="file"
+              hidden
               accept="image/jpeg,image/webp,image/png"
               onChange={(e) => {
                 const chosen = e.target.files?.[0];
                 if (chosen) upload(chosen, (cover) => put({ cover }), "cover");
+                e.target.value = "";
               }}
             />
-            {uploading === "cover" && <small>{tx("Uploading…")}</small>}
-            {info.cover && (
-              <div>
-                <button
-                  type="button"
-                  className="plain"
-                  onClick={() => put({ cover: "" })}
-                >
-                  {tx("Remove image")}
-                </button>
-              </div>
-            )}
-          </div>
+          </label>
+          {info.cover && (
+            <button
+              type="button"
+              className="icon"
+              title={tx("Remove image")}
+              onClick={() => put({ cover: "" })}
+            >
+              <X />
+            </button>
+          )}
         </div>
+        <small>
+          <Info className="inline" />{" "}
+          {tx(
+            "Recommended size: 1280×720 pixels. PNG, JPG or WEBP (up to 4 MB).",
+          )}
+        </small>
       </section>
       <section className="form-card stack">
-        {field(
-          "Preview video",
-          <input
-            dir="ltr"
-            type="url"
-            placeholder="https://youtube.com/watch?v=…"
-            value={info.video}
-            onChange={(e) => put({ video: e.target.value })}
-          />,
-          "Optional · a 1–3 minute introduction from YouTube, Vimeo or a direct link",
-          true,
-        )}
+        <div className="row between">
+          <h3>
+            <Video /> {tx("Preview video")}
+          </h3>
+          <span className="badge">{tx("Optional but recommended")}</span>
+        </div>
+        <small className="section-note">
+          {tx(
+            "A short 1–3 minute introduction that shows the course content and attracts learners.",
+          )}
+        </small>
+        <div className="columns">
+          {field(
+            "Video source",
+            <select
+              value={videoSource}
+              onChange={(e) => setVideoSource(e.target.value)}
+            >
+              <option value="">{tx("Choose the source…")}</option>
+              <option value="youtube">YouTube</option>
+              <option value="vimeo">Vimeo</option>
+              <option value="muse">muse.ai</option>
+              <option value="link">{tx("Direct link")}</option>
+            </select>,
+          )}
+          {(videoSource || info.video) &&
+            field(
+              "Video link",
+              <input
+                dir="ltr"
+                type="url"
+                placeholder={
+                  videoSource === "vimeo"
+                    ? "https://vimeo.com/…"
+                    : videoSource === "muse"
+                      ? "https://muse.ai/v/…"
+                      : videoSource === "link"
+                        ? "https://…/video.mp4"
+                        : "https://youtube.com/watch?v=…"
+                }
+                value={info.video}
+                onChange={(e) => put({ video: e.target.value })}
+              />,
+            )}
+        </div>
         {embedUrl(info.video) && (
           <div className="embed-preview">
             <iframe
@@ -1861,79 +2003,191 @@ export default function CourseBuilder({
           </div>
         )}
       </section>
+      <div className="tip-cards two">
+        <section className="tip-card warm">
+          <h4>
+            <ImageIcon /> {tx("Tips for a great image")}
+          </h4>
+          <ul>
+            <li>{tx("Use a high-quality image (1280×720 pixels)")}</li>
+            <li>{tx("Make sure any text in the image is clear")}</li>
+            <li>{tx("Use attractive colours that reflect the course")}</li>
+            <li>{tx("Avoid a lot of text in the image")}</li>
+          </ul>
+        </section>
+        <section className="tip-card teal">
+          <h4>
+            <Video /> {tx("Tips for the preview video")}
+          </h4>
+          <ul>
+            <li>{tx("Keep it short (1–3 minutes)")}</li>
+            <li>{tx("Introduce yourself and the course clearly")}</li>
+            <li>{tx("Show a sample of the actual content")}</li>
+            <li>{tx("Use good sound and picture quality")}</li>
+          </ul>
+        </section>
+      </div>
     </div>,
     // 5. Pricing
     <div className="stack" key="price">
-      <div className="choice-cards">
-        {[
-          [false, "Free", "Learners enrol at no cost"],
-          [true, "Paid", "Set a price and an optional sale"],
-        ].map(([paid, title, note]) => (
+      <section className="form-card stack">
+        <h3>
+          <DollarSign /> {tx("Course pricing")}
+        </h3>
+        <small className="section-note">
+          {tx("Choose the right pricing for your course")}
+        </small>
+        <div className="price-switch">
           <button
             type="button"
-            key={String(paid)}
-            className={info.paid === paid ? "selected" : ""}
-            onClick={() => put({ paid: paid as boolean })}
+            className={info.paid ? "on" : ""}
+            onClick={() => put({ paid: true })}
           >
-            <b>{tx(title as string)}</b>
-            <small>{tx(note as string)}</small>
+            <CreditCard /> {tx("Paid course")}
           </button>
-        ))}
-      </div>
-      {info.paid && (
-        <div className="columns">
-          {field(
-            "Currency",
-            <select
-              value={info.currency}
-              onChange={(e) => put({ currency: e.target.value })}
-            >
-              {currencies.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>,
-          )}
-          {field(
-            "Price",
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              value={info.amount}
-              onChange={(e) => put({ amount: e.target.value })}
-            />,
-          )}
-          {field(
-            "Sale price (optional)",
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              value={info.salePrice}
-              onChange={(e) => put({ salePrice: e.target.value })}
-            />,
-            "Must be lower than the price",
-          )}
-          {info.salePrice &&
-            field(
-              "Sale starts",
-              <input
-                type="datetime-local"
-                value={info.saleStart}
-                onChange={(e) => put({ saleStart: e.target.value })}
-              />,
-            )}
-          {info.salePrice &&
-            field(
-              "Sale ends",
-              <input
-                type="datetime-local"
-                value={info.saleEnd}
-                onChange={(e) => put({ saleEnd: e.target.value })}
-              />,
-            )}
+          <button
+            type="button"
+            className={!info.paid ? "on free" : ""}
+            onClick={() => put({ paid: false })}
+          >
+            <Gift /> {tx("Free course")}
+          </button>
         </div>
-      )}
+        {info.paid && (
+          <div className="columns three">
+            <label>
+              <span>
+                <DollarSign className="inline" /> {tx("Pricing currency")}
+              </span>
+              <span className="row tight">
+                <b className="unit">{symbol(info.currency)}</b>
+                <select
+                  value={info.currency}
+                  onChange={(e) => put({ currency: e.target.value })}
+                >
+                  {currencies.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+            <label>
+              <span>
+                {tx("Original price")} <em className="req">*</em>
+              </span>
+              <span className="row tight">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={info.amount}
+                  onChange={(e) => put({ amount: e.target.value })}
+                />
+                <b className="unit">{info.currency}</b>
+              </span>
+              <small>{tx("Must be more than zero")}</small>
+            </label>
+            <label>
+              <span>
+                <Percent className="inline" /> {tx("Sale price")}{" "}
+                {tx("(optional)")}
+              </span>
+              <span className="row tight">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={info.salePrice}
+                  onChange={(e) => put({ salePrice: e.target.value })}
+                />
+                <b className="unit">{info.currency}</b>
+              </span>
+              <small>{tx("Must be lower than the original price")}</small>
+            </label>
+            {info.salePrice &&
+              field(
+                "Sale starts",
+                <input
+                  type="datetime-local"
+                  value={info.saleStart}
+                  onChange={(e) => put({ saleStart: e.target.value })}
+                />,
+              )}
+            {info.salePrice &&
+              field(
+                "Sale ends",
+                <input
+                  type="datetime-local"
+                  value={info.saleEnd}
+                  onChange={(e) => put({ saleEnd: e.target.value })}
+                />,
+              )}
+          </div>
+        )}
+        <div className="price-preview">
+          <b>{tx("The price will show as:")}</b>
+          <div className="row">
+            {!info.paid || !Number(info.amount) ? (
+              <span className="now free">{tx("Free")}</span>
+            ) : info.salePrice &&
+              Number(info.salePrice) < Number(info.amount) ? (
+              <>
+                <span className="now">
+                  {symbol(info.currency)} {Number(info.salePrice)}
+                </span>
+                <s>
+                  {symbol(info.currency)} {Number(info.amount)}
+                </s>
+                <span className="off">
+                  −
+                  {Math.round(
+                    (1 - Number(info.salePrice) / Number(info.amount)) * 100,
+                  )}
+                  %
+                </span>
+              </>
+            ) : (
+              <span className="now">
+                {symbol(info.currency)} {Number(info.amount)}
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+      <section className="form-card stack">
+        <h3>{tx("Pricing tips")}</h3>
+        <div className="tip-cards three">
+          {(
+            [
+              [
+                TrendingUp,
+                "Start with a competitive price",
+                "For a first course, a lower starting price attracts the first learners and builds reviews.",
+              ],
+              [
+                Target,
+                "Watch the competition",
+                "Look at prices of similar courses and choose one that reflects the quality of your content.",
+              ],
+              [
+                Percent,
+                "Use discounts wisely",
+                "Time-limited discounts create urgency and increase sales.",
+              ],
+            ] as const
+          ).map(([Icon, title, body]) => (
+            <section className="tip-card" key={title}>
+              <i>
+                <Icon />
+              </i>
+              <h4>{tx(title)}</h4>
+              <p>{tx(body)}</p>
+            </section>
+          ))}
+        </div>
+      </section>
     </div>,
     // 6. Settings
     <div className="stack" key="settings">
@@ -2007,6 +2261,12 @@ export default function CourseBuilder({
                 "Ratings and reviews",
                 "Learners rate the course after studying",
                 Star,
+              ],
+              [
+                "drip",
+                "Content scheduling",
+                "Release content gradually by each lesson's availability",
+                CalendarClock,
               ],
               [
                 "blog",
@@ -2142,83 +2402,165 @@ export default function CourseBuilder({
     </div>,
     // 7. Review and publish
     <div className="stack" key="review">
-      <div className="review-grid">
-        <CourseCard
-          course={
-            {
-              id: c?.id || "preview",
-              kind: "course",
-              title: info.title || tx("Course title"),
-              titleAr: info.titleAr,
-              summary: info.summary,
-              status: c?.status || "Draft",
-              program: info.program,
-              level: info.level,
-              file: info.cover,
-              amount: info.paid ? Number(info.amount) || 0 : 0,
-              salePrice:
-                info.paid && info.salePrice
-                  ? Number(info.salePrice)
-                  : undefined,
-              currency: info.currency,
-              updated: c?.updated || new Date().toISOString(),
-            } as Row
-          }
-          lessons={total.length}
-          units={units.length}
-          students={roster.length}
-        />
-        <div className="stack">
-          {[
-            [
-              "Category",
-              tx(info.program) +
-                (info.subcategory ? " › " + info.subcategory : ""),
-            ],
-            ["Level", tx(info.level)],
-            ["Course language", tx(info.language)],
-            [
-              "Instructor",
-              users.find((u) => u.id === info.teacher)?.name || "—",
-            ],
-            [
-              "Pricing",
-              info.paid ? info.currency + " " + info.amount : tx("Free"),
-            ],
-            [
-              "Content",
-              units.length +
-                " " +
-                tx("units ·") +
-                " " +
-                total.length +
-                " " +
-                tx("lessons") +
-                (minutes ? " · " + duration(minutes) : ""),
-            ],
-            [
-              "Learning outcomes",
-              String(info.outcomes.filter((x) => x.trim()).length),
-            ],
-            [
-              "Features",
-              [
-                info.certificate && tx("Certificate"),
-                info.discussions && tx("Discussions"),
-                info.reviews && tx("Reviews"),
-                info.blog && tx("Instructor blog"),
-              ]
-                .filter(Boolean)
-                .join(" · ") || "—",
-            ],
-          ].map(([k, v]) => (
-            <div className="pair" key={k}>
-              <small>{tx(k)}</small>
-              <b dir="auto">{v}</b>
+      <section className="form-card stack">
+        <h3>
+          <ClipboardCheck /> {tx("Checklist")}
+        </h3>
+        <div className="check-board">
+          <div className={"check-ring" + (ready.ready ? " done" : "")}>
+            <div className="ring" style={{ ["--p" as any]: ready.percent }}>
+              <b>{ready.percent}%</b>
             </div>
-          ))}
+            <b>
+              {ready.ready ? (
+                <>
+                  <CircleCheck /> {tx("Ready to publish")}
+                </>
+              ) : (
+                tx("Complete the required items")
+              )}
+            </b>
+          </div>
+          <div className="check-grid">
+            {ready.items.map(([label, ok, needed, at]) => (
+              <button
+                type="button"
+                key={label}
+                className={ok ? "ok" : needed ? "" : "optional"}
+                onClick={() => go(at)}
+              >
+                {ok ? <CircleCheck /> : <CircleX />} <span>{tx(label)}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </section>
+      <section className="form-card stack">
+        <h3>
+          <FileText /> {tx("Course summary")}
+        </h3>
+        <div className="review-grid">
+          <div className="stack">
+            {[
+              ["Title", info.title || "—"],
+              [
+                "Category",
+                tx(info.program) +
+                  (info.subcategory ? " › " + info.subcategory : ""),
+              ],
+              ["Level", tx(info.level)],
+              ["Course language", tx(info.language)],
+              [
+                "Instructor",
+                users.find((u) => u.id === info.teacher)?.name || "—",
+              ],
+              [
+                "Pricing",
+                info.paid && Number(info.amount)
+                  ? symbol(info.currency) + " " + Number(info.amount)
+                  : tx("Free"),
+              ],
+              [
+                "Content",
+                units.length +
+                  " " +
+                  tx("units ·") +
+                  " " +
+                  total.length +
+                  " " +
+                  tx("lessons") +
+                  (minutes ? " · " + duration(minutes) : ""),
+              ],
+              [
+                "Learning points",
+                String(info.outcomes.filter((x) => x.trim()).length),
+              ],
+            ].map(([k, v]) => (
+              <div className="pair-row" key={k}>
+                <small>{tx(k)}</small>
+                <b dir="auto">{v}</b>
+              </div>
+            ))}
+            <div className="pair-row">
+              <small>{tx("Features")}</small>
+              <span className="row tags">
+                {info.certificate && (
+                  <span className="pill green">{tx("Certificate")}</span>
+                )}
+                {info.discussions && (
+                  <span className="pill teal">{tx("Discussions")}</span>
+                )}
+                {info.reviews && (
+                  <span className="pill Draft">{tx("Reviews")}</span>
+                )}
+                {info.blog && (
+                  <span className="pill">{tx("Instructor blog")}</span>
+                )}
+              </span>
+            </div>
+          </div>
+          <div className="stack">
+            <CourseCard
+              course={
+                {
+                  id: c?.id || "preview",
+                  kind: "course",
+                  title: info.title || tx("Course title"),
+                  titleAr: info.titleAr,
+                  summary: info.summary,
+                  status: c?.status || "Draft",
+                  program: info.program,
+                  level: info.level,
+                  file: info.cover,
+                  amount: info.paid ? Number(info.amount) || 0 : 0,
+                  salePrice:
+                    info.paid && info.salePrice
+                      ? Number(info.salePrice)
+                      : undefined,
+                  currency: info.currency,
+                  updated: c?.updated || new Date().toISOString(),
+                } as Row
+              }
+              lessons={total.length}
+              units={units.length}
+              students={roster.length}
+            />
+            <small className="center">{tx("Course card preview")}</small>
+          </div>
+        </div>
+        <div className="columns">
+          <div>
+            <h4>
+              <CircleCheck className="inline" />{" "}
+              {tx("What the learner will learn")}
+            </h4>
+            <ul className="ticks-list" dir="auto">
+              {info.outcomes
+                .filter((x) => x.trim())
+                .map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+            </ul>
+          </div>
+          <div>
+            <h4>
+              <Info className="inline" /> {tx("Requirements")}
+            </h4>
+            <ul className="ticks-list need" dir="auto">
+              {info.requirements
+                .filter((x) => x.trim())
+                .map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+      {ready.ready && (
+        <section className="form-card ready-banner">
+          <h3>{tx("Your course is ready to publish!")} 🎉</h3>
+        </section>
+      )}
       <p className={ready.ready ? "notice good" : "notice"}>
         {ready.ready
           ? tx("Everything required is complete. You can publish the course.")
@@ -2334,12 +2676,19 @@ export default function CourseBuilder({
     <div className="wizard">
       <div className="panel wizard-head">
         <div className="row between">
-          <h2>
-            <BookOpen />{" "}
-            {c ? tx("Edit course") + ": " : tx("Create a new course")}
-            {c && <span dir="auto">{c.title}</span>}
-            {c && <span className={"tag " + c.status}>{tx(c.status)}</span>}
-          </h2>
+          <div className="wizard-title">
+            <i>
+              <BookOpen />
+            </i>
+            <div>
+              <h2>
+                {c ? tx("Edit") + ": " : tx("Create a new course")}
+                {c && <span dir="auto">{c.title}</span>}
+                {c && <span className={"tag " + c.status}>{tx(c.status)}</span>}
+              </h2>
+              <small>{tx("Interactive course creation wizard")}</small>
+            </div>
+          </div>
           <div className="row">
             <span className="autosave">
               <Cloud />{" "}
@@ -2383,23 +2732,29 @@ export default function CourseBuilder({
           </div>
         )}
         <ol className="stepper">
-          {steps.map(([label, Icon], i) => (
-            <li
-              key={label}
-              className={i === step ? "current" : i < step ? "done" : ""}
-            >
-              <button
-                type="button"
-                onClick={() => go(i)}
-                aria-current={i === step ? "step" : undefined}
+          {steps.map(([label, Icon], i) => {
+            // A step is complete when its required checklist items are, or,
+            // for steps without any, once the author has moved past it.
+            const own = ready.items.filter((x) => x[3] === i && x[2]);
+            const complete = own.length ? own.every((x) => x[1]) : i < step;
+            return (
+              <li
+                key={label}
+                className={
+                  i === step ? "current" : complete ? "done complete" : ""
+                }
               >
-                <i>
-                  <Icon />
-                </i>
-                <span>{tx(label)}</span>
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  onClick={() => go(i)}
+                  aria-current={i === step ? "step" : undefined}
+                >
+                  <i>{complete && i !== step ? <Check /> : <Icon />}</i>
+                  <span>{tx(label)}</span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       </div>
       <div className="wizard-body">
@@ -2413,7 +2768,7 @@ export default function CourseBuilder({
           </h2>
           {pages[step]}
           {problem && <p role="alert">{problem}</p>}
-          <div className="row between wizard-nav">
+          <div className="row between wizard-nav nav-card">
             {step === 0 ? (
               <button type="button" onClick={cancel}>
                 {tx("Cancel")}
@@ -2430,7 +2785,7 @@ export default function CourseBuilder({
                   disabled={busy || !info.title.trim()}
                   onClick={() => submit("Draft", { stay: { step } })}
                 >
-                  {tx("Save as draft")}
+                  <Save /> {tx("Save as draft")}
                 </button>
               )}
               {admin && published && (
@@ -2593,6 +2948,31 @@ export default function CourseBuilder({
             });
           }}
         />
+      )}
+      {library && (
+        <Modal title={tx("Media library")} onClose={() => openLibrary(false)}>
+          {pictures.length ? (
+            <div className="library-grid">
+              {pictures.map((f) => (
+                <button
+                  type="button"
+                  key={f.id}
+                  className={info.cover === f.id ? "selected" : ""}
+                  onClick={() => {
+                    put({ cover: f.id });
+                    openLibrary(false);
+                  }}
+                >
+                  <img src={"/api/files/" + f.id} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="empty">
+              {tx("No pictures uploaded yet. Use Upload new.")}
+            </p>
+          )}
+        </Modal>
       )}
       {category && (
         <Modal
