@@ -511,7 +511,9 @@ function PayoutList({
   me,
   busy,
   send,
+  profiles = [],
 }: {
+  profiles?: Row[];
   rows: Row[];
   users: Person[];
   me: Person;
@@ -537,6 +539,7 @@ function PayoutList({
                 <th>{tx("Date")}</th>
                 {admin && <th>{tx("Teacher")}</th>}
                 <th>{tx("Amount")}</th>
+                {admin && <th>{tx("Payment method")}</th>}
                 <th>{tx("Note")}</th>
                 <th>{tx("Status")}</th>
                 <th>{tx("Actions")}</th>
@@ -548,6 +551,18 @@ function PayoutList({
                   <td>{day(r.created)}</td>
                   {admin && <td>{nameOf(users, r.teacher)}</td>}
                   <td>{money(r.amount || 0, r.currency)}</td>
+                  {admin &&
+                    (() => {
+                      const pay = profiles.find((x) => x.ref === r.teacher);
+                      return (
+                        <td dir="auto">
+                          {pay?.method ? tx(pay.method) : tx("Not specified")}
+                          {pay?.details && (
+                            <small className="pre"> {pay.details}</small>
+                          )}
+                        </td>
+                      );
+                    })()}
                   <td dir="auto">{r.body}</td>
                   <td>
                     <span className={"tag " + r.status}>{tx(r.status)}</span>
@@ -627,7 +642,14 @@ export function Payouts({ rows, users, me, busy, send }: Props) {
           ],
         ]}
       />
-      <PayoutList rows={list} users={users} me={me} busy={busy} send={send} />
+      <PayoutList
+        rows={list}
+        users={users}
+        me={me}
+        busy={busy}
+        send={send}
+        profiles={rows.filter((r) => r.kind === "profile")}
+      />
     </div>
   );
 }

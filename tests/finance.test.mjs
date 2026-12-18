@@ -153,3 +153,87 @@ test("affiliate links: commission on paid orders for the linked course only", ()
     ),
   );
 });
+
+test("profiles: own details, payout method for teachers, private to the owner", () => {
+  const { s, run, admin, main, learner } = world();
+  run(main, {
+    action: "saveProfile",
+    name: "Ustadh Main",
+    title: "Arabic teacher",
+    summary: "Teaching Arabic for ten years.",
+    city: "Cairo",
+    method: "InstaPay",
+    details: "main@instapay",
+  });
+  run(learner, {
+    action: "saveProfile",
+    name: "Learner",
+    method: "PayPal",
+    details: "x",
+  });
+  const mine = s.rows.find((r) => r.kind === "profile" && r.ref === main.id);
+  assert.equal(mine.method, "InstaPay");
+  assert.equal(s.users.find((u) => u.id === main.id).name, "Ustadh Main");
+  // Learners keep no payout details.
+  const theirs = s.rows.find(
+    (r) => r.kind === "profile" && r.ref === learner.id,
+  );
+  assert.equal(theirs.method, undefined);
+  assert.ok(view(s, admin).rows.some((r) => r.id === mine.id));
+  assert.ok(!view(s, learner).rows.some((r) => r.id === mine.id));
+});
+
+test("recordings: teachers of the course add them after the class; learners see them", () => {
+  const { s, run, admin, main, helper, learner, a } = world();
+  run(admin, {
+    action: "create",
+    kind: "enrollment",
+    course: a.id,
+    student: learner.id,
+  });
+  const add = (start) =>
+    run(admin, {
+      action: "create",
+      kind: "session",
+      course: a.id,
+      title: "Class " + start,
+      start: new Date(Date.now() + start * 3600000).toISOString(),
+      end: new Date(Date.now() + (start + 1) * 3600000).toISOString(),
+    });
+  add(-2);
+  add(24);
+  const [later, past] = s.rows
+    .filter((r) => r.kind === "session")
+    .sort((x, y) => y.start.localeCompare(x.start));
+  assert.throws(
+    () =>
+      run(main, {
+        action: "saveRecording",
+        id: later.id,
+        recording: "https://example.com/v",
+      }),
+    /after the class/,
+  );
+  assert.throws(() =>
+    run(helper, {
+      action: "saveRecording",
+      id: past.id,
+      recording: "https://example.com/v",
+    }),
+  );
+  run(main, {
+    action: "saveRecording",
+    id: past.id,
+    recording: "https://example.com/v",
+  });
+  assert.equal(past.recording, "https://example.com/v");
+  assert.ok(view(s, learner).rows.some((r) => r.id === past.id && r.recording));
+  assert.ok(
+    s.rows.some(
+      (r) =>
+        r.kind === "notice" &&
+        r.ref === learner.id &&
+        /recording/.test(r.title),
+    ),
+  );
+});

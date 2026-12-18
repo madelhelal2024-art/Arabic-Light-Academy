@@ -176,6 +176,21 @@ export async function POST(req: NextRequest) {
     }
     let u = await identify(s);
     check(u, "Sign in again", 401);
+    if (p.action === "changePassword") {
+      // The current password is checked first. Changing it signs every other
+      // device out; this one gets a fresh session with the new password.
+      try {
+        await login(s, { email: u.email, password: p.current });
+      } catch (e) {
+        if (e instanceof Failure && e.status === 401)
+          throw new Failure("The current password is incorrect", 400);
+        throw e;
+      }
+      check(p.password !== p.current, "Choose a new password", 400);
+      await setPassword(snapshot, u, p.password);
+      await login(s, { email: u.email, password: p.password });
+      return Response.json({ ok: true });
+    }
     if (p.action === "list")
       return Response.json(listRows(s, u, p), {
         headers: { "Cache-Control": "private, no-store" },

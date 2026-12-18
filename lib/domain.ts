@@ -45,6 +45,14 @@ export type Row = {
   rate?: number;
   lines?: { id: string; amount: number }[];
   affiliate?: string;
+  // A class's recording, added after it took place.
+  recording?: string;
+  // Profile details (row kind "profile", ref = the user).
+  phone?: string;
+  city?: string;
+  photo?: string;
+  method?: string;
+  details?: string;
   // Discussions, reviews and FAQ.
   replies?: Reply[];
   rating?: number;
@@ -334,6 +342,14 @@ export function available(s: State, teacher: string, currency: string) {
   }
   return Math.round(n * 100) / 100;
 }
+export const payoutMethods = [
+  "Bank transfer",
+  "PayPal",
+  "Wise",
+  "Vodafone Cash",
+  "InstaPay",
+  "Other",
+];
 export type Reply = { id: string; author: string; body: string; at: string };
 export const faqCategories = [
   "General",
@@ -546,6 +562,9 @@ function guardianView(s: State, u: User) {
       linked.some((c) => c.id === link.student)
     )
       rows.set(link.id, link);
+  // The parent's own profile.
+  for (const r of s.rows)
+    if (r.kind === "profile" && r.ref === u.id) rows.set(r.id, r);
   for (const child of linked) {
     const seen = view(s, child);
     for (const r of seen.rows)
@@ -606,6 +625,7 @@ export function view(s: State, u: User) {
         return r.student === u.id || r.author === u.id;
       if (r.kind === "earning" || r.kind === "payout")
         return r.teacher === u.id;
+      if (r.kind === "profile") return r.ref === u.id;
       if (r.kind === "affiliate" || r.kind === "commission") return false;
       // Archived totals: own, and for teachers those of people they teach.
       if (r.kind === "tally")
@@ -1499,6 +1519,61 @@ export function operate(s: State, u: User, p: any) {
       if (c && !enrolled(s, c.id, u.id))
         add("enrollment", c.title, "Active", { student: u.id, course: c.id });
     }
+    return;
+  }
+  if (p.action === "saveRecording") {
+    // The course's teachers or an administrator add a class's recording;
+    // learners of the course see it with the class.
+    const r = find(p.id, "session");
+    check(admin || (teacher && active(s, u, r.course)), "Access denied", 403);
+    check(
+      Date.parse(r.start!) <= Date.now(),
+      "Add the recording after the class starts",
+      409,
+    );
+    const recording = p.recording ? safeUrl(p.recording, false) : "";
+    patch(r, { recording });
+    if (recording)
+      for (const e of s.rows.filter(
+        (x) =>
+          x.kind === "enrollment" &&
+          x.course === r.course &&
+          x.status === "Active",
+      ))
+        notify(e.student!, "Class recording · " + r.title);
+    return;
+  }
+  if (p.action === "saveProfile") {
+    // Each person keeps their own profile; the name is the account's name.
+    u.name = str(p.name, 90, true);
+    const own = s.users.find((x) => x.id === u.id);
+    if (own) own.name = u.name;
+    const photo = p.photo ? find(String(p.photo), "file") : undefined;
+    check(
+      !photo ||
+        (/^image\//.test(photo.mode || "") && (photo.author === u.id || admin)),
+      "Choose one of your own pictures",
+      400,
+    );
+    const described = p.rich ? rich(p.rich, 20000) : null;
+    const fields = {
+      ref: u.id,
+      title: str(p.title, 120),
+      summary: str(p.summary, 1000),
+      rich: described?.html || "",
+      phone: str(p.phone, 40),
+      country: str(p.country, 80),
+      city: str(p.city, 80),
+      zone: str(p.zone, 60),
+      language: p.language === "en" ? "en" : "ar",
+      photo: photo?.id || "",
+      // How a teacher wants to be paid; only they and administrators see it.
+      method: teacher && p.method ? choice(p.method, payoutMethods) : undefined,
+      details: teacher ? str(p.details, 500) : undefined,
+    };
+    const old = s.rows.find((r) => r.kind === "profile" && r.ref === u.id);
+    if (old) patch(old, fields);
+    else add("profile", u.name, "Active", fields);
     return;
   }
   if (p.action === "saveTeam") {

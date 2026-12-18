@@ -62,6 +62,9 @@ import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
 import { OffersManager } from "./OfferAdmin";
 import { Discussions, Reviews, Faq } from "./Community";
 import { TeamManager, Earnings, Payouts, Affiliates } from "./Finance";
+import { Profile } from "./Profile";
+import { Help } from "./Help";
+import { LiveSessions, Recordings } from "./Sessions";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -124,7 +127,14 @@ const nav: Record<Role, Section[]> = {
     [
       "Enrollments & Progress",
       Layers3,
-      ["Enrollments", "Class schedule", "Attendance", "Evaluations"],
+      [
+        "Enrollments",
+        "Class schedule",
+        "Session statistics",
+        "Recordings",
+        "Attendance",
+        "Evaluations",
+      ],
     ],
     [
       "Assessment",
@@ -141,7 +151,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Communication",
       MessageSquare,
-      ["Announcements", "Messages", "Notifications", "Support"],
+      ["Announcements", "Messages", "Notifications", "Support", "Help center"],
     ],
     [
       "Community",
@@ -171,7 +181,11 @@ const nav: Record<Role, Section[]> = {
       BookOpen,
       ["Courses", "Curriculum", "Resources", "Teaching Studio"],
     ],
-    ["Live Sessions", CalendarDays, ["Class schedule", "Attendance"]],
+    [
+      "Live Sessions",
+      CalendarDays,
+      ["Class schedule", "Session statistics", "Recordings", "Attendance"],
+    ],
     ["My earnings", Wallet, ["Earnings"]],
     [
       "Students & Progress",
@@ -196,6 +210,7 @@ const nav: Record<Role, Section[]> = {
         "FAQ",
         "Notifications",
         "Support",
+        "Help center",
         "Settings",
       ],
     ],
@@ -208,6 +223,7 @@ const nav: Record<Role, Section[]> = {
         "Courses",
         "Curriculum",
         "Class schedule",
+        "Recordings",
         "Attendance",
         "Resources",
         "Certificates",
@@ -239,6 +255,7 @@ const nav: Record<Role, Section[]> = {
         "FAQ",
         "Notifications",
         "Support",
+        "Help center",
         "Settings",
       ],
     ],
@@ -250,6 +267,7 @@ const nav: Record<Role, Section[]> = {
       [
         "Children",
         "Courses",
+        "Recordings",
         "Class schedule",
         "Attendance",
         "Assignments",
@@ -261,7 +279,11 @@ const nav: Record<Role, Section[]> = {
       ],
     ],
     ["Billing", Wallet, ["Subscriptions", "Payments"]],
-    ["Communication", MessageSquare, ["Announcements"]],
+    [
+      "Communication",
+      MessageSquare,
+      ["Announcements", "Help center", "Settings"],
+    ],
   ],
 };
 // A course page to open once navigation to All courses has happened.
@@ -1159,6 +1181,12 @@ export default function Portal({
     rows,
     admin,
     page === "Exam proctoring",
+  );
+  const attendanceLog = useRows(
+    "attendance",
+    rows,
+    admin,
+    page === "Session statistics",
   );
   const canAdd =
     !parent &&
@@ -2379,30 +2407,20 @@ export default function Portal({
               <Board />
             ) : page === "Reports" || page === "Progress" ? (
               reports
+            ) : page === "Session statistics" && staff ? (
+              <LiveSessions
+                rows={rows}
+                attendance={attendanceLog.rows}
+                me={me}
+                busy={busy}
+                send={send}
+              />
+            ) : page === "Recordings" ? (
+              <Recordings rows={rows} />
+            ) : page === "Help center" ? (
+              <Help role={me.role} />
             ) : page === "Settings" ? (
-              <div className="panel stack">
-                <h2>{me.name}</h2>
-                <p>
-                  {me.email} · {me.role}
-                </p>
-                <p>
-                  {tx("Calendar time zone ·")}{" "}
-                  {loaded
-                    ? Intl.DateTimeFormat().resolvedOptions().timeZone
-                    : "…"}
-                </p>
-                <div className="row">
-                  {admin && (
-                    <button onClick={() => go("Website Studio")}>
-                      {tx("Website settings")}
-                    </button>
-                  )}
-                  <button onClick={() => send({ action: "logout" })}>
-                    <LogOut />
-                    {tx("Sign out")}
-                  </button>
-                </div>
-              </div>
+              <Profile rows={rows} me={me} busy={busy} send={send} go={go} />
             ) : page === "Roles & Permissions" ? (
               <div className="panel stack">
                 <h2>

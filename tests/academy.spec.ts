@@ -2476,3 +2476,152 @@ test("Question editor: full formatting for questions and passages, shown to lear
   );
   await learner.close();
 });
+
+test("Profile: details, completion, payment settings and password change", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  await act(page, {
+    action: "account",
+    role: "teacher",
+    name: "Profile Teacher",
+    email: "profile.teacher@academy.test",
+    password: "first-password-123",
+  });
+  const t = await browser.newPage();
+  const signIn = async (password: string) => {
+    await t.goto("/login");
+    await t.evaluate(() => localStorage.setItem("ala-lms-lang", "en"));
+    await t.locator('[name="email"]').fill("profile.teacher@academy.test");
+    await t.locator('[name="password"]').fill(password);
+    await t.locator("button.primary").click();
+  };
+  await signIn("first-password-123");
+  await expect(t).toHaveURL(/\/lms\/teacher/);
+  await openPage(t, "Settings");
+  await expect(t.locator(".completion")).toContainText("%");
+  await t.getByRole("tab", { name: "Edit profile" }).click();
+  const form = t.locator(".edit-profile");
+  await form.getByLabel("Professional title").fill("Arabic teacher");
+  await form.getByLabel("City", { exact: true }).fill("Cairo");
+  await form.getByLabel("Phone number").fill("+20 100 000 0000");
+  await form.getByRole("button", { name: "Save profile" }).click();
+  await expect(form.locator(".notice.good")).toContainText("Profile saved");
+  await t.getByRole("tab", { name: "Payment settings" }).click();
+  await t.getByLabel("Payment method").selectOption("InstaPay");
+  await t.getByLabel("Payment details").fill("profile@instapay");
+  await t.getByRole("button", { name: "Save payment settings" }).click();
+  await expect(t.locator(".payment-settings .notice.good")).toBeVisible();
+  await t.getByRole("tab", { name: "Overview" }).click();
+  await expect(t.locator(".profile-hero")).toContainText("Arabic teacher");
+  await expect(
+    t.locator(".completion .ok", { hasText: "Payment settings" }),
+  ).toBeVisible();
+
+  // A wrong current password is refused without signing out.
+  await t.getByRole("tab", { name: "Security" }).click();
+  const sec = t.locator(".security");
+  await sec.getByLabel("Current password").fill("wrong-password-000");
+  await sec
+    .locator("input[autocomplete=new-password]")
+    .first()
+    .fill("second-password-456");
+  await sec.getByLabel("Confirm the new password").fill("second-password-456");
+  await sec.getByRole("button", { name: "Change password" }).click();
+  await expect(sec.getByRole("alert")).toContainText(
+    "current password is incorrect",
+  );
+  await sec.getByLabel("Current password").fill("first-password-123");
+  await sec.getByRole("button", { name: "Change password" }).click();
+  await expect(sec.locator(".notice.good")).toContainText("Password changed");
+  // This device stays signed in; the new password works, the old one does not.
+  expect((await t.request.get("/api/academy")).status()).toBe(200);
+  await t
+    .getByTitle("Sign out")
+    .click()
+    .catch(() => {});
+  await t.context().clearCookies();
+  await signIn("first-password-123");
+  await expect(t.getByRole("alert")).toBeVisible();
+  await signIn("second-password-456");
+  await expect(t).toHaveURL(/\/lms\/teacher/);
+  await t.close();
+});
+
+test("Help center: guides for the reader's role, searchable", async ({
+  page,
+}) => {
+  await sign(page, "student");
+  await openPage(page, "Help center");
+  const help = page.locator(".help-center");
+  await expect(help).toContainText("Take an exam");
+  // Guides for administrators are not shown to learners.
+  await expect(help).not.toContainText("Build a course");
+  await page.getByLabel("Search the help center").fill("retake");
+  await expect(help.locator("details")).toHaveCount(1);
+  await expect(help.locator("details")).toContainText("Retake the quiz");
+});
+
+test("Live sessions: statistics, platform from the link, recordings for learners", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.role === "teacher").id;
+  const studentId = info.users.find((u: any) => u.role === "student").id;
+  const made = await act(page, {
+    action: "create",
+    kind: "course",
+    teacher: teacherId,
+    title: "Live course",
+    program: "Arabic Language",
+  });
+  const course = made.rows.find(
+    (r: any) => r.kind === "course" && r.title === "Live course",
+  );
+  await act(page, {
+    action: "create",
+    kind: "enrollment",
+    course: course.id,
+    student: studentId,
+  });
+  const start = new Date(Date.now() - 3 * 3600000);
+  start.setMinutes(0, 0, 0);
+  await act(page, {
+    action: "create",
+    kind: "session",
+    course: course.id,
+    title: "Past live class",
+    start: start.toISOString(),
+    end: new Date(start.getTime() + 3600000).toISOString(),
+    url: "https://zoom.us/j/123456789",
+  });
+  const teacher = await browser.newPage();
+  await sign(teacher, "teacher");
+  await openPage(teacher, "Session statistics");
+  const row = teacher.locator("table.sessions-table tr", {
+    hasText: "Past live class",
+  });
+  await expect(row).toContainText("Zoom");
+  await expect(row).toContainText("60 min");
+  await row.getByRole("button", { name: "Add recording" }).click();
+  await row
+    .getByLabel("Recording link")
+    .fill("https://example.com/recording.mp4");
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByRole("link", { name: "Watch" })).toBeVisible();
+
+  const learner = await browser.newPage();
+  await sign(learner, "student");
+  await openPage(learner, "Recordings");
+  const card = learner.locator(".recordings .quiz-card", {
+    hasText: "Past live class",
+  });
+  await expect(
+    card.getByRole("link", { name: "Watch the recording" }),
+  ).toHaveAttribute("href", "https://example.com/recording.mp4");
+  await teacher.close();
+  await learner.close();
+});

@@ -4227,3 +4227,98 @@ table.attempts td {
   max-height: 280px;
   border-radius: 10px;
 }
+/* ——— Profile ——— */
+.profile-hero .row {
+  align-items: center;
+  gap: 14px;
+}
+.profile-photo {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.profile-photo.empty {
+  display: grid;
+  place-items: center;
+  background: #fdeedc;
+  color: #b4612d;
+}
+.tabs {
+  gap: 6px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.tabs button {
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+}
+.tabs button.active {
+  background: #fdeedc;
+  color: #b4612d;
+  font-weight: 700;
+}
+.completion small {
+  color: var(--muted);
+  margin-inline-start: auto;
+}
+/* ——— Help center ——— */
+.help-search {
+  align-items: center;
+  gap: 10px;
+}
+.help-search input {
+  border: 0;
+  flex: 1;
+  font-size: 16px;
+}
+.help-center .hero-icon {
+  width: 56px;
+  height: 56px;
+  color: #b4612d;
+}
+.help-center details p {
+  margin: 8px 0 0;
+  line-height: 1.8;
+}
+/* ——— Live sessions ——— */
+.month-bars {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  align-items: end;
+  height: 170px;
+}
+.month-bars > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 4px;
+}
+.month-bars span {
+  width: 60%;
+  min-height: 3px;
+  background: linear-gradient(180deg, #e19a5e, #b4612d);
+  border-radius: 8px 8px 0 0;
+}
+.month-bars small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.kpi small svg {
+  width: 15px;
+  vertical-align: -3px;
+}
+.tag.Live {
+  background: #fde7e6;
+  color: #c0392b;
+}
+.sessions-table input {
+  min-width: 180px;
+}
