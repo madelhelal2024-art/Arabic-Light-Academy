@@ -45,6 +45,8 @@ export type Row = {
   rate?: number;
   lines?: { id: string; amount: number }[];
   affiliate?: string;
+  // Books that open for every learner enrolled in a course.
+  books?: string[];
   // A class's recording, added after it took place.
   recording?: string;
   // Profile details (row kind "profile", ref = the user).
@@ -378,6 +380,12 @@ export function entitled(s: State, id: string, b: Row) {
     b.kind === "book" &&
     b.status === "Published" &&
     (!b.amount ||
+      s.rows.some(
+        (c) =>
+          c.kind === "course" &&
+          !!c.books?.includes(b.id) &&
+          enrolled(s, c.id, id),
+      ) ||
       s.rows.some(
         (r) =>
           r.student === id &&
@@ -1051,11 +1059,8 @@ export function operate(s: State, u: User, p: any) {
       keywords: str(p.keywords, 300),
       status,
     };
-    check(
-      status === "Draft" || !!fields.teacher,
-      "Choose the course instructor before publishing.",
-      400,
-    );
+    // A teacher is optional: recorded courses need none; live classes name
+    // their own teacher.
     check(Array.isArray(p.units), "Invalid units", 400);
     const previous = s.rows.filter(
       (r) => old && r.kind === "lesson" && r.course === old.id,
@@ -1519,6 +1524,107 @@ export function operate(s: State, u: User, p: any) {
       if (c && !enrolled(s, c.id, u.id))
         add("enrollment", c.title, "Active", { student: u.id, course: c.id });
     }
+    return;
+  }
+  if (p.action === "planLive") {
+    // A live course in one step: the course (existing, or a new live one),
+    // its teacher, its learners, the books it includes and its classes.
+    check(admin);
+    const teacherId = account(p.teacher, "teacher").id;
+    let c: Row;
+    if (p.course) c = find(p.course, "course");
+    else {
+      const program = str(p.program, 120, true);
+      check(
+        programs.includes(program) ||
+          s.rows.some(
+            (r) => r.kind === "category" && !r.parent && r.title === program,
+          ),
+        "Choose a category from the list",
+        400,
+      );
+      c = add("course", str(p.title, 300, true), "Published", {
+        program,
+        mode: "Live",
+        teacher: teacherId,
+        summary: str(p.summary, 500),
+        units: [],
+      });
+    }
+    check(c.status === "Published", "Publish the course first", 409);
+    // The class teacher teaches the course: as its teacher, or with it.
+    if (!c.teacher) patch(c, { teacher: teacherId });
+    else if (c.teacher !== teacherId && !c.team?.includes(teacherId))
+      patch(c, { team: [...(c.team || []), teacherId] });
+    if (c.mode === "Self-paced") patch(c, { mode: "Hybrid" });
+    check(
+      p.books == null || (Array.isArray(p.books) && p.books.length <= 50),
+      "Choose up to 50 books",
+      400,
+    );
+    const books = [...new Set((p.books || []) as unknown[])].map(
+      (id) => find(String(id), "book").id,
+    );
+    if (books.length)
+      patch(c, { books: [...new Set([...(c.books || []), ...books])] });
+    check(
+      Array.isArray(p.students) && p.students.length <= 300,
+      "Choose up to 300 learners",
+      400,
+    );
+    const learners = [...new Set(p.students as unknown[])].map(
+      (id) => account(String(id), "student").id,
+    );
+    check(
+      Array.isArray(p.slots) && p.slots.length >= 1 && p.slots.length <= 104,
+      "Generate between 1 and 104 classes",
+      400,
+    );
+    const name = str(p.name || "Class", 120, true);
+    const link = url();
+    const plan: Row[] = [];
+    (p.slots as any[]).forEach((slot, i) => {
+      const start = date(slot?.start),
+        end = date(slot?.end);
+      withinArchiveWindow(start);
+      const r = record("session", name + " " + (i + 1), "Scheduled", u.id, {
+        course: c.id,
+        teacher: teacherId,
+        start,
+        end,
+        url: link,
+        body: str(p.body, 2000),
+        mode: "Group",
+        series: plan[0]?.series || crypto.randomUUID(),
+      });
+      conflicts(s, r);
+      check(!plan.some((x) => overlap(x, r)), "The new classes overlap", 409);
+      plan.push(r);
+    });
+    // Learners must be free for every class, theirs or new.
+    const roster = [
+      ...new Set([
+        ...learners,
+        ...s.rows
+          .filter(
+            (r) =>
+              r.kind === "enrollment" &&
+              r.course === c.id &&
+              r.status === "Active",
+          )
+          .map((r) => r.student!),
+      ]),
+    ];
+    for (const id of roster) for (const r of plan) studentConflict(s, r, id);
+    s.rows.unshift(...plan);
+    for (const id of learners)
+      if (!enrolled(s, c.id, id)) {
+        add("enrollment", c.title, "Active", { student: id, course: c.id });
+        notify(id, "Enrolled · " + c.title);
+      }
+    for (const id of roster)
+      notify(id, "New classes · " + c.title, plan.length + " · " + name);
+    notify(teacherId, "New classes · " + c.title, plan.length + " · " + name);
     return;
   }
   if (p.action === "saveRecording") {
@@ -2006,8 +2112,6 @@ export function operate(s: State, u: User, p: any) {
     };
     check(r.mode !== "Schedule request");
     const status = choice(p.status, choices[r.kind] || []);
-    if (r.kind === "course" && status === "Published" && r.sourceId)
-      check(r.teacher, "Select an instructor in Build first.", 400);
     if (r.kind === "placement" || r.kind === "ticket")
       r.level = str(p.level, 1200);
     if (r.kind === "session" && status !== "Cancelled") conflicts(s, r, r.id);

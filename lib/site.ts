@@ -96,8 +96,7 @@ const initialMenu = [
   ["Home", "الرئيسية", "/"],
   ["Programs", "البرامج", "/programs"],
   ["About Us", "من نحن", "/about"],
-  ["Courses", "الدورات", "/courses"],
-  ["Library", "المكتبة", "/bookstore"],
+  ["Library", "المكتبة", "/library"],
   ["Blog", "المدونة", "/blog"],
   ["Pricing", "الأسعار", "/pricing"],
   ["Contact Us", "تواصل معنا", "/contact"],
@@ -105,11 +104,30 @@ const initialMenu = [
 // Menus saved before the order changed follow the new default; a menu the
 // administrator edited in Website Studio is kept as it is.
 const oldDefault = "/ /about /programs /courses /pricing /blog /bookstore";
+// The address a page is served at: the store and course catalogue are the
+// two halves of the library.
+export function publicPath(slug: string) {
+  return slug === "bookstore"
+    ? "library"
+    : slug === "courses"
+      ? "library/courses"
+      : slug;
+}
 export function siteMenu(page: Page) {
   const menu = page.menu || [];
-  return menu.map((m) => m.href).join(" ") === oldDefault
-    ? initialMenu.map(([en, ar, href]) => ({ en, ar, href }))
-    : menu;
+  const chosen =
+    menu.map((m) => m.href).join(" ") === oldDefault
+      ? initialMenu.map(([en, ar, href]) => ({ en, ar, href }))
+      : menu;
+  // Courses live in the library now: no separate Courses item, and the
+  // old store address points at the library.
+  return chosen
+    .filter((m) => m.href !== "/courses")
+    .map((m) =>
+      m.href === "/bookstore"
+        ? { ...m, href: "/library", en: "Library", ar: "المكتبة" }
+        : m,
+    );
 }
 // The academy's programs, under "Programs" in the header.
 const programPages = [
@@ -167,7 +185,7 @@ export function categoriesMenu(
         (c) =>
           '<a href="' +
           base +
-          "/courses?category=" +
+          "/library/courses?category=" +
           encodeURIComponent(c.value) +
           '">' +
           esc(c[lang]) +
@@ -246,7 +264,7 @@ export function initialPage(slug: string, post = false): Page {
           "quranic-arabic": "عربية القرآن",
           islamic: "الدراسات الإسلامية",
           placement: "تحديد المستوى",
-          bookstore: "متجر الكتب",
+          bookstore: "المكتبة",
           courses: "الدورات",
           signup: "إنشاء حساب",
           blog: "المدونة",
@@ -539,7 +557,7 @@ export function render(
           '<a href="' +
           url(m.href, lang) +
           '" ' +
-          (m.href === (slug === "home" ? "/" : "/" + slug)
+          (m.href === (slug === "home" ? "/" : "/" + publicPath(slug))
             ? 'aria-current="page"'
             : "") +
           ">" +
@@ -558,7 +576,8 @@ export function render(
                 ? "EN"
                 : "عربي"
               : tag === "LOCALE"
-                ? (rtl ? "" : "/ar") + (slug === "home" ? "/" : "/" + esc(slug))
+                ? (rtl ? "" : "/ar") +
+                  (slug === "home" ? "/" : "/" + esc(publicPath(slug)))
                 : b.type === "header" && member && k === "T" && +n === 0
                   ? rtl
                     ? "منصتي"

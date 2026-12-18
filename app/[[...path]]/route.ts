@@ -19,6 +19,7 @@ import {
   courseCatalogue,
   coursePage,
   courseCategories,
+  libraryTabs,
 } from "../../lib/courses";
 export const dynamic = "force-dynamic";
 export async function GET(
@@ -30,8 +31,25 @@ export async function GET(
     lang: "en" | "ar" = parts[0] === "ar" ? "ar" : "en";
   if (lang === "ar") parts.shift();
   let slug = parts.join("/") || "home";
-  if (slug === "store")
-    return Response.redirect(new URL("/bookstore", req.url));
+  // The library holds books and recorded courses. Old store and course
+  // catalogue addresses move there for good; course pages keep /courses/<id>.
+  const moved = (path: string) =>
+    new Response(null, {
+      status: 301,
+      headers: { Location: (lang === "ar" ? "/ar" : "") + path + url.search },
+    });
+  if (slug === "store") return moved("/library");
+  if (slug === "bookstore" || slug.startsWith("bookstore/"))
+    return moved("/library" + slug.slice("bookstore".length));
+  if (slug === "courses") return moved("/library/courses");
+  let libraryTab: "" | "books" | "courses" = "";
+  if (slug === "library/courses") {
+    slug = "courses";
+    libraryTab = "courses";
+  } else if (slug === "library" || slug.startsWith("library/")) {
+    slug = "bookstore" + slug.slice("library".length);
+    libraryTab = slug === "bookstore" ? "books" : "";
+  }
   if (slug === "studio") return Response.redirect(new URL("/lms", req.url));
   let state: State = { version: 0, rows: [], users: [] },
     member = false,
@@ -68,7 +86,16 @@ export async function GET(
               (lang) =>
                 "<url><loc>" +
                 esc(
-                  new URL(lang + "/" + (n === "home" ? "" : n), req.url).href,
+                  new URL(
+                    lang +
+                      "/" +
+                      ({
+                        home: "",
+                        bookstore: "library",
+                        courses: "library/courses",
+                      }[n] ?? n),
+                    req.url,
+                  ).href,
                 ) +
                 "</loc></url>",
             ),
@@ -124,6 +151,18 @@ export async function GET(
   }
   let page = published(state, slug),
     layout = published(state, "layout")!;
+  if (page && libraryTab)
+    page = {
+      ...page,
+      title:
+        libraryTab === "books"
+          ? "Library · Books"
+          : "Library · Recorded courses",
+      arTitle:
+        libraryTab === "books"
+          ? "المكتبة · الكتب"
+          : "المكتبة · الدورات المسجلة",
+    };
   if (page && (storePage || course)) {
     const head = (storePage || course)!;
     page = {
@@ -223,6 +262,7 @@ export async function GET(
         );
   if (slug === "courses")
     extra = course ? course.html : courseCatalogue(state, lang, user);
+  if (libraryTab) extra = libraryTabs(lang, libraryTab) + extra;
   if (slug === "signup")
     extra = signupForm(lang, user, url.searchParams.get("course") || "");
   const notice = offline
@@ -234,6 +274,14 @@ export async function GET(
     : "";
   return new Response(
     render(page, layout, lang, member, false, extra + notice, dates)
+      // The language switch opens this same address in the other language.
+      .replace(
+        /(<a class="switch" href=")[^"]*(" id="locale">)/,
+        (_, a, b) =>
+          a +
+          esc((lang === "ar" ? "" : "/ar") + "/" + (parts.join("/") || "")) +
+          b,
+      )
       .replace(
         '<nav aria-label="Main navigation" class="links" id="nav">',
         (m) => m + categoriesMenu(courseCategories(state), lang),
@@ -298,8 +346,8 @@ function signupForm(lang: "en" | "ar", user: User | undefined, course: string) {
     (ar ? "ماذا يحدث بعد التسجيل؟" : "What happens next?") +
     "</h2><ol>" +
     (ar
-      ? '<li>تدخل منصتك مباشرة.</li><li>تختار دورة من <a href="/ar/courses">الدورات</a>، أو تطلب <a href="/ar/placement">تحديد المستوى مجانًا</a> لنقترح عليك المسار المناسب.</li><li>الحصص المباشرة تظهر في جدول حصصك، والكتب في مكتبتك.</li>'
-      : '<li>You go straight to your platform.</li><li>Choose a course from <a href="/courses">Courses</a>, or request a <a href="/placement">free placement test</a> and we suggest the right path.</li><li>Live classes appear in your schedule, and books in your library.</li>') +
+      ? '<li>تدخل منصتك مباشرة.</li><li>تختار دورة من <a href="/ar/library/courses">الدورات المسجلة</a>، أو تطلب <a href="/ar/placement">تحديد المستوى مجانًا</a> لنقترح عليك المسار المناسب.</li><li>الحصص المباشرة تظهر في جدول حصصك، والكتب في مكتبتك.</li>'
+      : '<li>You go straight to your platform.</li><li>Choose a course from <a href="/library/courses">Recorded courses</a>, or request a <a href="/placement">free placement test</a> and we suggest the right path.</li><li>Live classes appear in your schedule, and books in your library.</li>') +
     "</ol></aside></section>"
   );
 }

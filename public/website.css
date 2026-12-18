@@ -836,3 +836,55 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
   cursor: pointer;
   font-weight: 600;
 }
+/* Library sections: books and recorded courses */
+.library-tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 26px;
+  margin-bottom: 6px;
+}
+.library-tabs a {
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: 1px solid #eadfd4;
+  background: #fff;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.library-tabs a:hover {
+  background: #f8efe7;
+}
+.library-tabs a[aria-current="page"] {
+  background: #b4612d;
+  border-color: #b4612d;
+  color: #fff;
+}
+/* Social links on the contact page: icons, opening in a new tab */
+.social-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.social-links .social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid #eadfd4;
+  background: #fff;
+  color: #6b3a1c;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.social-links .social-link:hover {
+  background: #f8efe7;
+  transform: translateY(-1px);
+}
+.social-links .social-link svg {
+  flex: none;
+}

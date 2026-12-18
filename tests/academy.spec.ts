@@ -257,7 +257,7 @@ test("Arabic & English site map, links, images and viewport widths", async ({
     for (const url of inspect.links)
       if (
         ![...paths, "/ar", "/login"].includes(url) &&
-        !/^(\/ar)?\/bookstore\/(cart|[0-9a-f-]{36})$/.test(url) &&
+        !/^(\/ar)?\/library\/(cart|[0-9a-f-]{36})$/.test(url) &&
         !/^(\/ar)?\/courses\/[0-9a-f-]{36}$/.test(url)
       )
         errors.push(path + " → " + url);
@@ -1171,7 +1171,7 @@ test("Rich text is sanitised on the server", async ({ page }) => {
   );
   expect(l.rich).toContain('src="https://example.com/a.png"');
   expect(l.rich).not.toContain("onerror");
-  // Publishing still needs an instructor.
+  // A recorded course publishes without an instructor.
   await act(
     page,
     {
@@ -1198,7 +1198,7 @@ test("Rich text is sanitised on the server", async ({ page }) => {
         },
       ],
     },
-    400,
+    200,
   );
 });
 
@@ -1463,17 +1463,17 @@ test("Bookstore: a visitor buys with a coupon, gets an account and reads the boo
     amount: "25",
   });
   const visitor = await browser.newPage({ baseURL: base });
-  await visitor.goto("/bookstore");
+  await visitor.goto("/library");
   const card = visitor.locator(".book-card", { hasText: "Store test book" });
   await card.locator("[data-add]").click();
-  await visitor.goto("/bookstore/cart");
+  await visitor.goto("/library/cart");
   await visitor.locator('[name="code"]').fill("test25");
   await visitor.locator("#apply-code").click();
   await expect(visitor.locator("#totals")).toContainText("15 USD");
   await visitor.locator('[name="name"]').fill("Store Buyer");
   await visitor.locator('[name="email"]').fill("buyer@example.test");
   await visitor.locator("#pay").click();
-  await expect(visitor).toHaveURL(/bookstore\/order\//);
+  await expect(visitor).toHaveURL(/library\/order\//);
   const order = visitor.url().match(/order\/([0-9a-f-]{36})/)![1];
   // Without XPay keys the order waits for the academy; the book stays closed.
   const before = await (await visitor.request.get("/api/academy")).json();
@@ -1555,14 +1555,14 @@ test("Bookstore: a series package sells its books together and opens all of them
   const pack = all.rows.find((r: any) => r.title === "QA whole series");
   expect(pack.format).toBe("pack");
   const visitor = await browser.newPage({ baseURL: base });
-  await visitor.goto("/ar/bookstore/" + pack.id);
+  await visitor.goto("/ar/library/" + pack.id);
   await expect(visitor.locator(".pack-note").first()).toContainText("20");
   await expect(visitor.locator(".related .mini-book")).toHaveCount(2);
   await expect(visitor.locator(".video-frame iframe")).toHaveAttribute(
     "src",
     "https://muse.ai/embed/AbCd123",
   );
-  await visitor.goto("/ar/bookstore/" + ids[1]);
+  await visitor.goto("/ar/library/" + ids[1]);
   await expect(visitor.locator(".pack-offer")).toContainText("QA whole series");
   await expect(visitor.locator(".pack-offer")).toContainText("Juz Amma");
   await expect(visitor.locator(".related h2")).toContainText("Juz Amma");
@@ -1572,14 +1572,14 @@ test("Bookstore: a series package sells its books together and opens all of them
     data: { action: "quote", items: [pack.id, ids[0]] },
   });
   expect(clash.status()).toBe(409);
-  await visitor.goto("/bookstore/" + pack.id);
+  await visitor.goto("/library/" + pack.id);
   await visitor.locator("[data-add]").first().click();
-  await visitor.goto("/bookstore/cart");
+  await visitor.goto("/library/cart");
   await expect(visitor.locator("#totals")).toContainText("15 USD");
   await visitor.locator('[name="name"]').fill("Pack Buyer");
   await visitor.locator('[name="email"]').fill("pack@example.test");
   await visitor.locator("#pay").click();
-  await expect(visitor).toHaveURL(/bookstore\/order\//);
+  await expect(visitor).toHaveURL(/library\/order\//);
   const order = visitor.url().match(/order\/([0-9a-f-]{36})/)![1];
   await act(page, { action: "status", id: order, status: "Approved" });
   const mine = await (await visitor.request.get("/api/academy")).json();
@@ -1641,13 +1641,24 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
   );
   const visitor = await browser.newPage({ baseURL: base });
   await visitor.goto("/ar/courses");
-  await expect(visitor.locator("#nav")).toContainText("الدورات");
+  await expect(visitor.locator("#nav")).toContainText("المكتبة");
+  // Courses live in the library, beside the books; old addresses move there.
+  await expect(visitor).toHaveURL(/\/ar\/library\/courses$/);
+  await expect(visitor.locator(".library-tabs a")).toHaveText([
+    "📚 الكتب",
+    "🎓 الدورات المسجلة",
+  ]);
+  await expect(
+    visitor.locator('.library-tabs a[aria-current="page"]'),
+  ).toHaveText("🎓 الدورات المسجلة");
+  const old = await visitor.request.get("/bookstore/cart", { maxRedirects: 0 });
+  expect(old.status()).toBe(301);
+  expect(old.headers()["location"]).toBe("/library/cart");
   // The header follows the original site: categories, then the main pages.
   const nav = visitor.locator("#nav");
   await expect(nav.locator(":scope > a")).toHaveText([
     "الرئيسية",
     "من نحن",
-    "الدورات",
     "المكتبة",
     "المدونة",
     "الأسعار",
@@ -1707,10 +1718,10 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
   // A paid course goes through the cart and enrols on approval.
   await visitor.goto("/courses/" + paid.id);
   await visitor.locator("[data-add]").click();
-  await visitor.goto("/bookstore/cart");
+  await visitor.goto("/library/cart");
   await expect(visitor.locator("#totals")).toContainText("25 USD");
   await visitor.locator("#pay").click();
-  await expect(visitor).toHaveURL(/bookstore\/order\//);
+  await expect(visitor).toHaveURL(/library\/order\//);
   const order = visitor.url().match(/order\/([0-9a-f-]{36})/)![1];
   await act(page, { action: "status", id: order, status: "Approved" });
   mine = await (await visitor.request.get("/api/academy")).json();
@@ -2063,10 +2074,10 @@ test("Bundles and learning paths: admin builds them, learners buy or join and ar
   });
   await expect(bundle).toContainText("You save 15 USD");
   await bundle.locator("[data-add]").click();
-  await learner.goto("/bookstore/cart");
+  await learner.goto("/library/cart");
   await expect(learner.locator("#totals")).toContainText("45 USD");
   await learner.locator("#pay").click();
-  await expect(learner).toHaveURL(/bookstore\/order\//);
+  await expect(learner).toHaveURL(/library\/order\//);
   const order = learner.url().match(/order\/([0-9a-f-]{36})/)![1];
   await act(page, { action: "status", id: order, status: "Approved" });
   let mine = await (await learner.request.get("/api/academy")).json();
@@ -2331,10 +2342,10 @@ test("Finance: co-instructors, teacher earnings and payouts, affiliate link sale
   await expect(learner).toHaveURL(new RegExp("/courses/" + course.id));
   await learner.waitForLoadState("networkidle");
   await learner.locator("[data-add]").click();
-  await learner.goto("/bookstore/cart");
+  await learner.goto("/library/cart");
   await expect(learner.locator("#totals")).toContainText("120 USD");
   await learner.locator("#pay").click();
-  await expect(learner).toHaveURL(/bookstore\/order\//);
+  await expect(learner).toHaveURL(/library\/order\//);
   const order = learner.url().match(/order\/([0-9a-f-]{36})/)![1];
   await act(page, { action: "status", id: order, status: "Approved" });
 
@@ -2624,4 +2635,38 @@ test("Live sessions: statistics, platform from the link, recordings for learners
   ).toHaveAttribute("href", "https://example.com/recording.mp4");
   await teacher.close();
   await learner.close();
+});
+
+test("Live courses: the admin picks a teacher and learners and generates the classes", async ({
+  page,
+}) => {
+  await sign(page, "admin");
+  await openPage(page, "Live courses");
+  await page.getByRole("button", { name: "Plan a live course" }).click();
+  await page.getByLabel("A new live course").check();
+  await page.getByLabel("Course title").fill("Planned live course");
+  const learner = page.locator(".pick-list label.check").first();
+  await learner.locator("input").check();
+  await page.getByLabel("Number of classes").fill("4");
+  await page.locator(".day-picks label", { hasText: "Monday" }).click();
+  await page.locator(".day-picks label", { hasText: "Wednesday" }).click();
+  await expect(page.locator("ol.generated li")).toHaveCount(4);
+  await page.getByRole("button", { name: "Remove this class" }).last().click();
+  await expect(page.locator("ol.generated li")).toHaveCount(3);
+  await page.getByRole("button", { name: /Create the live course/ }).click();
+  const card = page.locator("article", { hasText: "Planned live course" });
+  await expect(card).toBeVisible();
+  const info = await (await page.request.get("/api/academy")).json();
+  const course = info.rows.find(
+    (r: any) => r.kind === "course" && r.title === "Planned live course",
+  );
+  expect(course.teacher).toBeTruthy();
+  expect(
+    info.rows.filter((r: any) => r.kind === "session" && r.course === course.id),
+  ).toHaveLength(3);
+  expect(
+    info.rows.filter(
+      (r: any) => r.kind === "enrollment" && r.course === course.id,
+    ),
+  ).toHaveLength(1);
 });

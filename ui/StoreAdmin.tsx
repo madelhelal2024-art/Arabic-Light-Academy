@@ -28,17 +28,28 @@ async function upload(file: File) {
   return (await api(form)).fileId as string;
 }
 
+// The kind of a book on the shelf: PDF, interactive (HTML book or link),
+// or a package of several books.
+const bookType = (b: Row) =>
+  b.format === "pack" ? "Package" : b.format === "pdf" ? "PDF" : "Interactive";
 export function BooksAdmin({
   rows,
   busy,
   send,
+  start = false,
 }: {
   rows: Row[];
   busy: boolean;
   send: (p: any) => Promise<boolean>;
+  // Open the form for a new book straight away.
+  start?: boolean;
 }) {
-  const [editing, edit] = useState<Row | null | undefined>();
-  const books = rows.filter((r) => r.kind === "book");
+  const [editing, edit] = useState<Row | null | undefined>(
+    start ? null : undefined,
+  );
+  const [type, setType] = useState("");
+  const all = rows.filter((r) => r.kind === "book");
+  const books = all.filter((b) => !type || bookType(b) === type);
   const sold = (id: string) =>
     rows.filter(
       (r) =>
@@ -61,27 +72,41 @@ export function BooksAdmin({
       <div className="panel row between">
         <div>
           <h2>
-            <BookOpen /> {tx("Bookstore")}
+            <BookOpen /> {tx("Library · Books")}
           </h2>
           <small>
             {tx(
-              "Books on sale in the website store and read in the learner library.",
+              "PDF and interactive books, sold in the website library and read in each learner's library.",
             )}
           </small>
         </div>
         <div className="row">
           <a
             className="button"
-            href="/bookstore"
+            href="/library"
             target="_blank"
             rel="noreferrer"
           >
-            <ExternalLink /> {tx("Open the store")}
+            <ExternalLink /> {tx("Open the library")}
           </a>
           <button type="button" className="primary" onClick={() => edit(null)}>
             <Plus /> {tx("Add a book")}
           </button>
         </div>
+      </div>
+      <div className="row type-chips" role="group" aria-label={tx("Book type")}>
+        {["", "PDF", "Interactive", "Package"].map((t) => (
+          <button
+            key={t}
+            type="button"
+            className={type === t ? "chip on" : "chip"}
+            aria-pressed={type === t}
+            onClick={() => setType(t)}
+          >
+            {tx(t || "All")} ·{" "}
+            {t ? all.filter((b) => bookType(b) === t).length : all.length}
+          </button>
+        ))}
       </div>
       {books.length ? (
         <div className="course-grid">
@@ -94,6 +119,7 @@ export function BooksAdmin({
                   <BookOpen />
                 )}
                 <span className={"tag " + b.status}>{tx(b.status)}</span>
+                <span className="tag">{tx(bookType(b))}</span>
                 <span className="price">
                   {b.amount ? money(priceOf(b), b.currency) : tx("Free")}
                 </span>

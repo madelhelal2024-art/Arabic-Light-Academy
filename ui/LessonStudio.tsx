@@ -890,7 +890,7 @@ export function LessonDrawer(props: DrawerProps) {
           ))}
         </ul>
       </div>
-      <nav className="tabs" role="tablist">
+      <nav className="tabs lesson-tabs" role="tablist">
         {allTabs.map((x) => (
           <button
             type="button"

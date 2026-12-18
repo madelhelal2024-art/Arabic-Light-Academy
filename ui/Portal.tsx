@@ -7,6 +7,8 @@ import {
   Globe,
   Bell,
   LogOut,
+  LifeBuoy,
+  UserRound,
   Users,
   BookOpen,
   CalendarDays,
@@ -65,6 +67,7 @@ import { TeamManager, Earnings, Payouts, Affiliates } from "./Finance";
 import { Profile } from "./Profile";
 import { Help } from "./Help";
 import { LiveSessions, Recordings } from "./Sessions";
+import { LiveCourses } from "./LiveCourses";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -124,11 +127,13 @@ const nav: Record<Role, Section[]> = {
         "Certificates",
       ],
     ],
+    ["Library", LibraryBig, ["Books", "Add a book"]],
     [
       "Enrollments & Progress",
       Layers3,
       [
         "Enrollments",
+        "Live courses",
         "Class schedule",
         "Session statistics",
         "Recordings",
@@ -164,7 +169,6 @@ const nav: Record<Role, Section[]> = {
       [
         "Subscriptions",
         "Payments",
-        "Books",
         "Coupons",
         "Orders",
         "Earnings",
@@ -1117,6 +1121,20 @@ export default function Portal({
     .filter((x) => x.status === "Scheduled" && Date.parse(x.end!) >= today)
     .sort((a, b) => a.start!.localeCompare(b.start!));
   const pending = by("placement").filter((r) => r.status === "New");
+  // The header's notifications and account menus; one open at a time, closed
+  // by a click elsewhere or Escape.
+  const [headerMenu, openMenu] = useState<"" | "alerts" | "account">("");
+  useEffect(() => {
+    if (!headerMenu) return;
+    const close = () => openMenu("");
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", key);
+    };
+  }, [headerMenu]);
   const alerts = by("notice").filter(
     (x) => x.ref === me.id && x.status === "Unread",
   );
@@ -2160,7 +2178,7 @@ export default function Portal({
           />
         )}
         <aside className="sidebar">
-          <a href="/" className="logo">
+          <a href="/" className="logo" target="_blank" rel="noreferrer">
             <img src="/v18/logo.png" alt={tx("Arabic Light Academy")} />
           </a>
           <div className="search">
@@ -2301,7 +2319,13 @@ export default function Portal({
               >
                 {lang === "ar" ? tx("English") : "العربية"}
               </button>
-              <a href="/" className="icon" title={tx("Visit website")}>
+              <a
+                href="/"
+                className="icon"
+                title={tx("Visit website")}
+                target="_blank"
+                rel="noreferrer"
+              >
                 <Globe />
               </a>
               <button
@@ -2312,21 +2336,130 @@ export default function Portal({
               >
                 <RefreshCw />
               </button>
-              <button
-                title={tx("Notifications")}
-                className="icon"
-                onClick={() => go("Notifications")}
-              >
-                <Bell />
-                {!!alerts.length && <b>{alerts.length}</b>}
-              </button>
-              <button
-                className="avatar"
-                title={tx("Account")}
-                onClick={() => go("Settings")}
-              >
-                {me.name[0]}
-              </button>
+              <div className="dropdown-wrap">
+                <button
+                  title={tx("Notifications")}
+                  className="icon"
+                  aria-haspopup="true"
+                  aria-expanded={headerMenu === "alerts"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openMenu(headerMenu === "alerts" ? "" : "alerts");
+                  }}
+                >
+                  <Bell />
+                  {!!alerts.length && <b>{alerts.length}</b>}
+                </button>
+                {headerMenu === "alerts" && (
+                  <div
+                    className="dropdown alerts-menu"
+                    role="menu"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <header className="row between">
+                      <b>{tx("Notifications")}</b>
+                      <small>
+                        {alerts.length} {tx("unread")}
+                      </small>
+                    </header>
+                    {!by("notice").filter((x) => x.ref === me.id).length ? (
+                      <p className="empty">{tx("No notifications yet")}</p>
+                    ) : (
+                      by("notice")
+                        .filter((x) => x.ref === me.id)
+                        .slice(0, 8)
+                        .map((n) => (
+                          <button
+                            key={n.id}
+                            role="menuitem"
+                            className={
+                              "alert-item" +
+                              (n.status === "Unread" ? " unread" : "")
+                            }
+                            onClick={() =>
+                              n.status === "Unread" &&
+                              send({ action: "read", id: n.id })
+                            }
+                          >
+                            <span dir="auto">{n.title}</span>
+                            {n.body && <small dir="auto">{n.body}</small>}
+                            <small>{dt(n.created)}</small>
+                          </button>
+                        ))
+                    )}
+                    <button
+                      className="plain see-all"
+                      onClick={() => {
+                        openMenu("");
+                        go("Notifications");
+                      }}
+                    >
+                      {tx("View all notifications")}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="dropdown-wrap">
+                <button
+                  className="avatar"
+                  title={tx("Account")}
+                  aria-haspopup="true"
+                  aria-expanded={headerMenu === "account"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openMenu(headerMenu === "account" ? "" : "account");
+                  }}
+                >
+                  {me.name[0]}
+                </button>
+                {headerMenu === "account" && (
+                  <div
+                    className="dropdown account-menu"
+                    role="menu"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <header>
+                      <b>{me.name}</b>
+                      <small>
+                        <bdi>{me.email}</bdi> · {tx(me.role)}
+                      </small>
+                    </header>
+                    {(
+                      [
+                        ["Settings", "My profile", UserRound],
+                        ["Notifications", "Notifications", Bell],
+                        ["Help center", "Help center", LifeBuoy],
+                      ] as [string, string, any][]
+                    ).map(([target, label, Icon]) => (
+                      <button
+                        key={target}
+                        role="menuitem"
+                        onClick={() => {
+                          openMenu("");
+                          go(target);
+                        }}
+                      >
+                        <Icon /> {tx(label)}
+                      </button>
+                    ))}
+                    <a
+                      role="menuitem"
+                      href="/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Globe /> {tx("Visit website")}
+                    </a>
+                    <button
+                      role="menuitem"
+                      className="danger"
+                      onClick={() => send({ action: "logout" })}
+                    >
+                      <LogOut /> {tx("Sign out")}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </header>
           <main className="content">
@@ -2407,6 +2540,8 @@ export default function Portal({
               <Board />
             ) : page === "Reports" || page === "Progress" ? (
               reports
+            ) : page === "Live courses" && admin ? (
+              <LiveCourses rows={rows} users={users} busy={busy} send={send} />
             ) : page === "Session statistics" && staff ? (
               <LiveSessions
                 rows={rows}
@@ -2453,8 +2588,14 @@ export default function Portal({
                   })}
                 </div>
               </div>
-            ) : page === "Books" && admin ? (
-              <BooksAdmin rows={rows} busy={busy} send={send} />
+            ) : (page === "Books" || page === "Add a book") && admin ? (
+              <BooksAdmin
+                key={page}
+                rows={rows}
+                busy={busy}
+                send={send}
+                start={page === "Add a book"}
+              />
             ) : page === "Co-instructors" && admin ? (
               <TeamManager
                 rows={rows}

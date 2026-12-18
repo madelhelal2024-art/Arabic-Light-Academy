@@ -301,7 +301,7 @@ export function courseCatalogue(s: State, lang: Lang, user?: User) {
     ) +
     '<a class="cart-link" href="' +
     base +
-    '/bookstore/cart">' +
+    '/library/cart">' +
     (ar ? "السلة" : "Cart") +
     " <b data-cart-count>0</b></a></div>" +
     '<p role="status" id="store-empty" hidden>' +
@@ -564,13 +564,13 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
     '<section class="wrap store product course-page" data-store="product">' +
     '<p class="crumbs"><a href="' +
     base +
-    '/courses">' +
-    (ar ? "الدورات" : "Courses") +
+    '/library/courses">' +
+    (ar ? "المكتبة · الدورات المسجلة" : "Library · Recorded courses") +
     "</a> · " +
     esc(c.title) +
     ' <a class="cart-link" href="' +
     base +
-    '/bookstore/cart">' +
+    '/library/cart">' +
     (ar ? "السلة" : "Cart") +
     " <b data-cart-count>0</b></a></p>" +
     '<div class="product-grid"><div class="gallery">' +
@@ -655,4 +655,31 @@ export function courseCategories(s: State) {
     en: value,
     ar: pick(true, programs, value),
   }));
+}
+
+// The two halves of the website's library, at the top of each.
+export function libraryTabs(lang: Lang, current: "books" | "courses") {
+  const ar = lang === "ar",
+    base = ar ? "/ar" : "";
+  const tab = (key: string, href: string, label: string) =>
+    '<a href="' +
+    base +
+    href +
+    '"' +
+    (key === current ? ' aria-current="page"' : "") +
+    ">" +
+    label +
+    "</a>";
+  return (
+    '<nav class="wrap library-tabs" aria-label="' +
+    (ar ? "أقسام المكتبة" : "Library sections") +
+    '">' +
+    tab("books", "/library", ar ? "📚 الكتب" : "📚 Books") +
+    tab(
+      "courses",
+      "/library/courses",
+      ar ? "🎓 الدورات المسجلة" : "🎓 Recorded courses",
+    ) +
+    "</nav>"
+  );
 }

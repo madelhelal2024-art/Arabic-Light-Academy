@@ -135,6 +135,16 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
     '<div class="store-bar"><label>' +
     (ar ? "ابحث في الكتب" : "Search books") +
     '<input type="search" id="store-search"/></label>' +
+    // Two kinds of books: PDF, and interactive (HTML books and links).
+    select(
+      "store-format",
+      ar ? "نوع الكتاب" : "Book type",
+      ar ? "كل الأنواع" : "All types",
+      [
+        ["pdf", ar ? "كتب PDF" : "PDF books"],
+        ["interactive", ar ? "كتب تفاعلية" : "Interactive books"],
+      ],
+    ) +
     select(
       "store-age",
       ar ? "الفئة العمرية" : "Age group",
@@ -163,7 +173,7 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
       : "") +
     '<a class="cart-link" href="' +
     base +
-    '/bookstore/cart">' +
+    '/library/cart">' +
     (ar ? "السلة" : "Cart") +
     " <b data-cart-count>0</b></a></div>" +
     '<p role="status" id="store-empty" hidden>' +
@@ -175,6 +185,12 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
         (b) =>
           '<article class="book-card' +
           (b.format === "pack" ? " pack" : "") +
+          '" data-format="' +
+          (b.format === "pdf"
+            ? "pdf"
+            : b.format === "pack"
+              ? ""
+              : "interactive") +
           '" data-age="' +
           esc(b.ageGroup) +
           '" data-level="' +
@@ -197,7 +213,7 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
           ) +
           '"><a class="book-cover" href="' +
           base +
-          "/bookstore/" +
+          "/library/" +
           esc(b.id) +
           '">' +
           (b.cover
@@ -218,7 +234,7 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
           ) +
           '</small><h2><a href="' +
           base +
-          "/bookstore/" +
+          "/library/" +
           esc(b.id) +
           '">' +
           esc(b.title) +
@@ -285,13 +301,13 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
       '<section class="wrap store product" data-store="product">' +
       '<p class="crumbs"><a href="' +
       base +
-      '/bookstore">' +
-      (ar ? "المتجر" : "Store") +
+      '/library">' +
+      (ar ? "المكتبة" : "Library") +
       "</a> · " +
       esc(b.title) +
       ' <a class="cart-link" href="' +
       base +
-      '/bookstore/cart">' +
+      '/library/cart">' +
       (ar ? "السلة" : "Cart") +
       " <b data-cart-count>0</b></a></p>" +
       '<div class="product-grid"><div class="gallery">' +
@@ -371,7 +387,7 @@ function related(
   const card = (x: Row) =>
     '<a class="mini-book" href="' +
     base +
-    "/bookstore/" +
+    "/library/" +
     esc(x.id) +
     '">' +
     (x.cover
@@ -418,7 +434,7 @@ function related(
         savings(s, pack, ar) +
         '</div><a class="btn" href="' +
         base +
-        "/bookstore/" +
+        "/library/" +
         esc(pack.id) +
         '">' +
         (ar ? "عرض الباقة" : "View the package") +
@@ -466,8 +482,8 @@ export function cartPage(lang: Lang, member: boolean) {
         (ar ? "البريد الإلكتروني" : "Email") +
         '<input name="email" type="email" required autocomplete="email"/></label><small>' +
         (ar
-          ? 'يصلك رابط لاختيار كلمة المرور. لديك حساب؟ <a href="/login?next=/bookstore/cart">سجّل الدخول</a>.'
-          : 'We email you a link to choose a password. Already have an account? <a href="/login?next=/bookstore/cart">Sign in</a>.') +
+          ? 'يصلك رابط لاختيار كلمة المرور. لديك حساب؟ <a href="/login?next=/library/cart">سجّل الدخول</a>.'
+          : 'We email you a link to choose a password. Already have an account? <a href="/login?next=/library/cart">Sign in</a>.') +
         "</small></fieldset>") +
     '<p role="alert" id="checkout-error" hidden></p>' +
     '<button class="btn" id="pay">' +

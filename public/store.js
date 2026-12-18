@@ -51,7 +51,7 @@
     b.outerHTML =
       '<a class="btn in-cart" href="' +
       base +
-      '/bookstore/cart">' +
+      '/library/cart">' +
       t("In your cart · Checkout", "في السلة · إتمام الشراء") +
       "</a>";
   });
@@ -61,7 +61,7 @@
         (b.outerHTML =
           '<a class="btn in-cart" href="' +
           base +
-          '/bookstore/cart">' +
+          '/library/cart">' +
           t("In your cart · Checkout", "في السلة · إتمام الشراء") +
           "</a>"),
     );
@@ -137,6 +137,7 @@
     const apply = () => {
       const q = ($("#store-search")?.value || "").trim().toLowerCase(),
         age = $("#store-age")?.value,
+        format = $("#store-format")?.value,
         level = $("#store-level")?.value,
         series = $("#store-series")?.value,
         part = $("#store-part")?.value;
@@ -144,6 +145,7 @@
       for (const card of $$(".book-card", catalogue)) {
         const ok =
           (!q || card.dataset.text.includes(q)) &&
+          (!format || !card.dataset.format || card.dataset.format === format) &&
           (!age || card.dataset.age === age) &&
           (!level || card.dataset.level === level) &&
           (!series || card.dataset.series === series) &&
@@ -205,7 +207,7 @@
           t("Your cart is empty.", "السلة فارغة.") +
           ' <a href="' +
           base +
-          '/bookstore">' +
+          '/library">' +
           t("Browse the books", "تصفح الكتب") +
           '</a> · <a href="' +
           base +
@@ -312,10 +314,7 @@
         if (r.url) location.assign(r.url);
         else
           location.assign(
-            base +
-              "/bookstore/order/" +
-              r.order +
-              (r.manual ? "?manual=1" : ""),
+            base + "/library/order/" + r.order + (r.manual ? "?manual=1" : ""),
           );
       } catch (err) {
         pay.disabled = false;
@@ -324,7 +323,7 @@
             (err.status === 409 && /account/i.test(err.message)
               ? ' <a href="/login?next=' +
                 base +
-                '/bookstore/cart">' +
+                '/library/cart">' +
                 t("Sign in", "تسجيل الدخول") +
                 "</a>"
               : ""),

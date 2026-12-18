@@ -237,3 +237,86 @@ test("recordings: teachers of the course add them after the class; learners see 
     ),
   );
 });
+
+test("live courses: teacher, learners, generated classes and included books", () => {
+  const { s, run, admin, main, helper, learner, a } = world();
+  const hour = (h) => new Date(Date.now() + h * 3600000).toISOString();
+  const slots = [0, 1, 2].map((w) => ({
+    start: hour(24 + w * 168),
+    end: hour(25 + w * 168),
+  }));
+  // A book that the course includes, closed to learners until they join.
+  run(admin, {
+    action: "saveBook",
+    title: "Interactive reader",
+    url: "https://example.com/reader",
+    amount: 20,
+    status: "Published",
+  });
+  const book = s.rows.find((r) => r.kind === "book");
+  assert.throws(() =>
+    run(main, {
+      action: "planLive",
+      teacher: main.id,
+      title: "x",
+      program: "Arabic Language",
+      students: [],
+      slots,
+    }),
+  );
+  // A new live course with its teacher and one learner.
+  run(admin, {
+    action: "planLive",
+    teacher: helper.id,
+    title: "Live Arabic group",
+    program: "Arabic Language",
+    students: [learner.id],
+    slots,
+    url: "https://meet.google.com/abc-defg-hij",
+    name: "Live class",
+    books: [book.id],
+  });
+  const live = s.rows.find(
+    (r) => r.kind === "course" && r.title === "Live Arabic group",
+  );
+  assert.equal(live.teacher, helper.id);
+  const classes = s.rows.filter(
+    (r) => r.kind === "session" && r.course === live.id,
+  );
+  assert.equal(classes.length, 3);
+  assert.equal(classes.map((r) => r.title).sort()[0], "Live class 1");
+  assert.ok(
+    s.rows.some(
+      (r) =>
+        r.kind === "enrollment" &&
+        r.course === live.id &&
+        r.student === learner.id,
+    ),
+  );
+  // The learner reads the included book; the same times cannot be taken twice.
+  assert.equal(
+    view(s, learner).rows.find((r) => r.id === book.id).url,
+    "https://example.com/reader",
+  );
+  assert.throws(
+    () =>
+      run(admin, {
+        action: "planLive",
+        course: live.id,
+        teacher: helper.id,
+        students: [],
+        slots,
+      }),
+    /already/,
+  );
+  // A recorded course gets live classes: its teacher stays, the class teacher joins the team.
+  run(admin, {
+    action: "planLive",
+    course: a.id,
+    teacher: helper.id,
+    students: [],
+    slots: [{ start: hour(30), end: hour(31) }],
+  });
+  assert.equal(a.teacher, main.id);
+  assert.deepEqual(a.team, [helper.id]);
+});

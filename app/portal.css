@@ -4322,3 +4322,178 @@ table.attempts td {
 .sessions-table input {
   min-width: 180px;
 }
+/* Lesson editor tabs: whole words, readable size, scroll when narrow. */
+.tabs.lesson-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 2px;
+  scrollbar-width: thin;
+}
+.tabs.lesson-tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 16px;
+}
+
+/* ——— Header menus: notifications and account ——— */
+.dropdown-wrap {
+  position: relative;
+}
+.dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  inset-inline-end: 0;
+  z-index: 50;
+  width: 320px;
+  max-width: 88vw;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 18px 44px #20263c2b;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: top;
+  animation: drop-in 0.16s ease-out;
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dropdown header {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dropdown header.row {
+  flex-direction: row;
+}
+.dropdown header small {
+  color: var(--muted);
+}
+.dropdown > button,
+.dropdown > a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  padding: 10px;
+  text-align: start;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+.dropdown > button:hover,
+.dropdown > a:hover {
+  background: #f6f1ec;
+}
+.dropdown > button svg,
+.dropdown > a svg {
+  width: 18px;
+  color: #b4612d;
+}
+.dropdown > .danger,
+.dropdown > .danger svg {
+  color: #c0392b;
+}
+.alert-item {
+  flex-direction: column;
+  align-items: flex-start !important;
+  gap: 2px !important;
+}
+.alert-item.unread {
+  background: #fff7f1;
+}
+.alert-item.unread > span:first-child {
+  font-weight: 700;
+}
+.alert-item small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dropdown .see-all {
+  justify-content: center;
+  color: #b4612d !important;
+  font-weight: 700;
+}
+/* The page title box follows the reading direction. */
+.crumb:before {
+  left: auto;
+  inset-inline-start: 0;
+  border-radius: 0;
+  border-start-end-radius: 5px;
+  border-end-end-radius: 5px;
+}
+.crumb small {
+  border-left: 0;
+  padding-left: 0;
+  margin-left: 0;
+  border-inline-start: 1px solid #d9cfc6;
+  padding-inline-start: 16px;
+  margin-inline-start: 6px;
+  color: var(--muted);
+}
+.crumb button {
+  margin-left: 0;
+  margin-inline-start: auto;
+}
+.dropdown > button,
+.dropdown > a {
+  justify-content: flex-start;
+}
+/* Book type chips in the admin library */
+.type-chips {
+  gap: 8px;
+}
+.type-chips .chip {
+  border-radius: 999px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  background: white;
+}
+.type-chips .chip.on {
+  background: #b4612d;
+  border-color: #b4612d;
+  color: white;
+}
+/* Live course planner */
+.day-picks {
+  gap: 8px;
+}
+.day-picks .chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  user-select: none;
+}
+.day-picks .chip.on {
+  background: #b4612d;
+  border-color: #b4612d;
+  color: white;
+}
+.generated {
+  max-height: 320px;
+  overflow: auto;
+}
+.generated li {
+  flex-direction: row;
+  align-items: center;
+}

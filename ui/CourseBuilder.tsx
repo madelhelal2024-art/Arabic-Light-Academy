@@ -138,7 +138,7 @@ export function HtmlLesson({ file }: { file: string }) {
     </div>
   );
 }
-function LessonBody({ l, locked }: { l: Lesson; locked?: boolean }) {
+export function LessonBody({ l, locked }: { l: Lesson; locked?: boolean }) {
   const frame = embedUrl(l.url);
   const stop = locked
     ? { onContextMenu: (e: React.MouseEvent) => e.preventDefault() }
@@ -212,7 +212,12 @@ function LessonBody({ l, locked }: { l: Lesson; locked?: boolean }) {
           </a>
         )}
       {l.file && (l.mode === "File" || !locked) && l.mode !== "HTML" && (
-        <a className="button" href={"/api/files/" + l.file}>
+        <a
+          className="button"
+          href={"/api/files/" + l.file}
+          target="_blank"
+          rel="noreferrer"
+        >
           {l.mode === "File" ? tx("Download file") : tx("Open attachment")}
         </a>
       )}
@@ -412,7 +417,8 @@ function start(c: Row | null, me: string, admin: boolean): Info {
     subcategory: c?.subcategory || "",
     level: c?.level || levels[0],
     language: c?.language || languages[0],
-    mode: c?.mode || "Live",
+    // Recorded courses are studied at the learner's own pace by default.
+    mode: c?.mode || "Self-paced",
     teacher: c?.teacher || (admin ? "" : me),
     outcomes: lines(c?.goals),
     requirements: lines(c?.requirements),
@@ -474,7 +480,7 @@ export function readiness(info: Info, units: Unit[]) {
       1,
     ],
     ["At least one unit", units.length >= 1, true, 2],
-    ["At least 3 lessons", lessons.length >= 3, true, 2],
+    ["At least one lesson", lessons.length >= 1, true, 2],
     ["Course image", !!info.cover, true, 3],
     ["Preview video", !!info.video, false, 3],
     ["Pricing", !info.paid || Number(info.amount) > 0, true, 4],
@@ -1012,6 +1018,8 @@ export default function CourseBuilder({
     .slice(0, 60);
   const [unitWindow, openUnit] = useState<number | "new" | null>(null);
   const [picker, openPicker] = useState<number | null>(null);
+  // A lesson shown as learners see it, in a pop-up over the course.
+  const [previewing, showLesson] = useState<Lesson | null>(null);
   const [drawer, openDrawer] = useState<Open | null>(() => {
     const r = back.current;
     if (r?.unit == null || r.index == null) return null;
@@ -1593,12 +1601,9 @@ export default function CourseBuilder({
           </button>
         </div>
       </section>
-      {total.length < 3 && (
+      {total.length < 1 && (
         <p className="notice warn">
-          {tx(
-            "The course needs at least 3 lessons across all units to publish – you currently have",
-          )}{" "}
-          {total.length}
+          {tx("Add at least one lesson to publish the course.")}
         </p>
       )}
       {architect && (
@@ -1794,6 +1799,15 @@ export default function CourseBuilder({
                         {l.status === "Draft" ? " · " + tx("Hidden") : ""}
                         {l.required ? " · " + tx("Required") : ""}
                       </small>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon"
+                      title={tx("Preview lesson")}
+                      aria-label={tx("Preview lesson")}
+                      onClick={() => showLesson(l)}
+                    >
+                      <Eye />
                     </button>
                     <button
                       type="button"
@@ -2570,11 +2584,6 @@ export default function CourseBuilder({
               "Complete the required items in the checklist before publishing.",
             )}
       </p>
-      {admin && !info.teacher && (
-        <p className="notice warn">
-          {tx("Choose the course instructor in Settings before publishing.")}
-        </p>
-      )}
       {admin && c && (
         <section className="box stack">
           <h3>{t("Course roster")}</h3>
@@ -2820,11 +2829,7 @@ export default function CourseBuilder({
                 <button
                   type="button"
                   className="primary"
-                  disabled={
-                    busy ||
-                    (!published && !ready.ready) ||
-                    (admin && !info.teacher)
-                  }
+                  disabled={busy || (!published && !ready.ready)}
                   onClick={() => submit("Published")}
                 >
                   <Send /> {tx(finish)}
@@ -2950,6 +2955,16 @@ export default function CourseBuilder({
             });
           }}
         />
+      )}
+      {previewing && (
+        <Modal
+          title={tx("Preview") + " · " + (previewing.title || tx("New lesson"))}
+          onClose={() => showLesson(null)}
+        >
+          <div className="lesson-preview">
+            <LessonBody l={previewing} />
+          </div>
+        </Modal>
       )}
       {library && (
         <Modal title={tx("Media library")} onClose={() => openLibrary(false)}>
