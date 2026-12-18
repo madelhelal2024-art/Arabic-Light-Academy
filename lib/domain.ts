@@ -34,6 +34,17 @@ export type Row = {
   bank?: string;
   // Bundles and learning paths: banner image, sales cap.
   banner?: string;
+  // Co-instructors, the main teacher's share of sales, earnings, payouts
+  // and affiliate links.
+  team?: string[];
+  share?: number;
+  amountShare?: number;
+  link?: string;
+  clicks?: number;
+  conversions?: number;
+  rate?: number;
+  lines?: { id: string; amount: number }[];
+  affiliate?: string;
   // Discussions, reviews and FAQ.
   replies?: Reply[];
   rating?: number;
@@ -288,7 +299,7 @@ function active(s: State, u: User, c?: string) {
   return (
     !!course &&
     (u.role === "teacher"
-      ? course.teacher === u.id
+      ? course.teacher === u.id || !!course.team?.includes(u.id)
       : s.rows.some(
           (r) =>
             r.kind === "enrollment" &&
@@ -309,6 +320,20 @@ export function enrolled(s: State, c?: string, id?: string) {
 }
 // A bundle or learning path on sale now: published, inside its dates, and
 // under its sales cap.
+// The smallest payout a teacher can ask for, in the earning's currency.
+export const payoutMinimum = 50;
+// What a teacher can still withdraw in one currency: available earnings less
+// requests that are not rejected or cancelled.
+export function available(s: State, teacher: string, currency: string) {
+  let n = 0;
+  for (const r of s.rows) {
+    if (r.teacher !== teacher || (r.currency || "USD") !== currency) continue;
+    if (r.kind === "earning" && r.status === "Available") n += r.amount || 0;
+    if (r.kind === "payout" && !["Rejected", "Cancelled"].includes(r.status))
+      n -= r.amount || 0;
+  }
+  return Math.round(n * 100) / 100;
+}
 export type Reply = { id: string; author: string; body: string; at: string };
 export const faqCategories = [
   "General",
@@ -482,7 +507,9 @@ export function historyScope(
   if (u.role === "teacher")
     return {
       courses: s.rows
-        .filter((r) => course(r) && r.teacher === u.id)
+        .filter(
+          (r) => course(r) && (r.teacher === u.id || !!r.team?.includes(u.id)),
+        )
         .map((r) => r.id),
       learners: null,
     };
@@ -577,6 +604,9 @@ export function view(s: State, u: User) {
         ].includes(r.kind)
       )
         return r.student === u.id || r.author === u.id;
+      if (r.kind === "earning" || r.kind === "payout")
+        return r.teacher === u.id;
+      if (r.kind === "affiliate" || r.kind === "commission") return false;
       // Archived totals: own, and for teachers those of people they teach.
       if (r.kind === "tally")
         return r.ref === u.id || (teacher && peers.has(r.ref!));
@@ -1469,6 +1499,132 @@ export function operate(s: State, u: User, p: any) {
       if (c && !enrolled(s, c.id, u.id))
         add("enrollment", c.title, "Active", { student: u.id, course: c.id });
     }
+    return;
+  }
+  if (p.action === "saveTeam") {
+    // The teaching team of a course: co-instructors teach it like the main
+    // teacher; the main teacher earns a share of its sales.
+    check(admin);
+    const c = find(p.course, "course");
+    check(
+      Array.isArray(p.team) && p.team.length <= 10,
+      "Choose up to 10 co-instructors",
+      400,
+    );
+    const team = [...new Set(p.team as unknown[])].map((id) => {
+      const t = s.users.find(
+        (x) => x.id === id && x.role === "teacher" && x.enabled,
+      );
+      check(t, "Choose active teachers", 400);
+      return t!.id;
+    });
+    check(
+      !team.includes(c.teacher!),
+      "The main teacher is already on the team",
+      400,
+    );
+    const share = p.share == null || p.share === "" ? 0 : num(p.share, 100, 0);
+    patch(c, { team, share });
+    for (const id of team.filter((x) => !(c.team || []).includes(x)))
+      notify(id, "You were added to a course · " + c.title);
+    return;
+  }
+  if (p.action === "requestPayout") {
+    // A teacher asks to be paid part of their available earnings.
+    check(teacher, "Access denied", 403);
+    const currency = choice(p.currency || "USD", currencies);
+    const left = available(s, u.id, currency);
+    const amount = num(p.amount, 1000000, 0.01);
+    check(
+      amount >= payoutMinimum,
+      "The minimum payout is " + payoutMinimum + " " + currency,
+      400,
+    );
+    check(
+      amount <= left + 1e-9,
+      "The amount is more than your available balance",
+      400,
+    );
+    add("payout", "Payout · " + amount + " " + currency, "Pending", {
+      teacher: u.id,
+      amount,
+      currency,
+      body: str(p.body, 500),
+    });
+    for (const a of s.users.filter((x) => x.role === "admin" && x.enabled))
+      notify(a.id, "Payout request · " + u.name, amount + " " + currency);
+    return;
+  }
+  if (p.action === "payoutStatus") {
+    const r = find(p.id, "payout");
+    const status = choice(p.status, [
+      "Approved",
+      "Processing",
+      "Completed",
+      "Rejected",
+      "Cancelled",
+    ]);
+    // Teachers may cancel their own pending request; the rest is for admins.
+    check(
+      admin ||
+        (r.teacher === u.id &&
+          status === "Cancelled" &&
+          r.status === "Pending"),
+      "Access denied",
+      403,
+    );
+    check(
+      !["Completed", "Rejected", "Cancelled"].includes(r.status),
+      "This request is closed",
+      409,
+    );
+    patch(r, { status, body: p.body != null ? str(p.body, 500) : r.body });
+    notify(
+      r.teacher!,
+      "Payout request · " + status,
+      r.amount + " " + r.currency,
+    );
+    return;
+  }
+  if (p.action === "saveAffiliate") {
+    check(admin);
+    const old = p.id ? find(p.id, "affiliate") : undefined;
+    const code = str(p.code, 40, true)
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "");
+    check(code.length >= 3, "The code needs 3 or more letters or digits", 400);
+    check(
+      !s.rows.some(
+        (r) => r.kind === "affiliate" && r.code === code && r.id !== old?.id,
+      ),
+      "This code is already used",
+      409,
+    );
+    const course = p.course ? find(p.course, "course").id : undefined;
+    const fields = {
+      title: str(p.title, 120, true),
+      email: p.email ? mail(p.email) : undefined,
+      code,
+      course,
+      rate: num(p.rate ?? 10, 90, 0),
+      status: choice(p.status || "Enabled", ["Enabled", "Disabled"]),
+      body: str(p.body, 500),
+    };
+    if (old) patch(old, fields);
+    else
+      add("affiliate", fields.title, fields.status, {
+        ...fields,
+        clicks: 0,
+        conversions: 0,
+      });
+    return;
+  }
+  if (p.action === "commissionStatus") {
+    check(admin);
+    const r = find(p.id, "commission");
+    patch(r, {
+      status: choice(p.status, ["Pending", "Approved", "Paid", "Rejected"]),
+    });
     return;
   }
   if (p.action === "discuss") {

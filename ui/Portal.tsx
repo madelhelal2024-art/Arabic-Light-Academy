@@ -61,6 +61,7 @@ import QuestionBank from "./QuestionBank";
 import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
 import { OffersManager } from "./OfferAdmin";
 import { Discussions, Reviews, Faq } from "./Community";
+import { TeamManager, Earnings, Payouts, Affiliates } from "./Finance";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -113,6 +114,7 @@ const nav: Record<Role, Section[]> = {
         "Published courses",
         "Drafts",
         "Units and lessons",
+        "Co-instructors",
         "Bundles",
         "Learning paths",
         "Resources",
@@ -149,7 +151,16 @@ const nav: Record<Role, Section[]> = {
     [
       "Finance & Commerce",
       Wallet,
-      ["Subscriptions", "Payments", "Books", "Coupons", "Orders"],
+      [
+        "Subscriptions",
+        "Payments",
+        "Books",
+        "Coupons",
+        "Orders",
+        "Earnings",
+        "Payout requests",
+        "Affiliate links",
+      ],
     ],
     ["Reports & Analytics", BarChart3, ["Reports", "Audit log"]],
     ["Platform Settings", Settings, ["Roles & Permissions", "Settings"]],
@@ -161,6 +172,7 @@ const nav: Record<Role, Section[]> = {
       ["Courses", "Curriculum", "Resources", "Teaching Studio"],
     ],
     ["Live Sessions", CalendarDays, ["Class schedule", "Attendance"]],
+    ["My earnings", Wallet, ["Earnings"]],
     [
       "Students & Progress",
       Users,
@@ -2425,6 +2437,38 @@ export default function Portal({
               </div>
             ) : page === "Books" && admin ? (
               <BooksAdmin rows={rows} busy={busy} send={send} />
+            ) : page === "Co-instructors" && admin ? (
+              <TeamManager
+                rows={rows}
+                users={users}
+                me={me}
+                busy={busy}
+                send={send}
+              />
+            ) : page === "Earnings" && (admin || teacher) ? (
+              <Earnings
+                rows={rows}
+                users={users}
+                me={me}
+                busy={busy}
+                send={send}
+              />
+            ) : page === "Payout requests" && admin ? (
+              <Payouts
+                rows={rows}
+                users={users}
+                me={me}
+                busy={busy}
+                send={send}
+              />
+            ) : page === "Affiliate links" && admin ? (
+              <Affiliates
+                rows={rows}
+                users={users}
+                me={me}
+                busy={busy}
+                send={send}
+              />
             ) : page === "Discussions" || page === "Lesson comments" ? (
               <Discussions
                 key={page}

@@ -99,7 +99,8 @@ export async function POST(req: NextRequest) {
       q = quote(s, u, p.items, p.code);
     }
     check(u.enabled, "Sign in again", 401);
-    const order = placeOrder(s, u, q);
+    // A visitor who came through a referral link keeps its code for 30 days.
+    const order = placeOrder(s, u, q, req.cookies.get("ala_ref")?.value);
     let url = "";
     if (q.total === 0) fulfil(s, order, "Free");
     else if (xpayReady()) {

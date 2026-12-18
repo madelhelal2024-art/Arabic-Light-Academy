@@ -2259,3 +2259,120 @@ test("Community: discussions, reviews with moderation and FAQ on the course page
   );
   for (const p of [learner, teacher, visitor]) await p.close();
 });
+
+test("Finance: co-instructors, teacher earnings and payouts, affiliate link sales", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.role === "teacher").id;
+  // A second teacher to join the course team.
+  await act(page, {
+    action: "account",
+    role: "teacher",
+    name: "Helper Teacher",
+    email: "helper.teacher@academy.test",
+    password: "helper-password-123",
+  });
+  await act(page, {
+    action: "buildCourse",
+    title: "Paid finance course",
+    summary: "Sold with a referral.",
+    program: "Arabic Language",
+    level: "Beginner",
+    mode: "Hybrid",
+    teacher: teacherId,
+    amount: "120",
+    status: "Published",
+    goals: "One\nTwo\nThree",
+    units: [
+      {
+        title: "Unit",
+        lessons: [
+          { title: "Lesson", mode: "Text", status: "Published", body: "Text" },
+        ],
+      },
+    ],
+  });
+  const rows = (await (await page.request.get("/api/academy")).json()).rows;
+  const course = rows.find(
+    (r: any) => r.kind === "course" && r.title === "Paid finance course",
+  );
+
+  // Team: the helper joins and the main teacher earns half of each sale.
+  await page.reload();
+  await openPage(page, "Co-instructors");
+  const card = page.locator(".quiz-card", { hasText: "Paid finance course" });
+  await card.getByRole("button", { name: "Manage team" }).click();
+  const team = page.locator(".team-editor");
+  await team.getByLabel("Helper Teacher").check();
+  await team.getByLabel("Main teacher's share of sales (%)").fill("50");
+  await team.getByRole("button", { name: "Save team" }).click();
+  await expect(
+    page.locator(".quiz-card", { hasText: "Paid finance course" }),
+  ).toContainText("Helper Teacher");
+
+  // Affiliate link for this course.
+  await openPage(page, "Affiliate links");
+  await page.getByRole("button", { name: "New link" }).click();
+  const form = page.locator(".affiliate-form");
+  await form.getByLabel("Partner name").fill("Partner Sara");
+  await form.getByLabel("Link code").fill("sara10");
+  await form.getByLabel("Course").selectOption(course.id);
+  await form.getByLabel("Commission (%)").fill("10");
+  await form.getByRole("button", { name: "Save link" }).click();
+  await expect(page.locator("table.affiliates")).toContainText("/go/SARA10");
+
+  // A learner follows the link and buys the course.
+  const learner = await browser.newPage();
+  await sign(learner, "student");
+  await learner.goto("/go/sara10");
+  await expect(learner).toHaveURL(new RegExp("/courses/" + course.id));
+  await learner.waitForLoadState("networkidle");
+  await learner.locator("[data-add]").click();
+  await learner.goto("/bookstore/cart");
+  await expect(learner.locator("#totals")).toContainText("120 USD");
+  await learner.locator("#pay").click();
+  await expect(learner).toHaveURL(/bookstore\/order\//);
+  const order = learner.url().match(/order\/([0-9a-f-]{36})/)![1];
+  await act(page, { action: "status", id: order, status: "Approved" });
+
+  await page.reload();
+  await openPage(page, "Affiliate links");
+  const linkRow = page.locator("table.affiliates tr", { hasText: "SARA10" });
+  await expect(linkRow).toContainText("Partner Sara");
+  await expect(linkRow.locator("td").nth(4)).toHaveText("1");
+  await expect(linkRow.locator("td").nth(5)).toHaveText("1");
+  await expect(page.locator("table.commissions")).toContainText("12.00 USD");
+
+  // The main teacher sees 60 USD and asks for 50.
+  const teacher = await browser.newPage();
+  await sign(teacher, "teacher");
+  await openPage(teacher, "Earnings");
+  await expect(teacher.locator(".earnings")).toContainText("60.00 USD");
+  await teacher.locator(".payout-form").getByLabel("Amount").fill("50");
+  await teacher.getByRole("button", { name: "Send request" }).click();
+  await expect(teacher.locator("table.payouts")).toContainText("50.00 USD");
+
+  await page.reload();
+  await openPage(page, "Payout requests");
+  const req = page.locator("table.payouts tr", { hasText: "50.00 USD" });
+  await req.getByRole("button", { name: "Approve" }).click();
+  await req.getByRole("button", { name: "Mark paid" }).click();
+  await expect(req).toContainText("Completed");
+
+  // The helper teaches the course now.
+  const helper = await browser.newPage();
+  await helper.goto("/login");
+  await helper.evaluate(() => localStorage.setItem("ala-lms-lang", "en"));
+  await helper.locator('[name="email"]').fill("helper.teacher@academy.test");
+  await helper.locator('[name="password"]').fill("helper-password-123");
+  await helper.locator("button.primary").click();
+  await expect(helper).toHaveURL(/\/lms\/teacher/);
+  const mine = await (await helper.request.get("/api/academy")).json();
+  expect(
+    mine.rows.some((r: any) => r.kind === "course" && r.id === course.id),
+  ).toBe(true);
+  for (const p of [learner, teacher, helper]) await p.close();
+});

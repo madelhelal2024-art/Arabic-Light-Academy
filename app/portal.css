@@ -4195,3 +4195,5 @@ table.attempts td {
     margin-inline-start: 10px;
   }
 }
+.team-editor fieldset label { font-weight: 500; }
+.affiliates code { background: #f4f1ee; padding: 2px 6px; border-radius: 6px; }

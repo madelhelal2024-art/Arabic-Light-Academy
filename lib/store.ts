@@ -172,7 +172,7 @@ export function quote(
   };
 }
 // A pending order for what the buyer is about to pay.
-export function placeOrder(s: State, buyer: User, q: Quote) {
+export function placeOrder(s: State, buyer: User, q: Quote, referral?: string) {
   check(
     buyer.role === "student" || buyer.role === "parent",
     "Sign in with a learner or parent account to buy.",
@@ -200,6 +200,9 @@ export function placeOrder(s: State, buyer: User, q: Quote) {
       discount: q.discount || undefined,
       coupon: q.coupon?.id,
       mode: "Store",
+      // Each line's price, to share sales with teachers after a discount.
+      lines: q.lines.map((l) => ({ id: l.book.id, amount: l.amount })),
+      affiliate: referralFor(s, referral, q),
     },
   );
   s.rows.unshift(order);
@@ -252,6 +255,7 @@ export function fulfil(s: State, order: Row, via: string) {
         }),
       );
   }
+  shareSale(s, order);
   s.rows.unshift(
     record(
       "notice",
@@ -341,4 +345,79 @@ export function cleanCoupon(p: any) {
     end,
     status: p.status === "Disabled" ? "Disabled" : "Active",
   };
+}
+
+// The referral code to credit on an order: an enabled link whose course, if
+// it names one, is in the cart.
+export function referralFor(s: State, code: unknown, q: Quote) {
+  const c = String(code ?? "")
+    .trim()
+    .toUpperCase();
+  if (!c || !q.total) return undefined;
+  const link = s.rows.find(
+    (r) => r.kind === "affiliate" && r.code === c && r.status === "Enabled",
+  );
+  if (!link) return undefined;
+  const ids = q.lines.flatMap((l) => [l.book.id, ...(l.book.items || [])]);
+  return !link.course || ids.includes(link.course) ? link.code : undefined;
+}
+// After payment: each course's main teacher earns their share of what was
+// paid for it (a bundle's price is split by its courses' prices), and the
+// referring affiliate earns their commission. Amounts keep the order's
+// currency and are rounded to cents.
+function shareSale(s: State, order: Row) {
+  const lines = order.lines || [];
+  const listed = lines.reduce((n, l) => n + l.amount, 0);
+  const paid = order.amount || 0;
+  const factor = listed ? paid / listed : 0;
+  const currency = order.currency || "USD";
+  const credit = (course: Row, amount: number) => {
+    const share = course.share || 0;
+    if (!course.teacher || !share || amount <= 0) return;
+    s.rows.unshift(
+      record("earning", course.title, "Available", order.author, {
+        ref: order.id,
+        course: course.id,
+        teacher: course.teacher,
+        amount: cents((amount * share) / 100),
+        amountShare: share,
+        currency,
+        student: order.student,
+      }),
+    );
+  };
+  for (const line of lines) {
+    const item = s.rows.find((r) => r.id === line.id);
+    if (!item) continue;
+    const value = line.amount * factor;
+    if (item.kind === "course") credit(item, value);
+    if (item.kind === "bundle") {
+      const courses = (item.items || [])
+        .map((id) => s.rows.find((r) => r.kind === "course" && r.id === id))
+        .filter(Boolean) as Row[];
+      const total = courses.reduce((n, c) => n + priceOf(c), 0);
+      for (const c of courses)
+        credit(
+          c,
+          total ? (value * priceOf(c)) / total : value / courses.length,
+        );
+    }
+  }
+  const link = order.affiliate
+    ? s.rows.find((r) => r.kind === "affiliate" && r.code === order.affiliate)
+    : undefined;
+  if (link && paid > 0) {
+    link.conversions = (link.conversions || 0) + 1;
+    link.updated = new Date().toISOString();
+    s.rows.unshift(
+      record("commission", link.title, "Pending", order.author, {
+        ref: order.id,
+        link: link.id,
+        amount: cents((paid * (link.rate || 0)) / 100),
+        amountShare: link.rate,
+        currency,
+        student: order.student,
+      }),
+    );
+  }
 }
