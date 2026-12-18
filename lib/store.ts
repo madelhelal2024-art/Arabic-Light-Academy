@@ -6,6 +6,7 @@ import {
   str,
   record,
   enrolled,
+  bundleOpen,
   currencies,
   type Row,
   type State,
@@ -97,21 +98,30 @@ export function quote(
   const unique = [...new Set(ids as string[])];
   const lines = unique.map((id) => {
     // A cart holds books and paid courses; a course line enrols the buyer.
+    // Bundles and learning paths enrol the buyer in each of their courses.
     const book = s.rows.find(
       (r) =>
-        (r.kind === "book" || r.kind === "course") &&
+        (r.kind === "book" || r.kind === "course" || r.kind === "bundle") &&
         r.id === id &&
         r.status === "Published",
     );
-    check(book, "An item in your cart is no longer available.", 409);
+    check(
+      book && (book.kind !== "bundle" || bundleOpen(s, book)),
+      "An item in your cart is no longer available.",
+      409,
+    );
     check(
       !buyer ||
         (book.kind === "course"
           ? !enrolled(s, book.id, buyer.id)
-          : !owns(s, buyer.id, book.id)),
+          : book.kind === "bundle"
+            ? !(book.items || []).every((c) => enrolled(s, c, buyer.id))
+            : !owns(s, buyer.id, book.id)),
       book.kind === "course"
         ? "You are already enrolled in «" + book.title + "»."
-        : "You already own «" + book.title + "».",
+        : book.kind === "bundle"
+          ? "You are already enrolled in every course of «" + book.title + "»."
+          : "You already own «" + book.title + "».",
       409,
     );
     return { book, amount: priceOf(book) };
@@ -127,7 +137,10 @@ export function quote(
       409,
     );
     check(
-      !buyer || !inside.length || !inside.every((id) => owns(s, buyer.id, id)),
+      !buyer ||
+        !inside.length ||
+        l.book.kind === "bundle" ||
+        !inside.every((id) => owns(s, buyer.id, id)),
       "You already own every book in «" + l.book.title + "».",
       409,
     );

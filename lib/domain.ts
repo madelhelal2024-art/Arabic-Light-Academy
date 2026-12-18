@@ -32,6 +32,9 @@ export type Row = {
   ref?: string;
   // A quiz built from a question bank keeps the bank it came from.
   bank?: string;
+  // Bundles and learning paths: banner image, sales cap.
+  banner?: string;
+  maxSales?: number;
   body?: string;
   url?: string;
   start?: string;
@@ -297,6 +300,23 @@ export function enrolled(s: State, c?: string, id?: string) {
       r.student === id &&
       r.status === "Active",
   );
+}
+// A bundle or learning path on sale now: published, inside its dates, and
+// under its sales cap.
+export function bundleOpen(s: State, b: Row, now = Date.now()) {
+  if (b.kind !== "bundle" || b.status !== "Published") return false;
+  if (b.start && Date.parse(b.start) > now) return false;
+  if (b.end && Date.parse(b.end) <= now) return false;
+  if (b.maxSales) {
+    const sold = s.rows.filter(
+      (r) =>
+        r.kind === "order" &&
+        r.status === "Approved" &&
+        (r.ref === b.id || r.items?.includes(b.id)),
+    ).length;
+    if (sold >= b.maxSales) return false;
+  }
+  return true;
 }
 export function entitled(s: State, id: string, b: Row) {
   return (
@@ -1328,6 +1348,101 @@ export function operate(s: State, u: User, p: any) {
       student: u.id,
       mode: type,
     });
+    return;
+  }
+  if (p.action === "saveBundle") {
+    // Bundles sell two or more courses together; learning paths order
+    // courses into one journey. Buying either enrols in every course.
+    check(admin);
+    const old = p.id ? find(p.id, "bundle") : undefined;
+    const mode = choice(p.mode || old?.mode || "Bundle", ["Bundle", "Path"]);
+    check(
+      Array.isArray(p.items) && p.items.length <= 20,
+      "Choose up to 20 courses",
+      400,
+    );
+    const items: string[] = [...new Set(p.items as unknown[])].map(
+      (id) => find(String(id), "course").id,
+    );
+    check(
+      items.length >= (mode === "Bundle" ? 2 : 1),
+      mode === "Bundle"
+        ? "Select at least 2 courses to create a bundle."
+        : "Select at least one course.",
+      400,
+    );
+    const image = (id: unknown) => {
+      const f = find(String(id), "file");
+      check(/^image\//.test(f.mode || ""), "Choose an image", 400);
+      return f.id;
+    };
+    const paid = p.amount != null && p.amount !== "" && Number(p.amount) > 0;
+    const amount = paid ? num(p.amount, 100000, 0.01) : 0;
+    const salePrice =
+      paid && p.salePrice != null && p.salePrice !== ""
+        ? num(p.salePrice, 100000, 0)
+        : undefined;
+    check(
+      salePrice == null || salePrice < amount,
+      "The sale price must be lower than the full price.",
+      400,
+    );
+    const start = p.start ? date(p.start) : undefined;
+    const end = p.end ? date(p.end) : undefined;
+    check(
+      !start || !end || Date.parse(end) > Date.parse(start),
+      "The end date must come after the start date.",
+      400,
+    );
+    const fields = {
+      title: str(p.title, 300, true),
+      summary: str(p.summary, 500, true),
+      rich: p.rich ? rich(p.rich).html : "",
+      mode,
+      items,
+      level:
+        mode === "Path" && p.level
+          ? choice(p.level, [
+              "Beginner",
+              "Intermediate",
+              "Advanced",
+              "All levels",
+            ])
+          : undefined,
+      cover: p.cover ? image(p.cover) : "",
+      banner: p.banner ? image(p.banner) : "",
+      amount,
+      currency: choice(p.currency || "USD", currencies),
+      salePrice,
+      start,
+      end,
+      maxSales:
+        p.maxSales == null || p.maxSales === ""
+          ? undefined
+          : num(p.maxSales, 100000, 1),
+      position:
+        p.position == null || p.position === ""
+          ? undefined
+          : num(p.position, 999, 0),
+      status: choice(p.status || "Draft", ["Published", "Draft"]),
+    };
+    if (old) patch(old, fields);
+    else add("bundle", fields.title, fields.status, fields);
+    return;
+  }
+  if (p.action === "joinBundle") {
+    // A learner joins a free bundle or learning path: every course opens.
+    check(u.role === "student", "Sign in with a learner account to join.", 403);
+    const b = find(p.bundle, "bundle");
+    check(bundleOpen(s, b), "This offer is not available now.", 409);
+    check(!b.amount, "This offer is paid. Add it to your cart.", 409);
+    for (const id of b.items || []) {
+      const c = s.rows.find(
+        (x) => x.kind === "course" && x.id === id && x.status === "Published",
+      );
+      if (c && !enrolled(s, c.id, u.id))
+        add("enrollment", c.title, "Active", { student: u.id, course: c.id });
+    }
     return;
   }
   if (p.action === "joinCourse") {

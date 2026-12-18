@@ -1642,6 +1642,35 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
   const visitor = await browser.newPage({ baseURL: base });
   await visitor.goto("/ar/courses");
   await expect(visitor.locator("#nav")).toContainText("الدورات");
+  // The header follows the original site: categories, then the main pages.
+  const nav = visitor.locator("#nav");
+  await expect(nav.locator(":scope > a")).toHaveText([
+    "الرئيسية",
+    "من نحن",
+    "الدورات",
+    "المكتبة",
+    "المدونة",
+    "الأسعار",
+    "تواصل معنا",
+  ]);
+  await expect(nav.locator(":scope > details > summary")).toHaveText([
+    /التصنيفات/,
+    /البرامج/,
+  ]);
+  // Programs open a dropdown of the academy's programs.
+  await nav.locator(".programs-menu summary").click();
+  await expect(nav.locator(".programs-menu a")).toHaveText([
+    "كل البرامج",
+    "اللغة العربية",
+    "الدراسات الإسلامية",
+    "عربية القرآن",
+    "القرآن والتجويد",
+  ]);
+  await nav.locator(".programs-menu summary").click();
+  await nav.locator(".cats:not(.programs-menu) summary").click();
+  await nav.locator(".cats:not(.programs-menu) a").first().click();
+  await expect(visitor).toHaveURL(/courses\?category=/);
+  await expect(visitor.locator("#store-series")).toHaveValue("Arabic Language");
   await expect(
     visitor.locator(".course-pub", { hasText: "Catalogue free course" }),
   ).toContainText("مجانية");
@@ -1929,5 +1958,129 @@ test("Exams: a bank per lesson exam, proctoring, retakes and the level total out
     .selectOption({ label: "Level one exams" })
     .catch(() => {});
   await expect(page.locator(".level-results")).toContainText("40 / 100");
+  await learner.close();
+});
+
+test("Bundles and learning paths: admin builds them, learners buy or join and are enrolled", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const staff = (await (await page.request.get("/api/academy")).json()).users;
+  const teacher = staff.find((u: any) => u.role === "teacher").id;
+  const course = (title: string, amount: string) =>
+    act(page, {
+      action: "buildCourse",
+      title,
+      summary: "Offer course summary.",
+      program: "Arabic Language",
+      level: "Beginner",
+      mode: "Hybrid",
+      teacher,
+      amount,
+      status: "Published",
+      goals: "One\nTwo\nThree",
+      units: [
+        {
+          title: "Unit",
+          lessons: [
+            {
+              title: "Lesson",
+              mode: "Text",
+              status: "Published",
+              body: "Text",
+            },
+          ],
+        },
+      ],
+    });
+  await course("Offer course A", "30");
+  await course("Offer course B", "30");
+  await course("Offer course C", "");
+  const rows = (await (await page.request.get("/api/academy")).json()).rows;
+  const id = (t: string) =>
+    rows.find((r: any) => r.kind === "course" && r.title === t).id;
+
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Learning Content", exact: true })
+    .click();
+  await page.locator("nav").getByText("Bundles", { exact: true }).click();
+  await page.getByRole("button", { name: "Create a bundle" }).click();
+  await page.getByLabel("Bundle name").fill("Two levels bundle");
+  await page.getByLabel("Short description").fill("Both paid levels together");
+  await page
+    .locator(".offer-pick label", { hasText: "Offer course A" })
+    .locator("input")
+    .check();
+  await page
+    .locator(".offer-pick label", { hasText: "Offer course B" })
+    .locator("input")
+    .check();
+  await expect(page.locator(".offer-order li")).toHaveCount(2);
+  await expect(page.locator(".notice.teal")).toContainText("60 USD");
+  await page.getByLabel("Original price").fill("60");
+  await page.getByLabel("Price after discount").fill("45");
+  await page.getByLabel("Activate bundle").check();
+  await page.getByRole("button", { name: "Save bundle" }).click();
+  const card = page.locator(".offer-card", { hasText: "Two levels bundle" });
+  await expect(card).toContainText("45 USD");
+  await expect(card).toContainText("Learners save 15 USD");
+
+  await page
+    .locator("nav")
+    .getByText("Learning paths", { exact: true })
+    .click();
+  await page.getByRole("button", { name: "Create a learning path" }).click();
+  await page.getByLabel("Path name").fill("Starter path");
+  await page.getByLabel("Short description").fill("Free start");
+  await page.locator(".offer-editor select[required]").selectOption("Beginner");
+  await page
+    .locator(".offer-pick label", { hasText: "Offer course C" })
+    .locator("input")
+    .check();
+  await page
+    .locator(".offer-pick label", { hasText: "Offer course A" })
+    .locator("input")
+    .check();
+  // Course C first, then A; move A up.
+  await page.locator(".offer-order li").nth(1).getByLabel("Move up").click();
+  await expect(page.locator(".offer-order li").first()).toContainText(
+    "Offer course A",
+  );
+  await page.getByLabel("Free path").check();
+  await page.getByLabel("Publish path").check();
+  await page.getByRole("button", { name: "Save path" }).click();
+  await expect(
+    page.locator(".offer-card", { hasText: "Starter path" }),
+  ).toContainText("Free");
+
+  const learner = await browser.newPage();
+  await sign(learner, "student");
+  await learner.goto("/courses");
+  const bundle = learner.locator(".offer-pub", {
+    hasText: "Two levels bundle",
+  });
+  await expect(bundle).toContainText("You save 15 USD");
+  await bundle.locator("[data-add]").click();
+  await learner.goto("/bookstore/cart");
+  await expect(learner.locator("#totals")).toContainText("45 USD");
+  await learner.locator("#pay").click();
+  await expect(learner).toHaveURL(/bookstore\/order\//);
+  const order = learner.url().match(/order\/([0-9a-f-]{36})/)![1];
+  await act(page, { action: "status", id: order, status: "Approved" });
+  let mine = await (await learner.request.get("/api/academy")).json();
+  const has = (c: string) =>
+    mine.rows.some((r: any) => r.kind === "enrollment" && r.course === id(c));
+  expect(has("Offer course A") && has("Offer course B")).toBe(true);
+  // The free path enrols in its remaining course in one click.
+  await learner.goto("/courses");
+  await learner
+    .locator(".offer-pub", { hasText: "Starter path" })
+    .locator("[data-join]")
+    .click();
+  await expect(learner).toHaveURL(/\/lms/);
+  mine = await (await learner.request.get("/api/academy")).json();
+  expect(has("Offer course C")).toBe(true);
   await learner.close();
 });

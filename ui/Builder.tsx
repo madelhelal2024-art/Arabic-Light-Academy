@@ -35,6 +35,7 @@ import {
   type Page,
   type Locale,
   type Style,
+  siteMenu,
 } from "../lib/site";
 import type { Row } from "../lib/domain";
 import { api } from "./api";
@@ -105,7 +106,8 @@ export default function Builder({ rows, update, posts }: Props) {
   }, [width, !!p, full]);
   function open(k: string, newPage?: Page) {
     let row = latest(k);
-    set(newPage || row?.page || initialPage(k));
+    const opened = newPage || row?.page || initialPage(k);
+    set({ ...opened, menu: siteMenu(opened) });
     if (innerWidth < 760) resize(390);
     select(0);
     version(row?.id || "");

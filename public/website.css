@@ -736,3 +736,71 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
 .ala-steps .card .btn {
   margin-top: auto;
 }
+/* Bundles and learning paths in the course catalogue */
+.offers-pub {
+  margin: 8px 0 28px;
+}
+.offers-pub > h2 {
+  margin: 0 0 14px;
+}
+.offer-pub {
+  border-color: #e9c9a8;
+}
+.offer-list {
+  margin: 0 0 8px;
+  padding-inline-start: 20px;
+  font-size: 14px;
+}
+.offer-pub .save {
+  color: #11804f;
+  font-weight: 600;
+}
+
+/* Categories menu in the header */
+.links .cats {
+  position: relative;
+}
+.links .cats summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 8px 12px;
+  border-radius: 999px;
+}
+.links .cats summary::-webkit-details-marker {
+  display: none;
+}
+.links .cats summary::before {
+  content: "▦ ";
+}
+.links .cats > div {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 230px;
+  background: #fff;
+  border: 1px solid #eadfd4;
+  border-radius: 14px;
+  box-shadow: 0 12px 34px #20263c22;
+  padding: 8px;
+  display: grid;
+}
+.links .cats > div a {
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+@media (max-width: 900px) {
+  .links .cats > div {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+/* Programs dropdown: the summary reads like the other menu links */
+.links .programs-menu summary::before {
+  content: "";
+}
+.links .programs-menu summary::after {
+  content: " ▾";
+  font-size: 0.8em;
+}

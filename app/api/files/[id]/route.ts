@@ -25,7 +25,13 @@ export async function GET(
             JSON.stringify(r.page).includes("/api/files/" + id)) ||
           (r.kind === "book" &&
             r.status === "Published" &&
-            (r.cover === id || r.previews?.includes(id))),
+            (r.cover === id || r.previews?.includes(id))) ||
+          // Covers of published courses, bundles and learning paths show
+          // in the public catalogue.
+          (r.kind === "course" && r.status === "Published" && r.file === id) ||
+          (r.kind === "bundle" &&
+            r.status === "Published" &&
+            (r.cover === id || r.banner === id)),
       );
     check(
       isPublished ||

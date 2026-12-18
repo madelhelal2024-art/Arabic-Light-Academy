@@ -58,6 +58,7 @@ import {
 } from "./QuizAdmin";
 import QuestionBank from "./QuestionBank";
 import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
+import { OffersManager } from "./OfferAdmin";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -110,6 +111,8 @@ const nav: Record<Role, Section[]> = {
         "Published courses",
         "Drafts",
         "Units and lessons",
+        "Bundles",
+        "Learning paths",
         "Resources",
         "Certificates",
       ],
@@ -2397,6 +2400,14 @@ export default function Portal({
               </div>
             ) : page === "Books" && admin ? (
               <BooksAdmin rows={rows} busy={busy} send={send} />
+            ) : (page === "Bundles" || page === "Learning paths") && admin ? (
+              <OffersManager
+                key={page}
+                mode={page === "Bundles" ? "Bundle" : "Path"}
+                rows={rows}
+                busy={busy}
+                send={send}
+              />
             ) : page === "Coupons" && admin ? (
               <CouponsAdmin rows={rows} busy={busy} send={send} />
             ) : page === "Question bank" && admin ? (

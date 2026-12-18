@@ -1736,6 +1736,88 @@ const ar: Record<string, string> = {
   "Passed attempts": "المحاولات الناجحة",
   "Failed attempts": "المحاولات الراسبة",
   "Exam proctoring": "مراقبة الاختبارات",
+  "-- Select level --": "-- اختر المستوى --",
+  Bundle: "باقة",
+  Bundles: "الباقات",
+  "Choose related, sequential courses that cover one topic.":
+    "اختر كورسات مترابطة ومتسلسلة تغطي موضوعًا واحدًا.",
+  "Courses value": "قيمة الكورسات",
+  "Display order": "ترتيب العرض",
+  "Draft: learners join it once it is published.":
+    "مسودة: يلتحق بها الطلاب بعد نشرها.",
+  "Edit:": "تعديل:",
+  "End date": "تاريخ الانتهاء",
+  "Form progress": "اكتمال النموذج",
+  "Form status": "حالة النموذج",
+  "If not published, it stays as a draft.": "إذا لم يُنشر يبقى مسودة.",
+  "Images & media": "الصور والوسائط",
+  "Learners save": "يوفّر الطالب",
+  "Learning paths": "مسارات التعلم",
+  "Leave empty for no limit": "اتركه فارغًا لعدم التقييد",
+  "Leave empty if there is no discount": "اتركه فارغًا إذا لم يكن هناك خصم",
+  "Lowest shows first": "الأقل يظهر أولًا",
+  "Max sales": "الحد الأقصى للمبيعات",
+  "Order courses from easiest to hardest for a logical progression.":
+    "رتّب الكورسات من الأسهل إلى الأصعب لتدرّج منطقي.",
+  Path: "مسار",
+  "Price after discount": "السعر بعد الخصم",
+  "Price the offer below that so the saving is clear to learners.":
+    "اجعل سعر العرض أقل من ذلك ليظهر التوفير بوضوح للطلاب.",
+  "Recommended size": "المقاس المقترح",
+  Sales: "المبيعات",
+  "Select courses from above to appear here":
+    "اختر الكورسات من الأعلى لتظهر هنا",
+  "Selected courses (in order)": "الكورسات المختارة (بالترتيب)",
+  "Set a price lower than the sum of the courses to attract learners.":
+    "حدد سعرًا أقل من مجموع أسعار الكورسات لجذب الطلاب.",
+  "Shown on the card.": "يظهر على البطاقة.",
+  "Start date": "تاريخ البدء",
+  "The selected courses are worth": "قيمة الكورسات المختارة",
+  Tips: "نصائح",
+  "Write a clear description of the benefit and the expected outcome.":
+    "اكتب وصفًا واضحًا للفائدة والنتيجة المتوقعة.",
+  "Bundle studio": "استوديو الباقات",
+  "Sell two or more courses together at one price.":
+    "بيع كورسين أو أكثر معًا بسعر واحد.",
+  "Order courses into one journey, from the first to the last.":
+    "رتّب الكورسات في رحلة تعلم واحدة من الأول إلى الأخير.",
+  "Create a bundle": "إنشاء باقة",
+  "Create a learning path": "إنشاء مسار تعلم",
+  "No bundles yet.": "لا توجد باقات بعد.",
+  "No learning paths yet.": "لا توجد مسارات تعلم بعد.",
+  "Back to bundles": "العودة إلى الباقات",
+  "Back to paths": "العودة إلى المسارات",
+  "Create New Bundle": "إنشاء باقة جديدة",
+  "Create New Learning Path": "إنشاء مسار تعلم جديد",
+  "Bring your published courses together into one learning experience.":
+    "اجمع كورساتك المنشورة في تجربة تعلم واحدة.",
+  "Add a learning path to organise your courses.":
+    "أضف مسار تعلم لتنظيم كورساتك.",
+  "Bundle name": "اسم الباقة",
+  "Path name": "اسم المسار",
+  "Included courses": "الكورسات المضمّنة",
+  "Select and order courses": "اختر الكورسات ورتّبها",
+  "Select at least 2 courses to create a bundle.":
+    "اختر كورسين على الأقل لإنشاء باقة.",
+  "Select at least one course, then order them from easiest to hardest.":
+    "اختر كورسًا واحدًا على الأقل، ثم رتّبها من الأسهل إلى الأصعب.",
+  "Select at least one course.": "اختر كورسًا واحدًا على الأقل.",
+  Thumbnail: "الصورة المصغّرة",
+  "Banner image": "صورة البانر",
+  "Free bundle": "باقة مجانية",
+  "Free path": "مسار مجاني",
+  "Activate bundle": "تفعيل الباقة",
+  "Publish path": "نشر المسار",
+  "Save bundle": "حفظ الباقة",
+  "Save path": "حفظ المسار",
+  "Basic info": "المعلومات الأساسية",
+  "Pricing & publish": "التسعير والنشر",
+  "This offer is not available now.": "هذا العرض غير متاح الآن.",
+  "This offer is paid. Add it to your cart.":
+    "هذا العرض مدفوع، أضفه إلى السلة.",
+  "The end date must come after the start date.":
+    "يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء.",
+  "Choose up to 20 courses": "اختر 20 كورسًا كحد أقصى",
   "This exam is proctored": "هذا الاختبار مراقَب",
   "Do not leave the exam page or switch tabs.":
     "لا تغادر صفحة الاختبار ولا تنتقل إلى تبويب آخر.",

@@ -4,7 +4,13 @@
 import { esc } from "./site";
 import { priceOf } from "./store";
 import { embedUrl } from "./embed";
-import { enrolled, type Row, type State, type User } from "./domain";
+import {
+  bundleOpen,
+  enrolled,
+  type Row,
+  type State,
+  type User,
+} from "./domain";
 
 type Lang = "en" | "ar";
 const img = (id?: string) => (id ? "/api/files/" + encodeURIComponent(id) : "");
@@ -118,13 +124,14 @@ function action(
     return user
       ? '<button type="button" class="btn" data-join="' +
           esc(c.id) +
-          '">' +
+          '"' +
+          (c.kind === "bundle" ? ' data-kind="bundle"' : "") +
+          ">" +
           (ar ? "ابدأ الدورة مجانًا" : "Start the course for free") +
           "</button>"
       : '<a class="btn" href="' +
           base +
-          "/signup?course=" +
-          esc(c.id) +
+          (c.kind === "bundle" ? "/signup" : "/signup?course=" + esc(c.id)) +
           '">' +
           (ar
             ? "أنشئ حسابك وابدأ مجانًا"
@@ -170,6 +177,88 @@ function facts(s: State, c: Row, ar: boolean) {
   ].filter(([, v]) => v) as [string, string][];
 }
 
+// Published bundles and learning paths on sale now, in their display order.
+export function offerList(s: State) {
+  return s.rows
+    .filter((r) => r.kind === "bundle" && bundleOpen(s, r))
+    .sort(
+      (a, b) =>
+        (a.position ?? 1e9) - (b.position ?? 1e9) ||
+        a.title.localeCompare(b.title),
+    );
+}
+function offers(s: State, ar: boolean, base: string, user?: User) {
+  const list = offerList(s);
+  if (!list.length) return "";
+  const courses = courseList(s);
+  return (
+    '<section class="offers-pub"><h2>' +
+    (ar ? "الباقات ومسارات التعلم" : "Bundles and learning paths") +
+    '</h2><div class="store-grid course-grid-pub">' +
+    list
+      .map((b) => {
+        const inside = (b.items || [])
+          .map((id) => courses.find((c) => c.id === id))
+          .filter(Boolean) as Row[];
+        const value = inside.reduce((n, c) => n + priceOf(c), 0);
+        const now = priceOf(b);
+        const joined =
+          !!user &&
+          inside.length > 0 &&
+          inside.every((c) => enrolled(s, c.id, user.id));
+        return (
+          '<article class="book-card course-pub offer-pub" id="offer-' +
+          esc(b.id) +
+          '"><div class="book-cover">' +
+          (b.cover
+            ? '<img loading="lazy" alt="" src="' + img(b.cover) + '"/>'
+            : '<span aria-hidden="true">' +
+              (b.mode === "Path" ? "🧭" : "🎁") +
+              "</span>") +
+          '</div><div class="book-body"><small>' +
+          (b.mode === "Path"
+            ? (ar ? "مسار تعلم" : "Learning path") +
+              (b.level ? " · " + pick(ar, levels, b.level) : "")
+            : ar
+              ? "باقة"
+              : "Bundle") +
+          " · " +
+          inside.length +
+          (ar ? " كورسات" : " courses") +
+          "</small><h2>" +
+          esc(b.title) +
+          "</h2>" +
+          (b.summary ? '<p class="summary">' + esc(b.summary) + "</p>" : "") +
+          '<ol class="offer-list">' +
+          inside
+            .map(
+              (c) =>
+                '<li><a href="' +
+                base +
+                "/courses/" +
+                esc(c.id) +
+                '">' +
+                esc(c.title) +
+                "</a></li>",
+            )
+            .join("") +
+          '</ol><p class="price">' +
+          priceTag(b, ar) +
+          (value > now && now > 0
+            ? ' <small class="save">' +
+              (ar ? "توفّر " : "You save ") +
+              money(value - now, b.currency) +
+              "</small>"
+            : "") +
+          "</p>" +
+          action(b, ar, base, user, joined) +
+          "</div></article>"
+        );
+      })
+      .join("") +
+    "</div></section>"
+  );
+}
 export function courseCatalogue(s: State, lang: Lang, user?: User) {
   const ar = lang === "ar",
     base = ar ? "/ar" : "";
@@ -218,6 +307,8 @@ export function courseCatalogue(s: State, lang: Lang, user?: User) {
     '<p role="status" id="store-empty" hidden>' +
     (ar ? "لا توجد دورات مطابقة." : "No courses match these filters.") +
     "</p>" +
+    offers(s, ar, base, user) +
+    '<p role="alert" id="join-error" hidden></p>' +
     '<div class="store-grid course-grid-pub">' +
     list
       .map((c) => {
@@ -461,4 +552,19 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
     share: img(c.file),
     html,
   };
+}
+
+// Categories of the published courses, for the website's Categories menu.
+export function courseCategories(s: State) {
+  return [
+    ...new Set(
+      courseList(s)
+        .map((c) => c.program)
+        .filter(Boolean) as string[],
+    ),
+  ].map((value) => ({
+    value,
+    en: value,
+    ar: pick(true, programs, value),
+  }));
 }

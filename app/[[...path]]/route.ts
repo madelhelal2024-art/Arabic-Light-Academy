@@ -1,4 +1,11 @@
-import { builtins, render, published, esc } from "../../lib/site";
+import {
+  builtins,
+  render,
+  published,
+  esc,
+  categoriesMenu,
+  programsMenu,
+} from "../../lib/site";
 import { load, identify } from "../../lib/server";
 import { type State, type User, entitled } from "../../lib/domain";
 import {
@@ -8,7 +15,11 @@ import {
   orderPage,
   bookList,
 } from "../../lib/storefront";
-import { courseCatalogue, coursePage } from "../../lib/courses";
+import {
+  courseCatalogue,
+  coursePage,
+  courseCategories,
+} from "../../lib/courses";
 export const dynamic = "force-dynamic";
 export async function GET(
   req: Request,
@@ -219,12 +230,20 @@ export async function GET(
       "</p>"
     : "";
   return new Response(
-    render(page, layout, lang, member, false, extra + notice, dates).replace(
-      "</body>",
-      ["bookstore", "courses", "signup"].includes(slug)
-        ? '<script src="/store.js"></script></body>'
-        : "</body>",
-    ),
+    render(page, layout, lang, member, false, extra + notice, dates)
+      .replace(
+        '<nav aria-label="Main navigation" class="links" id="nav">',
+        (m) => m + categoriesMenu(courseCategories(state), lang),
+      )
+      .replace(/<nav aria-label="Main navigation"[\s\S]*?<\/nav>/, (nav) =>
+        programsMenu(nav, lang),
+      )
+      .replace(
+        "</body>",
+        ["bookstore", "courses", "signup"].includes(slug)
+          ? '<script src="/store.js"></script></body>'
+          : "</body>",
+      ),
     {
       headers: {
         "Content-Type": "text/html; charset=utf-8",

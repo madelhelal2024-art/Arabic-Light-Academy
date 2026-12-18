@@ -91,15 +91,92 @@ export const extras: Record<string, string> = {
   "methodology-2": "Learning cycle",
 };
 const dict: Record<string, string> = dictionary;
+// The main menu, in the original academy site's order.
 const initialMenu = [
   ["Home", "الرئيسية", "/"],
-  ["About Us", "من نحن", "/about"],
   ["Programs", "البرامج", "/programs"],
+  ["About Us", "من نحن", "/about"],
   ["Courses", "الدورات", "/courses"],
-  ["Pricing", "الأسعار", "/pricing"],
+  ["Library", "المكتبة", "/bookstore"],
   ["Blog", "المدونة", "/blog"],
-  ["Bookstore", "المتجر", "/bookstore"],
+  ["Pricing", "الأسعار", "/pricing"],
+  ["Contact Us", "تواصل معنا", "/contact"],
 ];
+// Menus saved before the order changed follow the new default; a menu the
+// administrator edited in Website Studio is kept as it is.
+const oldDefault = "/ /about /programs /courses /pricing /blog /bookstore";
+export function siteMenu(page: Page) {
+  const menu = page.menu || [];
+  return menu.map((m) => m.href).join(" ") === oldDefault
+    ? initialMenu.map(([en, ar, href]) => ({ en, ar, href }))
+    : menu;
+}
+// The academy's programs, under "Programs" in the header.
+const programPages = [
+  ["Arabic Language", "اللغة العربية", "/arabic"],
+  ["Islamic Studies", "الدراسات الإسلامية", "/islamic"],
+  ["Qur’anic Arabic", "عربية القرآن", "/quranic-arabic"],
+  ["Qur’an & Tajweed", "القرآن والتجويد", "/quran-tajweed"],
+];
+// Turns the header's Programs link into a dropdown of the programs, keeping
+// the link's own label and a first entry for the programs overview page.
+export function programsMenu(html: string, lang: "en" | "ar") {
+  const base = lang === "ar" ? "/ar" : "";
+  return html.replace(
+    new RegExp(
+      '<a href="' + base + '/programs" ?(aria-current="page")?>([^<]*)</a>',
+    ),
+    (_, current, label) =>
+      '<details class="cats programs-menu"><summary' +
+      (current ? ' aria-current="page"' : "") +
+      ">" +
+      label +
+      '</summary><div><a href="' +
+      base +
+      '/programs">' +
+      (lang === "ar" ? "كل البرامج" : "All programs") +
+      "</a>" +
+      programPages
+        .map(
+          ([en, ar, href]) =>
+            '<a href="' +
+            base +
+            href +
+            '">' +
+            (lang === "ar" ? ar : en) +
+            "</a>",
+        )
+        .join("") +
+      "</div></details>",
+  );
+}
+// A "Categories" menu built from the published courses' categories, each
+// opening the course catalogue filtered to it.
+export function categoriesMenu(
+  cats: { value: string; en: string; ar: string }[],
+  lang: "en" | "ar",
+) {
+  if (!cats.length) return "";
+  const base = lang === "ar" ? "/ar" : "";
+  return (
+    '<details class="cats"><summary>' +
+    (lang === "ar" ? "التصنيفات" : "Categories") +
+    "</summary><div>" +
+    cats
+      .map(
+        (c) =>
+          '<a href="' +
+          base +
+          "/courses?category=" +
+          encodeURIComponent(c.value) +
+          '">' +
+          esc(c[lang]) +
+          "</a>",
+      )
+      .join("") +
+    "</div></details>"
+  );
+}
 export function block(type: string, key: string = crypto.randomUUID()): Block {
   let t = templates[type],
     en = t?.texts || ["Section title", "Write your content here."],
@@ -456,7 +533,7 @@ export function render(
       img = (i: number) => image(b.images[i]),
       alt = (i: number) => esc(b.alts[i]);
     let content = "";
-    let menu = layout.menu
+    let menu = siteMenu(layout)
       .map(
         (m) =>
           '<a href="' +

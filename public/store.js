@@ -84,7 +84,11 @@
     const error = $("#join-error");
     b.disabled = true;
     try {
-      await academy({ action: "joinCourse", course: b.dataset.join });
+      await academy(
+        b.dataset.kind === "bundle"
+          ? { action: "joinBundle", bundle: b.dataset.join }
+          : { action: "joinCourse", course: b.dataset.join },
+      );
       location.assign("/lms");
     } catch (x) {
       b.disabled = false;
@@ -154,6 +158,13 @@
     $$("input,select", catalogue).forEach((el) =>
       el.addEventListener("input", apply),
     );
+    // The header's Categories menu opens the catalogue on one category.
+    const category = new URLSearchParams(location.search).get("category");
+    const pickCat = document.querySelector("#store-series");
+    if (category && pickCat) {
+      pickCat.value = category;
+      apply();
+    }
   }
 
   // Product pages: a larger view of each preview page
