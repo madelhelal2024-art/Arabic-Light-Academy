@@ -3,8 +3,25 @@
 import type { BankItem } from "../lib/bank.ts";
 import type { EditableQuestion } from "./Quiz.tsx";
 
+// Plain text as formatted text, for passages written before formatting.
+const asHtml = (text: string) =>
+  text
+    ? "<p>" +
+      text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\n/g, "<br>") +
+      "</p>"
+    : "";
+
 export function toEditable(q: BankItem): EditableQuestion {
-  const base = { type: q.type, prompt: q.prompt, points: q.points };
+  const base = {
+    type: q.type,
+    prompt: q.prompt,
+    points: q.points,
+    html: q.html,
+  };
   if (q.type === "single" || q.type === "multiple")
     return {
       ...base,
@@ -45,6 +62,7 @@ export function fromEditable(
     type,
     prompt: q.prompt,
     points: q.points ?? 1,
+    html: q.html,
   };
   if (type === "single" || type === "multiple") {
     out.options = q.options;
@@ -60,7 +78,17 @@ export function fromEditable(
 // What the quiz create action takes.
 export function quizPayload(q: BankItem) {
   const { type, prompt, points } = q;
-  const base = { type, prompt, points };
+  // Formatting, the reading passage, the recording and the picture go with
+  // the question into the quiz.
+  const base = {
+    type,
+    prompt,
+    points,
+    html: q.html,
+    passage: q.passageHtml || asHtml(q.passage || ""),
+    audio: q.audio,
+    image: q.image,
+  };
   if (type === "single" || type === "multiple")
     return { ...base, options: q.options, correct: q.correct };
   if (type === "truefalse") return { ...base, correct: q.correct };

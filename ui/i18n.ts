@@ -1736,6 +1736,8 @@ const ar: Record<string, string> = {
   "Passed attempts": "المحاولات الناجحة",
   "Failed attempts": "المحاولات الراسبة",
   "Exam proctoring": "مراقبة الاختبارات",
+  "Reading passages show above their questions.":
+    "تظهر نصوص القراءة فوق أسئلتها.",
   "Add teachers who help with a course, and set the main teacher's share of its sales.":
     "أضف معلمين يساعدون في الدورة، وحدّد نسبة المعلم الرئيسي من مبيعاتها.",
   "Affiliate commissions": "عمولات التسويق",

@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 import { tx } from "./i18n";
 import { ai, api } from "./api";
-import { QuizAuthor, blank, kindLabels, type Kind } from "./Quiz";
+import { QuizAuthor, asHtml, blank, kindLabels, type Kind } from "./Quiz";
+import RichText, { RichView } from "./RichText";
 import {
   toEditable,
   fromEditable,
@@ -72,6 +73,7 @@ const emptyMeta = (): Omit<BankItem, "type" | "prompt" | "points"> => ({
   explanation: "",
   hint: "",
   passage: "",
+  passageHtml: "",
   audio: "",
   image: "",
 });
@@ -868,6 +870,7 @@ function QuestionEditor({
           explanation: old.explanation,
           hint: old.hint,
           passage: old.passage,
+          passageHtml: old.passageHtml || "",
           audio: old.audio || "",
           image: old.image || "",
         }
@@ -884,6 +887,7 @@ function QuestionEditor({
     const item = fromEditable(q, {
       ...meta,
       passage: reading ? meta.passage : "",
+      passageHtml: reading ? meta.passageHtml : "",
       tags: tags
         .split(/[,،]/)
         .map((x) => x.trim())
@@ -946,17 +950,19 @@ function QuestionEditor({
               {tx("Reading question: add a passage before the question")}
             </label>
             {reading && (
-              <label>
-                {tx("Reading passage")}
-                <textarea
-                  dir="auto"
+              <div className="passage-editor">
+                <span className="field-label">{tx("Reading passage")}</span>
+                <RichText
+                  label={tx("Reading passage")}
                   rows={6}
-                  maxLength={6000}
-                  value={meta.passage}
+                  max={20000}
                   placeholder={tx("Write the reading text here…")}
-                  onChange={(e) => put({ passage: e.target.value })}
+                  value={meta.passageHtml || asHtml(meta.passage)}
+                  onChange={(html, text) =>
+                    put({ passageHtml: html, passage: text.slice(0, 6000) })
+                  }
                 />
-              </label>
+              </div>
             )}
             <label>
               {tx("Audio link for a listening question")} {tx("(optional)")}
@@ -1116,11 +1122,15 @@ function QuestionEditor({
               </span>
             </div>
             {reading && meta.passage && (
-              <p className="passage" dir="auto">
-                {meta.passage}
-              </p>
+              <div className="passage">
+                <RichView html={meta.passageHtml || asHtml(meta.passage)} />
+              </div>
             )}
-            <b dir="auto">{q.prompt || tx("Start writing the question…")}</b>
+            {q.html && q.prompt ? (
+              <RichView html={q.html} />
+            ) : (
+              <b dir="auto">{q.prompt || tx("Start writing the question…")}</b>
+            )}
             {(type === "single" || type === "multiple") && (
               <ol className="opts" dir="auto">
                 {q.options.map((o, k) => (
@@ -1948,9 +1958,9 @@ function QuizFromBank({
           kind: "quiz",
           course: f.course,
           title: f.title,
-          body:
-            [String(f.body || ""), ...passages].filter(Boolean).join("\n\n") ||
-            bank.title,
+          // Reading passages travel with their questions and show formatted
+          // above them, so the instructions stay as written.
+          body: String(f.body || "") || bank.title,
           mode: f.mode,
           minutes: f.minutes,
           pass: f.pass,
@@ -1973,7 +1983,7 @@ function QuizFromBank({
         {items.length} {tx("questions")} ·{" "}
         {items.reduce((n, q) => n + q.points, 0)} {tx("points")}
         {passages.length
-          ? " · " + tx("Reading passages go into the quiz instructions.")
+          ? " · " + tx("Reading passages show above their questions.")
           : ""}
       </p>
       {tooLong && (

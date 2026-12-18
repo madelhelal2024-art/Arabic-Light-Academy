@@ -149,3 +149,38 @@ test("proctoring rules, violations and flagged attempts", () => {
   });
   assert.equal(s.rows.find((r) => r.kind === "submission").flagged, true);
 });
+
+test("questions keep their formatting, passage, recording and picture", async () => {
+  const { prepareQuestions } = await import("../lib/assessment.ts");
+  const { questions } = prepareQuestions([
+    {
+      type: "single",
+      prompt: "Hello?",
+      html: '<p style="color:red">Hello?</p>',
+      passage: "<p>A short reading text.</p>",
+      audio: "/api/files/0123456789abcdef",
+      image: "https://example.com/picture.png",
+      options: ["مرحبا", "شكرا"],
+      correct: 0,
+    },
+    { type: "truefalse", prompt: "Plain", correct: 0 },
+  ]);
+  assert.ok(questions[0].html.includes("Hello?"));
+  assert.ok(questions[0].passage.includes("A short reading text."));
+  assert.equal(questions[0].audio, "/api/files/0123456789abcdef");
+  assert.equal(questions[0].image, "https://example.com/picture.png");
+  // Plain questions carry nothing extra; unsafe links are refused.
+  assert.equal(questions[1].html, undefined);
+  assert.throws(
+    () =>
+      prepareQuestions([
+        {
+          type: "truefalse",
+          prompt: "x",
+          correct: 0,
+          image: "javascript:alert(1)",
+        },
+      ]),
+    /HTTPS/,
+  );
+});

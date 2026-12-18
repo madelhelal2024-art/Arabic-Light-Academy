@@ -4197,3 +4197,33 @@ table.attempts td {
 }
 .team-editor fieldset label { font-weight: 500; }
 .affiliates code { background: #f4f1ee; padding: 2px 6px; border-radius: 6px; }
+/* Formatted questions and reading passages */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.prompt-editor,
+.passage-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.passage-box {
+  background: #fbf8f4;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+}
+.prompt-rich .rich-view > :first-child {
+  margin-top: 0;
+}
+.question .question-image {
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: 10px;
+}

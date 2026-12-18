@@ -2,7 +2,7 @@
 // difficulty, Bloom level, tags, explanation, hint and optional reading
 // passage. Banks never reach teachers or learners; questions copied from a
 // bank into a quiz go through the quiz rules, which keep keys separate.
-import { check, safeUrl } from "./domain.ts";
+import { check, richText, safeUrl } from "./domain.ts";
 import { prepareQuestions, questionTypes } from "./assessment.ts";
 
 export const difficulties = ["Easy", "Medium", "Hard"] as const;
@@ -30,6 +30,10 @@ export type BankItem = {
   explanation: string;
   hint: string;
   passage: string;
+  // Formatted question text and passage (cleaned HTML); the plain fields
+  // above stay for search, export and grading.
+  html?: string;
+  passageHtml?: string;
   // A listening question's recording, as an HTTPS or site link.
   audio?: string;
   // A picture shown with the question.
@@ -46,6 +50,13 @@ const text = (v: unknown, max: number) => {
 const strings = (v: unknown) =>
   Array.isArray(v) ? v.map((x) => String(x ?? "").trim()) : [];
 
+// Formatted text, cleaned like lesson text; empty formatting is dropped.
+function formatted(v: unknown, max: number) {
+  if (typeof v !== "string" || !v.trim()) return undefined;
+  check(v.length <= max * 6, "The formatted text is too long", 400);
+  const r = richText.clean(v, max);
+  return r.text ? r.html : undefined;
+}
 // A file kept by the academy (/api/files/…) or an HTTPS link.
 function audioLink(v: unknown) {
   if (typeof v === "string" && /^\/api\/files\/[a-z0-9-]{8,40}$/i.test(v))
@@ -98,6 +109,8 @@ export function cleanItem(q: any): BankItem {
     explanation: text(q.explanation, 2000),
     hint: text(q.hint, 500),
     passage: text(q.passage, 6000),
+    html: formatted(q.html, 4000),
+    passageHtml: formatted(q.passageHtml, 20000),
     audio: audioLink(q.audio),
     image: audioLink(q.image),
   };

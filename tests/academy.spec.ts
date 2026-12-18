@@ -618,7 +618,7 @@ test("Quiz creation, secret key isolation, automatic grading and profile history
   await form.getByLabel("Prompt").fill("أيّ الكلمات اسم؟");
   await form.getByLabel("Option 1", { exact: true }).fill("كِتَابٌ");
   await form.getByLabel("Option 2", { exact: true }).fill("يَكْتُبُ");
-  await form.locator("fieldset select").selectOption("0");
+  await form.locator("fieldset select").last().selectOption("0");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toHaveCount(0);
   const data = await get(learner),
@@ -1260,7 +1260,7 @@ test("Question bank: build a bank, generate questions and turn them into a quiz"
   const card = page.locator(".bank-card").filter({ hasText: "Greetings bank" });
   await card.getByRole("button", { name: "Add question" }).click();
   await page
-    .locator(".question textarea")
+    .locator(".question [contenteditable]")
     .first()
     .fill("What does صباح الخير mean?");
   const options = page.locator(".question input[maxlength='240']");
@@ -2375,4 +2375,104 @@ test("Finance: co-instructors, teacher earnings and payouts, affiliate link sale
     mine.rows.some((r: any) => r.kind === "course" && r.id === course.id),
   ).toBe(true);
   for (const p of [learner, teacher, helper]) await p.close();
+});
+
+test("Question editor: full formatting for questions and passages, shown to learners", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacher = info.users.find((u: any) => u.role === "teacher").id;
+  const student = info.users.find((u: any) => u.role === "student").id;
+  // The bank editor offers font, size and colour for the question and passage.
+  await page.goto("/lms/admin#Question%20bank");
+  await page.getByRole("button", { name: "Create a new bank" }).first().click();
+  await page.locator("input[name=title]").fill("Formatting bank");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .locator(".bank-card")
+    .filter({ hasText: "Formatting bank" })
+    .getByRole("button", { name: "Add question" })
+    .click();
+  const prompt = page.locator(".prompt-editor");
+  for (const name of ["Font", "Font size"])
+    await expect(prompt.getByLabel(name, { exact: true })).toBeVisible();
+  await expect(prompt.getByTitle("Text colour")).toBeVisible();
+  await page
+    .getByLabel("Reading question: add a passage before the question")
+    .check();
+  const passage = page.locator(".passage-editor");
+  await expect(passage.getByLabel("Font size", { exact: true })).toBeVisible();
+  await prompt.locator("[contenteditable]").fill("Which word is a noun?");
+  await prompt.locator("[contenteditable]").selectText();
+  await prompt
+    .getByLabel("Font size", { exact: true })
+    .selectOption({ index: 3 });
+  await passage.locator("[contenteditable]").fill("كتاب على المكتب.");
+  const options = page.locator(".question input[maxlength='240']");
+  await options.nth(0).fill("كتاب");
+  await options.nth(1).fill("يكتب");
+  await page.locator(".question select").last().selectOption("0");
+  await page.getByRole("button", { name: "Save question" }).click();
+  await expect(page.locator(".question-card")).toHaveCount(1);
+  let rows = (await (await page.request.get("/api/academy")).json()).rows;
+  const saved = rows.find(
+    (r: any) => r.kind === "bank" && r.title === "Formatting bank",
+  ).bankItems[0];
+  expect(saved.prompt).toBe("Which word is a noun?");
+  expect(saved.html).toMatch(/font-size|<span/);
+  expect(saved.passageHtml).toContain("كتاب على المكتب.");
+
+  // The question goes into a quiz with its passage; the learner sees both.
+  const made = await act(page, {
+    action: "create",
+    kind: "course",
+    teacher,
+    title: "Formatting course",
+    program: "Arabic Language",
+  });
+  const course = made.rows.find(
+    (r: any) => r.kind === "course" && r.title === "Formatting course",
+  );
+  await act(page, {
+    action: "create",
+    kind: "enrollment",
+    course: course.id,
+    student,
+  });
+  await act(page, {
+    action: "create",
+    kind: "quiz",
+    course: course.id,
+    title: "Formatted quiz",
+    body: "Answer",
+    questions: [
+      {
+        type: "single",
+        prompt: saved.prompt,
+        html: saved.html,
+        passage: saved.passageHtml,
+        options: ["كتاب", "يكتب"],
+        correct: 0,
+      },
+    ],
+  });
+  const learner = await browser.newPage();
+  await sign(learner, "student");
+  await openPage(learner, "Quizzes");
+  await learner
+    .getByRole("row")
+    .filter({ hasText: "Formatted quiz" })
+    .getByRole("button", { name: "View", exact: true })
+    .click();
+  await learner.getByRole("button", { name: "Submit answer" }).click();
+  const dialog = learner.getByRole("dialog");
+  await expect(dialog.locator(".passage-box")).toContainText(
+    "كتاب على المكتب.",
+  );
+  await expect(dialog.locator(".prompt-rich")).toContainText(
+    "Which word is a noun?",
+  );
+  await learner.close();
 });

@@ -1,6 +1,6 @@
 // Question authoring, answer validation and server-side grading.
 // Learner-facing questions never contain the key. Keys live in quiz-key rows.
-import { check } from "./domain.ts";
+import { check, richText, safeUrl } from "./domain.ts";
 
 export const questionTypes = [
   "single",
@@ -26,7 +26,34 @@ export type Question = {
   type?: QuestionType;
   items?: string[];
   points?: number;
+  // Formatted question text and reading passage (cleaned HTML), and the
+  // question's recording and picture. The plain prompt stays for grading.
+  html?: string;
+  passage?: string;
+  audio?: string;
+  image?: string;
 };
+// A question's formatting and media, cleaned like any formatted text.
+function extras(q: any) {
+  const out: Partial<Question> = {};
+  const rich = (v: unknown, max: number) => {
+    if (typeof v !== "string" || !v.trim()) return undefined;
+    check(v.length <= max * 6, "The formatted text is too long", 400);
+    const r = richText.clean(v, max);
+    return r.text ? r.html : undefined;
+  };
+  const link = (v: unknown) =>
+    typeof v === "string" && /^\/api\/files\/[a-z0-9-]{8,40}$/i.test(v)
+      ? v
+      : safeUrl(v, false) || undefined;
+  out.html = rich(q.html, 4000);
+  out.passage = rich(q.passage, 20000);
+  out.audio = link(q.audio);
+  out.image = link(q.image);
+  for (const k of Object.keys(out) as (keyof Question)[])
+    if (out[k] === undefined) delete out[k];
+  return out;
+}
 // single/truefalse: index · multiple/matching/ordering: indexes · short: accepted strings · fill: accepted strings per blank · essay: null
 export type KeyEntry = number | number[] | string[] | string[][] | null;
 export const trueFalse = ["True · صح", "False · خطأ"];
@@ -90,7 +117,7 @@ export function prepareQuestions(input: unknown) {
       "Points must be between 0.5 and 100",
       400,
     );
-    const base = { type, prompt, points };
+    const base = { type, prompt, points, ...extras(q) };
     if (type === "single" || type === "multiple") {
       check(
         Array.isArray(q.options) &&

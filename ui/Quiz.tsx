@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { Question, Row } from "../lib/domain";
 import { useT } from "./i18n";
+import RichText, { RichView } from "./RichText";
 
 export type Kind =
   | "single"
@@ -23,7 +24,29 @@ export type EditableQuestion = {
   pairs?: { left: string; right: string }[];
   items?: string[];
   points?: number;
+  // Formatted question text and passage (HTML), recording and picture.
+  html?: string;
+  passage?: string;
+  audio?: string;
+  image?: string;
 };
+// Plain text as formatted text, for questions written before formatting.
+export const asHtml = (text: string) =>
+  text
+    ? "<p>" +
+      text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\n/g, "<br>") +
+      "</p>"
+    : "";
+const extras = (q: EditableQuestion) => ({
+  html: q.html || undefined,
+  passage: q.passage || undefined,
+  audio: q.audio || undefined,
+  image: q.image || undefined,
+});
 export const kindLabels: Record<Kind, string> = {
   single: "Single choice",
   multiple: "Multiple answers",
@@ -69,7 +92,12 @@ export function blank(type: Kind): EditableQuestion {
 // What the server's prepareQuestions expects.
 export function toPayload(q: EditableQuestion) {
   const type = q.type ?? "single";
-  const base = { type, prompt: q.prompt, points: q.points ?? 1 };
+  const base = {
+    type,
+    prompt: q.prompt,
+    points: q.points ?? 1,
+    ...extras(q),
+  };
   if (type === "single" || type === "multiple")
     return { ...base, options: q.options, correct: q.correct };
   if (type === "truefalse") return { ...base, correct: q.correct };
@@ -96,6 +124,10 @@ export function fromQuiz(quiz: Row, key?: Row): EditableQuestion[] {
       points: q.points ?? 1,
       options: [],
       correct: -1,
+      html: q.html,
+      passage: q.passage,
+      audio: q.audio,
+      image: q.image,
     };
     if (type === "single" || type === "multiple")
       return {
@@ -243,20 +275,20 @@ export function QuizAuthor({
             <legend>
               {t("Question")} {i + 1} · {t(kindLabels[type])}
             </legend>
-            <label>
-              {t("Prompt")}{" "}
-              <textarea
-                dir="auto"
-                required
-                maxLength={1000}
-                rows={2}
-                value={q.prompt}
-                onChange={(e) => {
-                  const prompt = e.target.value;
-                  if (type !== "fill") return update(i, { prompt });
+            <div className="prompt-editor">
+              <span className="field-label">{t("Prompt")}</span>
+              <RichText
+                label={t("Prompt")}
+                rows={3}
+                max={4000}
+                value={q.html || asHtml(q.prompt)}
+                onChange={(html, text) => {
+                  const prompt = text.slice(0, 1000);
+                  if (type !== "fill") return update(i, { prompt, html });
                   const n = Math.min(10, countBlanks(prompt));
                   update(i, {
                     prompt,
+                    html,
                     blanks: Array.from(
                       { length: n },
                       (_, b) => q.blanks?.[b] ?? [],
@@ -264,7 +296,7 @@ export function QuizAuthor({
                   });
                 }}
               />
-            </label>
+            </div>
             {type === "fill" && (
               <small>{t("Write ___ where each blank goes.")}</small>
             )}
@@ -638,13 +670,35 @@ export function QuizResponse({
         );
         return (
           <fieldset key={i} className="question" hidden={paged && place !== at}>
+            {q.passage &&
+              (place === 0 ||
+                questions[shown[place - 1]]?.passage !== q.passage) && (
+                <div className="passage-box">
+                  <RichView html={q.passage} />
+                </div>
+              )}
             <legend dir="auto">
               {place + 1}.{" "}
-              {type === "fill" ? t("Fill in the blanks") : q.prompt}
+              {type === "fill" || !q.html ? (
+                type === "fill" ? (
+                  t("Fill in the blanks")
+                ) : (
+                  q.prompt
+                )
+              ) : (
+                <span className="sr-only">{q.prompt}</span>
+              )}
               {q.points && q.points !== 1
                 ? " · " + q.points + " " + t("points")
                 : ""}
             </legend>
+            {type !== "fill" && q.html && (
+              <div className="prompt-rich" aria-hidden="true">
+                <RichView html={q.html} />
+              </div>
+            )}
+            {q.image && <img className="question-image" src={q.image} alt="" />}
+            {q.audio && <audio controls preload="none" src={q.audio} />}
             {(type === "single" || type === "truefalse") &&
               options.map((n) => (
                 <label key={n} className="option">

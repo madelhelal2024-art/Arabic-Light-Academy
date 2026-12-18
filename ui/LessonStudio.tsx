@@ -1406,10 +1406,7 @@ function QuizTab({
                   picked.length === items.length
                     ? banks.find((b) => b.id === bank)?.title || lesson.title
                     : lesson.title,
-                body:
-                  [
-                    ...new Set(chosen.map((x) => x.passage).filter(Boolean)),
-                  ].join("\n\n") || tx("Answer the questions, then submit."),
+                body: tx("Answer the questions, then submit."),
                 minutes,
                 pass,
                 reveal,
