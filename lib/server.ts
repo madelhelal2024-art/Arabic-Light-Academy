@@ -151,20 +151,75 @@ function same(a: string, b: string) {
   return timingSafeEqual(Buffer.from(sign(a)), Buffer.from(sign(b)));
 }
 const cookieName = "ala_session";
-export async function identify(state: State) {
+// How long a sign-in lasts. The database token inside it lasts an hour and is
+// renewed with its refresh token, so people are not signed out every hour.
+const sessionDays = 7;
+// Tokens the database already confirmed, so most requests skip that call.
+const confirmed = new Map<string, number>();
+async function confirmToken(jwt: string, id: string, expires: number) {
+  const now = Date.now();
+  if ((confirmed.get(jwt) || 0) > now) return true;
+  const { data, error } = await db(jwt).auth.getUser(jwt);
+  if (error || data.user?.id !== id) return false;
+  if (confirmed.size > 5000)
+    for (const [k, at] of confirmed) if (at < now) confirmed.delete(k);
+  confirmed.set(jwt, Math.min(expires, now + 5 * 60000));
+  return true;
+}
+async function writeSession(t: {
+  id: string;
+  epoch: number;
+  until: number;
+  jwt: string;
+  refresh?: string;
+  expires?: number;
+}) {
+  const data = Buffer.from(JSON.stringify({ ...t, hosted })).toString(
+    "base64url",
+  );
+  (await cookies()).set(cookieName, data + "." + sign(data), {
+    httpOnly: true,
+    secure: !local,
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(t.until),
+  });
+}
+// Who is signed in. Pages pass renew = false: they cannot store a renewed
+// token, and a refresh token used without storing its successor would end
+// the session. Their first API request renews it instead.
+export async function identify(state: State, renew = true) {
   const raw = (await cookies()).get(cookieName)?.value;
   if (!raw) return;
   const [v, mac] = raw.split(".");
   if (!mac || !same(sign(v), mac)) return;
   const t = JSON.parse(Buffer.from(v, "base64url").toString());
-  if (t.until < Date.now() || t.hosted !== hosted) return;
+  const now = Date.now();
+  if (t.until < now || t.hosted !== hosted) return;
   const u = state.users.find(
     (x) => x.id === t.id && x.enabled && x.epoch === t.epoch,
   );
-  if (u && hosted) {
-    let { data, error } = await db(t.jwt).auth.getUser(t.jwt);
-    if (error || data.user?.id !== u.id) return;
-  }
+  if (!u || !hosted) return u;
+  // Sessions from before renewal existed carry no expiry: the token's own.
+  const expires = t.expires || t.until;
+  if (expires > now + 30000)
+    return (await confirmToken(t.jwt, u.id, expires)) ? u : undefined;
+  if (!renew) return t.refresh ? u : undefined;
+  if (!t.refresh) return;
+  const { data, error } = await createClient(
+    env.SUPABASE_URL!,
+    env.SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  ).auth.refreshSession({ refresh_token: t.refresh });
+  if (error || !data.session || data.user?.id !== u.id) return;
+  const next = {
+    ...t,
+    jwt: data.session.access_token,
+    refresh: data.session.refresh_token,
+    expires: data.session.expires_at! * 1000,
+  };
+  confirmed.set(next.jwt, Math.min(next.expires, now + 5 * 60000));
+  await writeSession(next);
   return u;
 }
 const attempts = new Map<string, { n: number; at: number }>();
@@ -183,7 +238,9 @@ export async function login(s: State, p: any) {
   limit("user:" + email, 10);
   let u = s.users.find((x) => x.email === email && x.enabled);
   let jwt = "",
-    until = Date.now() + 8 * 3600000;
+    refresh = "",
+    expires = 0;
+  const until = Date.now() + sessionDays * 24 * 3600000;
   if (hosted) {
     const { data, error } = await createClient(
       env.SUPABASE_URL!,
@@ -196,7 +253,8 @@ export async function login(s: State, p: any) {
       401,
     );
     jwt = data.session.access_token;
-    until = data.session.expires_at! * 1000;
+    refresh = data.session.refresh_token;
+    expires = data.session.expires_at! * 1000;
   } else {
     check(preview);
     let valid = false;
@@ -209,15 +267,13 @@ export async function login(s: State, p: any) {
     }
     check(u && valid, "Invalid credentials or inactive account", 401);
   }
-  const data = Buffer.from(
-    JSON.stringify({ id: u.id, epoch: u.epoch, until, jwt, hosted }),
-  ).toString("base64url");
-  (await cookies()).set(cookieName, data + "." + sign(data), {
-    httpOnly: true,
-    secure: !local,
-    sameSite: "lax",
-    path: "/",
-    expires: new Date(until),
+  await writeSession({
+    id: u.id,
+    epoch: u.epoch,
+    until,
+    jwt,
+    refresh,
+    expires,
   });
   return u.role;
 }
@@ -328,4 +384,19 @@ export function errorResponse(e: unknown) {
     },
     { status: e instanceof Failure ? e.status : 503 },
   );
+}
+
+// Durations of a request's stages, sent as a Server-Timing header so slow
+// stages show in the browser's network panel. It names stages only.
+export function stopwatch() {
+  let last = performance.now();
+  const parts: string[] = [];
+  return {
+    mark(name: string) {
+      const now = performance.now();
+      parts.push(name + ";dur=" + (now - last).toFixed(1));
+      last = now;
+    },
+    header: () => parts.join(", "),
+  };
 }

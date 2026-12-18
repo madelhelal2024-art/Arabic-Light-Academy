@@ -9,7 +9,7 @@ export default async function Dashboard({
 }) {
   const snapshot = await load(),
     { state } = snapshot,
-    me = await identify(state);
+    me = await identify(state, false);
   if (!me) redirect("/login");
   await personal(snapshot, me);
   if ((await params).role !== me.role) redirect("/lms/" + me.role);

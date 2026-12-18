@@ -6,7 +6,7 @@ import {
   categoriesMenu,
   programsMenu,
 } from "../../lib/site";
-import { load, identify } from "../../lib/server";
+import { load, identify, stopwatch } from "../../lib/server";
 import { type State, type User, entitled } from "../../lib/domain";
 import {
   catalogue,
@@ -37,9 +37,12 @@ export async function GET(
     member = false,
     user: User | undefined,
     offline = false;
+  const clock = stopwatch();
   try {
     state = (await load()).state;
+    clock.mark("load");
     user = await identify(state);
+    clock.mark("identify");
     member = !!user;
   } catch {
     offline = true;
@@ -247,6 +250,7 @@ export async function GET(
     {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
+        "Server-Timing": (clock.mark("render"), clock.header()),
         "Cache-Control": "private, no-store",
       },
     },

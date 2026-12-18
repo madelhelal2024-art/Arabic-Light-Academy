@@ -13,6 +13,7 @@ import {
   passwordToken,
   readPasswordToken,
   setPassword,
+  stopwatch,
 } from "../../../lib/server";
 import {
   sendMail,
@@ -39,13 +40,22 @@ import { NextRequest, after } from "next/server";
 export const dynamic = "force-dynamic";
 export async function GET() {
   try {
+    const clock = stopwatch();
     const snapshot = await load(),
-      { state } = snapshot,
-      u = await identify(state);
+      { state } = snapshot;
+    clock.mark("load");
+    const u = await identify(state);
+    clock.mark("identify");
     check(u, "Please sign in", 401);
     await personal(snapshot, u);
-    return Response.json(compactView(state, u), {
-      headers: { "Cache-Control": "private, no-store" },
+    clock.mark("personal");
+    const body = compactView(state, u);
+    clock.mark("view");
+    return Response.json(body, {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Server-Timing": clock.header(),
+      },
     });
   } catch (e) {
     return errorResponse(e);
