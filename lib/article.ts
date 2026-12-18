@@ -2,10 +2,9 @@
 // Studio, and only saving the post writes anything. The rules follow the
 // adsense-article skill: people-first, original, no invented facts, nothing
 // that encourages ad clicks.
-import Anthropic from "@anthropic-ai/sdk";
+import { askJSON, aiReady } from "./llm.ts";
 import { check, str, programs, type User } from "./domain.ts";
 
-const model = "claude-opus-5-5";
 // Pages an article may link to; anything else is removed.
 export const articleLinks = [
   "/programs",
@@ -257,7 +256,7 @@ export async function writeArticle(u: User, p: any): Promise<Article> {
   const keyword = str(p.keyword, 120);
   const program = programs.includes(p.program) ? p.program : "";
   const length = Object.hasOwn(lengths, p.length) ? p.length : "standard";
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!aiReady()) {
     check(
       process.env.VERCEL_ENV !== "production",
       "The AI assistant is not set up yet.",
@@ -284,44 +283,14 @@ export async function writeArticle(u: User, p: any): Promise<Article> {
 Search details: slug in lowercase Latin letters and hyphens; titles under 60 characters; descriptions under 155 characters; a short category.
 Suggest one share image the academy could make itself, with alt text.
 ${languages}`;
-  const client = new Anthropic();
-  const stream = client.beta.messages.stream({
-    model,
-    max_tokens: 32000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+  const raw = await askJSON({
     system,
-    messages: [
-      { role: "user", content: `<brief>\n${brief}\n</brief>\n\n${ask}` },
-    ],
-    output_config: {
-      effort: "medium",
-      format: { type: "json_schema", schema },
-    },
+    text: `<brief>\n${brief}\n</brief>\n\n${ask}`,
+    schema,
+    effort: "medium",
+    maxTokens: 32000,
+    tooLong: "The article was too long. Choose a shorter length.",
   });
-  const response = await stream.finalMessage();
-  check(
-    response.stop_reason !== "refusal",
-    "The assistant declined this request. Rephrase the topic and try again.",
-    422,
-  );
-  check(
-    response.stop_reason !== "max_tokens",
-    "The article was too long. Choose a shorter length.",
-    422,
-  );
-  let raw: any;
-  try {
-    raw = JSON.parse(
-      response.content.map((c) => (c.type === "text" ? c.text : "")).join(""),
-    );
-  } catch {
-    check(
-      false,
-      "The assistant returned an unreadable answer. Try again.",
-      502,
-    );
-  }
   const article = tidyArticle(raw, language);
   check(
     article.sections.length,

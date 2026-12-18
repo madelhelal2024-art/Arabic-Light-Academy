@@ -1,10 +1,9 @@
 // Course architect: Claude proposes, the teacher edits and confirms, and only
 // saving the course in the wizard writes anything. Nothing here touches the
 // academy data.
-import Anthropic from "@anthropic-ai/sdk";
+import { askJSON, aiReady } from "./llm";
 import { check, str, lessonModes, type User } from "./domain";
 
-const model = "claude-opus-5-5";
 const aiModes = ["Text", "Video", "PDF", "Presentation", "Link", "Interactive"];
 
 export type OutlineLesson = {
@@ -226,7 +225,7 @@ export async function courseAI(u: User, p: any) {
   const b = brief(p);
   let raw: any,
     sampleMode = false;
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!aiReady()) {
     check(
       process.env.VERCEL_ENV !== "production",
       "The AI assistant is not set up yet.",
@@ -235,49 +234,18 @@ export async function courseAI(u: User, p: any) {
     raw = sample(b);
     sampleMode = true;
   } else {
-    const client = new Anthropic();
-    const response = await client.beta.messages.create({
-      model,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+    raw = await askJSON({
       system,
-      messages: [{ role: "user", content: prompt(b) }],
-      output_config: {
-        effort: b.task === "outline" ? "medium" : "low",
-        format: {
-          type: "json_schema",
-          schema:
-            b.task === "outline"
-              ? outlineSchema
-              : b.task === "details"
-                ? detailsSchema
-                : seoSchema,
-        },
-      },
+      text: prompt(b),
+      schema:
+        b.task === "outline"
+          ? outlineSchema
+          : b.task === "details"
+            ? detailsSchema
+            : seoSchema,
+      effort: b.task === "outline" ? "medium" : "low",
+      tooLong: "The proposal was too long. Ask for fewer units or lessons.",
     });
-    check(
-      response.stop_reason !== "refusal",
-      "The assistant declined this request. Rephrase the topic and try again.",
-      422,
-    );
-    check(
-      response.stop_reason !== "max_tokens",
-      "The proposal was too long. Ask for fewer units or lessons.",
-      422,
-    );
-    const text = response.content
-      .map((c) => (c.type === "text" ? c.text : ""))
-      .join("");
-    try {
-      raw = JSON.parse(text);
-    } catch {
-      check(
-        false,
-        "The assistant returned an unreadable answer. Try again.",
-        502,
-      );
-    }
   }
   if (b.task === "outline") {
     const units = tidyOutline(raw, b);

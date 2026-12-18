@@ -2662,11 +2662,74 @@ test("Live courses: the admin picks a teacher and learners and generates the cla
   );
   expect(course.teacher).toBeTruthy();
   expect(
-    info.rows.filter((r: any) => r.kind === "session" && r.course === course.id),
+    info.rows.filter(
+      (r: any) => r.kind === "session" && r.course === course.id,
+    ),
   ).toHaveLength(3);
   expect(
     info.rows.filter(
       (r: any) => r.kind === "enrollment" && r.course === course.id,
     ),
   ).toHaveLength(1);
+});
+
+test("Course from a PDF: units, objectives and a question bank per unit exam", async ({
+  page,
+}) => {
+  await sign(page, "admin");
+  await page
+    .getByRole("button", { name: "Learning Content", exact: true })
+    .click();
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "All courses", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Create a new course", exact: true })
+    .first()
+    .click();
+  const form = page.locator(".wizard");
+  await form.getByLabel("Course name").fill("Book course");
+  await form
+    .locator(".stepper")
+    .getByRole("button", { name: "Build the course" })
+    .click();
+  await form.getByRole("button", { name: "Build with AI" }).click();
+  const pdf =
+    "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
+  await form.getByLabel("The book or lesson (PDF)").setInputFiles({
+    name: "lesson.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(pdf),
+  });
+  await form.getByLabel("Level (CEFR)").selectOption("A2");
+  await form
+    .getByRole("button", { name: "Build the course from the document" })
+    .click();
+  const units = form.locator(".architect details");
+  await expect(units).toHaveCount(2);
+  await expect(units.first()).toContainText("Exam: 1 questions");
+  await form.getByRole("button", { name: /Add to course/ }).click();
+  await expect(form.locator(".lesson-list li")).toHaveCount(6);
+  const info = await (await page.request.get("/api/academy")).json();
+  const banks = info.rows.filter(
+    (r: any) => r.kind === "bank" && r.title.startsWith("Book course"),
+  );
+  expect(banks).toHaveLength(2);
+  expect(banks[0].bankItems).toHaveLength(1);
+  // A file that is not a PDF is refused by the server.
+  const refused = await page.request.post("/api/ai", {
+    headers: { "X-Academy": "1", origin: new URL(page.url()).origin },
+    multipart: {
+      file: {
+        name: "x.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from(
+          "not a pdf at all, really not a pdf file here, long enough to pass the size check of one hundred bytes",
+        ),
+      },
+      brief: "{}",
+    },
+  });
+  expect(refused.status()).toBe(400);
 });

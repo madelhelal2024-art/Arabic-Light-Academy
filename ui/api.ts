@@ -54,13 +54,23 @@ export async function api(p?: any) {
 
 // The course architect: proposals only, nothing is saved.
 export async function ai(p: any) {
+  const form = p instanceof FormData;
   const res = await fetch("/api/ai", {
     method: "POST",
-    headers: { "content-type": "application/json", "X-Academy": "1" },
-    body: JSON.stringify(p),
+    headers: form
+      ? { "X-Academy": "1" }
+      : { "content-type": "application/json", "X-Academy": "1" },
+    body: form ? p : JSON.stringify(p),
     cache: "no-store",
   });
-  const json = await res.json().catch(() => ({}));
+  const json = await res.json().catch(() => ({
+    error:
+      res.status === 413
+        ? "The PDF is larger than 4 MB. Choose fewer pages."
+        : res.status === 504
+          ? "The document took too long to read. Choose fewer pages."
+          : "Please try again",
+  }));
   if (!res.ok) {
     if (res.status === 401) location.assign("/login");
     throw Error(json.error || "Please try again");

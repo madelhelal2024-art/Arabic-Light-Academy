@@ -583,20 +583,105 @@ type Proposal = {
     title: string;
     description: string;
     lessons: { title: string; mode: string; minutes: number; notes: string }[];
+    exam?: any[];
   }[];
   sample?: boolean;
+  levelMatch?: string;
+  review?: string[];
 };
+const cefr = ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"];
+const actfl: Record<string, string> = {
+  "Pre-A1": "Novice Low – Novice Mid",
+  A1: "Novice High",
+  A2: "Intermediate Low – Intermediate Mid",
+  B1: "Intermediate High",
+  B2: "Advanced Low – Advanced Mid",
+  C1: "Advanced High",
+  C2: "Superior",
+};
+// A book larger than the upload limit is cut to the chosen pages first.
+async function pdfPages(file: File, from: number, to: number) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!from && !to && bytes.length < 4_000_000) return file;
+  const { PDFDocument } = await import("pdf-lib");
+  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const total = src.getPageCount();
+  const a = Math.max(1, from || 1),
+    b = Math.min(total, to || total);
+  if (a > b) throw Error("Check the page range.");
+  const out = await PDFDocument.create();
+  const pages = await out.copyPages(
+    src,
+    Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i),
+  );
+  pages.forEach((x) => out.addPage(x));
+  const data = await out.save();
+  if (data.length > 4_300_000)
+    throw Error("The PDF is larger than 4 MB. Choose fewer pages.");
+  return new File([data as BlobPart], "pages.pdf", { type: "application/pdf" });
+}
+// The model's PDF proposal, in the shape the architect edits.
+function fromPdf(r: any): Proposal {
+  return {
+    sample: r.sample,
+    levelMatch: r.levelMatch,
+    review: r.review,
+    units: (r.units || []).map((u: any) => ({
+      title: u.title,
+      description: [
+        u.description,
+        u.objectives?.length
+          ? tx("Objectives") +
+            ":\n" +
+            u.objectives.map((o: string) => "• " + o).join("\n")
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      exam: u.exam || [],
+      lessons: (u.lessons || []).map((l: any) => ({
+        title: l.title,
+        mode: l.mode,
+        minutes: l.minutes,
+        notes: [
+          l.objectives?.length
+            ? tx("Objectives") +
+              ":\n" +
+              l.objectives.map((o: string) => "• " + o).join("\n")
+            : "",
+          l.notes,
+          l.pages ? tx("Book pages") + ": " + l.pages : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      })),
+    })),
+  };
+}
 // The course architect: Claude proposes a structure, the teacher edits it,
 // and it joins the course as hidden lessons until the course is saved.
 function Architect({
   info,
   onApply,
+  saveBanks,
   close,
 }: {
   info: Info;
   onApply: (units: Unit[]) => void;
+  saveBanks: (banks: { title: string; items: any[] }[]) => Promise<boolean>;
   close: () => void;
 }) {
+  const [source, setSource] = useState<"topic" | "pdf">("pdf");
+  const [book, setBook] = useState({
+    file: null as File | null,
+    from: "",
+    to: "",
+    level: "A1",
+    learners: "children",
+    exams: true,
+    questions: 8,
+    notes: "",
+  });
   const [brief, setBrief] = useState({
     topic: info.title,
     level: info.level,
@@ -636,106 +721,284 @@ function Architect({
           "The assistant proposes a structure, you edit it, then add it to the course. Added lessons stay hidden until you review them and save.",
         )}
       </small>
-      <div className="columns">
-        <label>
-          {tx("Course topic")}
-          <input
-            dir="auto"
-            maxLength={300}
-            value={brief.topic}
-            onChange={(e) => setBrief({ ...brief, topic: e.target.value })}
-          />
-        </label>
-        <label>
-          {tx("Level")}
-          <select
-            value={brief.level}
-            onChange={(e) => setBrief({ ...brief, level: e.target.value })}
-          >
-            {levels.map((x) => (
-              <option key={x} value={x}>
-                {tx(x)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {tx("Output language")}
-          <select
-            value={brief.language}
-            onChange={(e) => setBrief({ ...brief, language: e.target.value })}
-          >
-            <option value="ar">العربية</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-        <label>
-          {tx("Target learners")} {tx("(optional)")}
-          <input
-            dir="auto"
-            maxLength={600}
-            value={brief.audience}
-            onChange={(e) => setBrief({ ...brief, audience: e.target.value })}
-          />
-        </label>
-        <label>
-          {tx("Units")}
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={brief.units}
-            onChange={(e) =>
-              setBrief({ ...brief, units: Number(e.target.value) })
-            }
-          />
-        </label>
-        <label>
-          {tx("Lessons per unit")}
-          <input
-            type="number"
-            min={1}
-            max={12}
-            value={brief.lessons}
-            onChange={(e) =>
-              setBrief({ ...brief, lessons: Number(e.target.value) })
-            }
-          />
-        </label>
-      </div>
-      <div className="row">
+      <div className="row type-chips" role="tablist">
         <button
           type="button"
-          className="primary"
-          disabled={working || !brief.topic.trim()}
-          onClick={async () => {
-            work(true);
-            fail("");
-            try {
-              setPlan(
-                await ai({
-                  task: "outline",
-                  ...brief,
-                  title: info.title,
-                  program: info.program,
-                  summary: info.summary,
-                }),
-              );
-            } catch (e: any) {
-              fail(tx(e.message));
-            } finally {
-              work(false);
-            }
-          }}
+          role="tab"
+          aria-selected={source === "pdf"}
+          className={"chip" + (source === "pdf" ? " on" : "")}
+          onClick={() => setSource("pdf")}
         >
-          <Sparkles />{" "}
-          {working
-            ? tx("Generating… this can take a minute")
-            : plan
-              ? tx("Generate again")
-              : tx("Generate proposal")}
+          <FileText /> {tx("From a book or lesson (PDF)")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={source === "topic"}
+          className={"chip" + (source === "topic" ? " on" : "")}
+          onClick={() => setSource("topic")}
+        >
+          <Sparkles /> {tx("From a topic")}
         </button>
       </div>
+      {source === "pdf" ? (
+        <>
+          <div className="columns">
+            <label className="wide">
+              {tx("The book or lesson (PDF)")}
+              <input
+                type="file"
+                accept="application/pdf"
+                onChange={(e) =>
+                  setBook({ ...book, file: e.target.files?.[0] || null })
+                }
+              />
+              <small>
+                {tx(
+                  "Up to 4 MB is sent as it is. For a larger book, choose the pages to read.",
+                )}
+              </small>
+            </label>
+            <label>
+              {tx("From page")} {tx("(optional)")}
+              <input
+                type="number"
+                min={1}
+                value={book.from}
+                onChange={(e) => setBook({ ...book, from: e.target.value })}
+              />
+            </label>
+            <label>
+              {tx("To page")} {tx("(optional)")}
+              <input
+                type="number"
+                min={1}
+                value={book.to}
+                onChange={(e) => setBook({ ...book, to: e.target.value })}
+              />
+            </label>
+            <label>
+              {tx("Level (CEFR)")}
+              <select
+                value={book.level}
+                onChange={(e) => setBook({ ...book, level: e.target.value })}
+              >
+                {cefr.map((x) => (
+                  <option key={x} value={x}>
+                    {x} · ACTFL {actfl[x]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {tx("Learners")}
+              <select
+                value={book.learners}
+                onChange={(e) => setBook({ ...book, learners: e.target.value })}
+              >
+                <option value="children">{tx("Children")}</option>
+                <option value="adults">{tx("Adults")}</option>
+              </select>
+            </label>
+            <label>
+              {tx("Output language")}
+              <select
+                value={brief.language}
+                onChange={(e) =>
+                  setBrief({ ...brief, language: e.target.value })
+                }
+              >
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                style={{ width: "auto" }}
+                checked={book.exams}
+                onChange={(e) => setBook({ ...book, exams: e.target.checked })}
+              />{" "}
+              {tx("Write an exam for each unit")}
+            </label>
+            {book.exams && (
+              <label>
+                {tx("Questions per exam")}
+                <input
+                  type="number"
+                  min={3}
+                  max={15}
+                  value={book.questions}
+                  onChange={(e) =>
+                    setBook({ ...book, questions: Number(e.target.value) })
+                  }
+                />
+              </label>
+            )}
+            <label className="wide">
+              {tx("Notes for the assistant")} {tx("(optional)")}
+              <textarea
+                dir="auto"
+                rows={2}
+                maxLength={1500}
+                value={book.notes}
+                onChange={(e) => setBook({ ...book, notes: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className="row">
+            <button
+              type="button"
+              className="primary"
+              disabled={working || !book.file}
+              onClick={async () => {
+                work(true);
+                fail("");
+                try {
+                  const file = await pdfPages(
+                    book.file!,
+                    Number(book.from) || 0,
+                    Number(book.to) || 0,
+                  );
+                  const form = new FormData();
+                  form.append("file", file);
+                  form.append(
+                    "brief",
+                    JSON.stringify({
+                      level: book.level,
+                      learners: book.learners,
+                      exams: book.exams,
+                      questions: book.questions,
+                      notes: book.notes,
+                      language: brief.language,
+                      title: info.title,
+                    }),
+                  );
+                  setPlan(fromPdf(await ai(form)));
+                } catch (e: any) {
+                  fail(tx(e.message));
+                } finally {
+                  work(false);
+                }
+              }}
+            >
+              <Sparkles />{" "}
+              {working
+                ? tx("Reading the document… this can take a few minutes")
+                : plan
+                  ? tx("Generate again")
+                  : tx("Build the course from the document")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="columns">
+            <label>
+              {tx("Course topic")}
+              <input
+                dir="auto"
+                maxLength={300}
+                value={brief.topic}
+                onChange={(e) => setBrief({ ...brief, topic: e.target.value })}
+              />
+            </label>
+            <label>
+              {tx("Level")}
+              <select
+                value={brief.level}
+                onChange={(e) => setBrief({ ...brief, level: e.target.value })}
+              >
+                {levels.map((x) => (
+                  <option key={x} value={x}>
+                    {tx(x)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {tx("Output language")}
+              <select
+                value={brief.language}
+                onChange={(e) =>
+                  setBrief({ ...brief, language: e.target.value })
+                }
+              >
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label>
+              {tx("Target learners")} {tx("(optional)")}
+              <input
+                dir="auto"
+                maxLength={600}
+                value={brief.audience}
+                onChange={(e) =>
+                  setBrief({ ...brief, audience: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              {tx("Units")}
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={brief.units}
+                onChange={(e) =>
+                  setBrief({ ...brief, units: Number(e.target.value) })
+                }
+              />
+            </label>
+            <label>
+              {tx("Lessons per unit")}
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={brief.lessons}
+                onChange={(e) =>
+                  setBrief({ ...brief, lessons: Number(e.target.value) })
+                }
+              />
+            </label>
+          </div>
+          <div className="row">
+            <button
+              type="button"
+              className="primary"
+              disabled={working || !brief.topic.trim()}
+              onClick={async () => {
+                work(true);
+                fail("");
+                try {
+                  setPlan(
+                    await ai({
+                      task: "outline",
+                      ...brief,
+                      title: info.title,
+                      program: info.program,
+                      summary: info.summary,
+                    }),
+                  );
+                } catch (e: any) {
+                  fail(tx(e.message));
+                } finally {
+                  work(false);
+                }
+              }}
+            >
+              <Sparkles />{" "}
+              {working
+                ? tx("Generating… this can take a minute")
+                : plan
+                  ? tx("Generate again")
+                  : tx("Generate proposal")}
+            </button>
+          </div>
+        </>
+      )}
       {problem && <p role="alert">{problem}</p>}
       {plan && (
         <div className="stack">
@@ -746,10 +1009,34 @@ function Architect({
               )}
             </p>
           )}
+          {plan.levelMatch && (
+            <p className="notice">
+              <b>{tx("Level check")}:</b> {plan.levelMatch}
+            </p>
+          )}
+          {!!plan.review?.length && (
+            <div className="box">
+              <b>{tx("Review notes")}</b>
+              <ul>
+                {plan.review.map((x, k) => (
+                  <li key={k} dir="auto">
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {plan.units.map((u, i) => (
             <details className="box" key={i} open={i === 0}>
               <summary dir="auto">
                 {i + 1}. {u.title} · {u.lessons.length} {tx("lessons")}
+                {!!u.exam?.length &&
+                  " · " +
+                    tx("Exam") +
+                    ": " +
+                    u.exam.length +
+                    " " +
+                    tx("questions")}
               </summary>
               <div className="row">
                 <input
@@ -846,15 +1133,29 @@ function Architect({
             <button
               type="button"
               className="primary"
-              disabled={!plan.units.length}
-              onClick={() =>
+              disabled={working || !plan.units.length}
+              onClick={async () => {
+                const kept = plan.units.filter((u) => u.title.trim());
+                const name = (u: { title: string }) =>
+                  (info.title ? info.title + " · " : "") +
+                  u.title.trim() +
+                  " · " +
+                  tx("Exam");
+                const banks = kept
+                  .filter((u) => u.exam?.length)
+                  .map((u) => ({ title: name(u), items: u.exam! }));
+                if (banks.length) {
+                  work(true);
+                  const ok = await saveBanks(banks);
+                  work(false);
+                  if (!ok) return;
+                }
                 onApply(
-                  plan.units
-                    .filter((u) => u.title.trim())
-                    .map((u) => ({
-                      title: u.title.trim(),
-                      body: u.description,
-                      lessons: u.lessons
+                  kept.map((u) => ({
+                    title: u.title.trim(),
+                    body: u.description,
+                    lessons: [
+                      ...u.lessons
                         .filter((l) => l.title.trim())
                         .map((l) => ({
                           title: l.title.trim(),
@@ -863,9 +1164,29 @@ function Architect({
                           body: l.notes,
                           status: "Draft",
                         })),
-                    })),
-                )
-              }
+                      ...(u.exam?.length
+                        ? [
+                            {
+                              title: tx("Unit exam") + " · " + u.title.trim(),
+                              mode: "Quiz",
+                              minutes: 20,
+                              body:
+                                tx("Question bank") +
+                                ": " +
+                                name(u) +
+                                " (" +
+                                u.exam.length +
+                                " " +
+                                tx("questions") +
+                                ")",
+                              status: "Draft",
+                            },
+                          ]
+                        : []),
+                    ],
+                  })),
+                );
+              }}
             >
               <Plus /> {tx("Add to course")} ({plan.units.length}{" "}
               {tx("units ·")}{" "}
@@ -1610,6 +1931,20 @@ export default function CourseBuilder({
         <Architect
           info={info}
           close={() => openArchitect(false)}
+          saveBanks={async (banks) => {
+            for (const b of banks)
+              if (
+                !(await send({
+                  action: "saveBank",
+                  title: b.title,
+                  program: info.program,
+                  level: info.level,
+                  items: b.items,
+                }))
+              )
+                return false;
+            return true;
+          }}
           onApply={(added) => {
             set([
               ...units.filter((u) => u.title || u.lessons.length),

@@ -689,3 +689,59 @@ test("XPay signatures: valid, tampered, stale and malformed", async () => {
   assert.equal(minor(14.99), 1499);
   assert.equal(minor(0.1 + 0.2), 30);
 });
+
+test("Course from a PDF: the proposal is cleaned and exams become bank questions", async () => {
+  const { tidyPdfCourse, pdfBrief } = await import("../lib/pdfCourse.ts");
+  const out = tidyPdfCourse({
+    title: "  Book  ",
+    units: [
+      {
+        title: "Unit 1",
+        objectives: ["Reads the letters", ""],
+        lessons: [
+          { title: "Alif", mode: "Bogus", minutes: 999, objectives: ["x"], notes: "n", pages: "3-4" },
+          { title: "", mode: "Text" },
+        ],
+        exam: [
+          { type: "single", prompt: "Which letter?", options: ["ا", "ب"], correct_index: 0, explanation: "e" },
+          { type: "single", prompt: "Broken", options: ["one"], correct_index: 5 },
+        ],
+      },
+      { title: "", lessons: [] },
+    ],
+  });
+  assert.equal(out.title, "Book");
+  assert.equal(out.units.length, 1);
+  const u = out.units[0];
+  assert.deepEqual(u.objectives, ["Reads the letters"]);
+  assert.equal(u.lessons.length, 1);
+  assert.equal(u.lessons[0].mode, "Text");
+  assert.equal(u.lessons[0].minutes, 240);
+  assert.equal(u.lessons[0].pages, "3-4");
+  // A question that breaks the bank's rules is left out.
+  assert.equal(u.exam.length, 1);
+  assert.equal(tidyPdfCourse({ units: [{ title: "U", lessons: [], exam: [{ type: "truefalse", prompt: "p", correct_index: 0 }] }] }, false).units[0].exam.length, 0);
+  const b = pdfBrief({ level: "Z9", questions: 99, learners: "adults" });
+  assert.equal(b.level, "A1");
+  assert.equal(b.questions, 15);
+  assert.equal(b.learners, "adults");
+});
+
+test("AI providers: the chosen one first, then the others with keys", async () => {
+  const { providers } = await import("../lib/llm.ts");
+  const keep = { ...process.env };
+  try {
+    delete process.env.ANTHROPIC_API_KEY;
+    process.env.GEMINI_API_KEY = "g";
+    process.env.OPENAI_API_KEY = "o";
+    process.env.AI_PROVIDER = "openai";
+    assert.deepEqual(providers(), ["openai", "gemini"]);
+    process.env.AI_PROVIDER = "claude";
+    assert.deepEqual(providers(), ["gemini", "openai"]);
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    assert.deepEqual(providers(), []);
+  } finally {
+    process.env = keep;
+  }
+});
