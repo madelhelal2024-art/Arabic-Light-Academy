@@ -47,6 +47,15 @@ import { api } from "./api";
 import CourseBuilder, { Outline, HtmlLesson } from "./CourseBuilder";
 import CourseGallery from "./CourseGallery";
 import { CourseDetails, LessonsManager, UnitsManager } from "./CourseAdmin";
+import {
+  AttemptsManager,
+  ProctoringManager,
+  QuizView,
+  QuizzesManager,
+  useRows,
+  type QuizPage,
+  LevelResults,
+} from "./QuizAdmin";
 import QuestionBank from "./QuestionBank";
 import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
 import Builder from "./Builder";
@@ -113,7 +122,14 @@ const nav: Record<Role, Section[]> = {
     [
       "Assessment",
       ClipboardCheck,
-      ["Assignments", "Quizzes", "Question bank", "Submissions"],
+      [
+        "Assignments",
+        "Quizzes",
+        "Question bank",
+        "Quiz attempts",
+        "Exam proctoring",
+        "Submissions",
+      ],
     ],
     [
       "Communication",
@@ -409,6 +425,83 @@ function Form({
     timed && started
       ? Math.max(0, Date.parse(started) + r!.minutes! * 60000 - now)
       : 0;
+  // Proctored quizzes: the learner accepts the rules, then the browser
+  // reports tab switches, copying, right clicks and leaving full screen.
+  const proctor =
+    action === "submission" && r?.kind === "quiz"
+      ? data.rows.find(
+          (x) =>
+            x.kind === "proctor" && x.ref === r.id && x.status === "Active",
+        )
+      : undefined;
+  const rules = proctor?.rules || [];
+  const [agreed, agree] = useState(false);
+  const [warnings, warn] = useState(0);
+  const [notice, say] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!proctor || !agreed) return;
+    const report = (type: string) => {
+      api({ action: "violation", quiz: r!.id, type }).catch(() => {});
+      if (type === "rightClick") return say(tx("Right click is not allowed."));
+      warn((n) => n + 1);
+      say(
+        tx(
+          type === "tab"
+            ? "You left the quiz page. This was recorded."
+            : type === "copy"
+              ? "Copying and pasting are not allowed. This was recorded."
+              : "You left full screen. This was recorded.",
+        ),
+      );
+    };
+    const onHide = () =>
+      document.hidden && rules.includes("tab") && report("tab");
+    const onCopy = (e: Event) => {
+      if (!rules.includes("copy")) return;
+      e.preventDefault();
+      report("copy");
+    };
+    const onMenu = (e: Event) => {
+      if (!rules.includes("rightClick")) return;
+      e.preventDefault();
+      report("rightClick");
+    };
+    const onScreen = () =>
+      rules.includes("fullscreen") &&
+      !document.fullscreenElement &&
+      report("fullscreen");
+    document.addEventListener("visibilitychange", onHide);
+    for (const k of ["copy", "cut", "paste"])
+      document.addEventListener(k, onCopy);
+    document.addEventListener("contextmenu", onMenu);
+    document.addEventListener("fullscreenchange", onScreen);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      for (const k of ["copy", "cut", "paste"])
+        document.removeEventListener(k, onCopy);
+      document.removeEventListener("contextmenu", onMenu);
+      document.removeEventListener("fullscreenchange", onScreen);
+    };
+  }, [proctor?.id, agreed]);
+  useEffect(() => {
+    // Too many warnings end the attempt: it is submitted as it stands.
+    if (
+      proctor &&
+      rules.includes("autoEnd") &&
+      warnings >= (proctor.limit || 3) &&
+      formRef.current
+    ) {
+      formRef.current.noValidate = true;
+      formRef.current.requestSubmit();
+    }
+  }, [warnings]);
+  useEffect(
+    () => () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    },
+    [],
+  );
   const [course, pick] = useState(""),
     [fileId, file] = useState(""),
     [upload, uploading] = useState(false),
@@ -469,6 +562,7 @@ function Form({
       : descriptors[action];
   return (
     <form
+      ref={formRef}
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -531,7 +625,43 @@ function Form({
       }}
     >
       {action === "submission" && <p dir="auto">{r?.body}</p>}
-      {timed && !started ? (
+      {proctor && !agreed ? (
+        <div className="box stack proctor-intro">
+          <h3>{tx("This exam is proctored")}</h3>
+          {proctor.body && <p dir="auto">{proctor.body}</p>}
+          <ul>
+            {rules.includes("tab") && (
+              <li>{tx("Do not leave the exam page or switch tabs.")}</li>
+            )}
+            {rules.includes("copy") && (
+              <li>{tx("Copying and pasting are blocked.")}</li>
+            )}
+            {rules.includes("rightClick") && (
+              <li>{tx("Right click is blocked.")}</li>
+            )}
+            {rules.includes("fullscreen") && (
+              <li>{tx("The exam runs in full screen.")}</li>
+            )}
+            {rules.includes("autoEnd") && (
+              <li>
+                {tx("The exam is submitted automatically after")}{" "}
+                {proctor.limit || 3} {tx("warnings")}.
+              </li>
+            )}
+          </ul>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              if (rules.includes("fullscreen"))
+                document.documentElement.requestFullscreen?.().catch(() => {});
+              agree(true);
+            }}
+          >
+            {tx("I agree, start the exam")}
+          </button>
+        </div>
+      ) : timed && !started ? (
         <div className="box">
           <p>
             {translate(
@@ -572,9 +702,23 @@ function Form({
               {String(Math.floor(left / 1000) % 60).padStart(2, "0")}
             </p>
           )}
+          {proctor && (
+            <p className="tag" role="status">
+              {tx("Warnings")}: {warnings}
+              {rules.includes("autoEnd") ? " / " + (proctor.limit || 3) : ""}
+            </p>
+          )}
+          {notice && (
+            <p className="notice warn" role="alert">
+              {notice}
+            </p>
+          )}
           <QuizResponse
             questions={r.questions}
             shuffle={!!r.shuffle}
+            shuffleOptions={r.shuffleOptions ?? !!r.shuffle}
+            onePerPage={!!r.onePerPage}
+            backNav={r.backNav !== false}
             seed={r.id + data.me.id}
           />
         </>
@@ -808,6 +952,9 @@ export default function Portal({
   const [d, update] = useState(initial),
     [page, setPage] = useState("Dashboard"),
     // An administrator's open course: its details or its unit management.
+    [quizView, viewQuiz] = useState<{ id: string; page: QuizPage } | null>(
+      null,
+    ),
     [courseView, viewCourse] = useState<{
       mode: "details" | "units";
       id: string;
@@ -964,6 +1111,15 @@ export default function Portal({
   // Only administrators build courses; teachers see theirs read-only.
   const author = admin;
   const canBuild = () => admin;
+  // Attempts and violations load on demand for the exam pages.
+  const examPage = ["Quizzes", "Quiz attempts", "Reports"].includes(page);
+  const quizAttempts = useRows("submission", rows, admin, examPage);
+  const violationLog = useRows(
+    "violation",
+    rows,
+    admin,
+    page === "Exam proctoring",
+  );
   const canAdd =
     !parent &&
     allowed(kind) &&
@@ -1118,6 +1274,7 @@ export default function Portal({
       build(undefined);
       viewCourse(pendingView);
       pendingView = null;
+      viewQuiz(null);
       const view =
         g && Object.hasOwn(courseViews, label) ? courseViews[label] : null;
       setShortcut(view == null ? "" : label);
@@ -1226,7 +1383,12 @@ export default function Portal({
     }
   }
   function details(r: Row) {
-    const delivered = tests.some((x) => x.ref === r.id && x.student === me.id);
+    // A quiz may allow several attempts (0 means no limit).
+    const used = tests.filter(
+      (x) => x.ref === r.id && x.student === me.id,
+    ).length;
+    const limit = r.kind === "quiz" ? (r.maxAttempts ?? 1) : 1;
+    const delivered = used > 0 && limit !== 0 && used >= limit;
     return (
       <div className="stack">
         <div className="row">
@@ -1406,7 +1568,7 @@ export default function Portal({
                     className="primary"
                     onClick={() => show("submission", r)}
                   >
-                    {tx("Submit answer")}
+                    {used ? tx("Retake the quiz") : tx("Submit answer")}
                   </button>
                 ))}
               {r.kind === "submission" && staff && allowed("grade") && (
@@ -1634,6 +1796,13 @@ export default function Portal({
   );
   const reports = (
     <div className="stack">
+      <LevelResults
+        rows={rows}
+        attempts={quizAttempts.rows}
+        users={users}
+        me={me}
+        staff={staff}
+      />
       {staff && (
         <section className="panel stack">
           <h2>{tx("Teaching hours")}</h2>
@@ -2232,6 +2401,48 @@ export default function Portal({
               <CouponsAdmin rows={rows} busy={busy} send={send} />
             ) : page === "Question bank" && admin ? (
               <QuestionBank rows={rows} busy={busy} send={send} />
+            ) : page === "Quizzes" && admin ? (
+              quizView &&
+              rows.some((r) => r.kind === "quiz" && r.id === quizView.id) ? (
+                <QuizView
+                  quiz={rows.find(
+                    (r) => r.kind === "quiz" && r.id === quizView.id,
+                  )!}
+                  page={quizView.page}
+                  go={(p) => viewQuiz({ id: quizView.id, page: p })}
+                  back={() => viewQuiz(null)}
+                  rows={rows}
+                  attempts={quizAttempts.rows}
+                  users={users}
+                  busy={busy}
+                  send={send}
+                  reload={quizAttempts.reload}
+                />
+              ) : (
+                <QuizzesManager
+                  rows={rows}
+                  attempts={quizAttempts.rows}
+                  open={(q, p) => viewQuiz({ id: q.id, page: p })}
+                  create={() => show("quiz")}
+                />
+              )
+            ) : page === "Quiz attempts" && admin ? (
+              <AttemptsManager
+                rows={rows}
+                attempts={quizAttempts.rows}
+                users={users}
+                busy={busy}
+                send={send}
+                reload={quizAttempts.reload}
+              />
+            ) : page === "Exam proctoring" && admin ? (
+              <ProctoringManager
+                rows={rows}
+                violations={violationLog.rows}
+                users={users}
+                busy={busy}
+                send={send}
+              />
             ) : page === "Units and lessons" && admin ? (
               <LessonsManager
                 rows={rows}

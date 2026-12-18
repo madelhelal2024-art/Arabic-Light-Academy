@@ -601,10 +601,16 @@ export function readAnswers(questions: Question[], form: FormData) {
 export function QuizResponse({
   questions,
   shuffle = false,
+  shuffleOptions = shuffle,
+  onePerPage = false,
+  backNav = true,
   seed = "",
 }: {
   questions: Question[];
   shuffle?: boolean;
+  shuffleOptions?: boolean;
+  onePerPage?: boolean;
+  backNav?: boolean;
   seed?: string;
 }) {
   const t = useT();
@@ -612,18 +618,26 @@ export function QuizResponse({
     () => order(questions.length, shuffle, seed),
     [questions.length, shuffle, seed],
   );
+  const [at, go] = useState(0);
+  // One question per page keeps every answer in the form; the others hide.
+  const paged = onePerPage && shown.length > 1;
   return (
     <div className="stack">
+      {paged && (
+        <p className="tag" aria-live="polite">
+          {t("Question")} {at + 1} / {shown.length}
+        </p>
+      )}
       {shown.map((i, place) => {
         const q = questions[i],
           type = q.type ?? "single";
         const options = order(
           q.options.length,
-          shuffle && ["single", "multiple"].includes(type),
+          shuffleOptions && ["single", "multiple"].includes(type),
           seed + i,
         );
         return (
-          <fieldset key={i} className="question">
+          <fieldset key={i} className="question" hidden={paged && place !== at}>
             <legend dir="auto">
               {place + 1}.{" "}
               {type === "fill" ? t("Fill in the blanks") : q.prompt}
@@ -634,7 +648,12 @@ export function QuizResponse({
             {(type === "single" || type === "truefalse") &&
               options.map((n) => (
                 <label key={n} className="option">
-                  <input type="radio" required name={"answer" + i} value={n} />
+                  <input
+                    type="radio"
+                    required={!paged}
+                    name={"answer" + i}
+                    value={n}
+                  />
                   <span dir="auto">{q.options[n]}</span>
                 </label>
               ))}
@@ -652,7 +671,7 @@ export function QuizResponse({
             {type === "short" && (
               <input
                 dir="auto"
-                required
+                required={!paged}
                 maxLength={300}
                 name={"answer" + i}
                 aria-label={q.prompt}
@@ -661,7 +680,7 @@ export function QuizResponse({
             {type === "essay" && (
               <textarea
                 dir="auto"
-                required
+                required={!paged}
                 rows={5}
                 maxLength={8000}
                 name={"answer" + i}
@@ -676,7 +695,7 @@ export function QuizResponse({
                     {b < all.length - 1 && (
                       <input
                         dir="auto"
-                        required
+                        required={!paged}
                         maxLength={200}
                         name={"answer" + i + "_" + b}
                         aria-label={t("Blank") + " " + (b + 1)}
@@ -692,7 +711,7 @@ export function QuizResponse({
                 <label key={n}>
                   <span dir="auto">{left}</span>
                   <select
-                    required
+                    required={!paged}
                     name={"answer" + i + "_" + n}
                     defaultValue=""
                   >
@@ -712,7 +731,7 @@ export function QuizResponse({
                   <label key={n}>
                     {t("Position")} {n + 1}
                     <select
-                      required
+                      required={!paged}
                       name={"answer" + i + "_" + n}
                       defaultValue=""
                     >
@@ -730,6 +749,26 @@ export function QuizResponse({
           </fieldset>
         );
       })}
+      {paged && (
+        <div className="row between quiz-pager">
+          <button
+            type="button"
+            disabled={!backNav || at === 0}
+            onClick={() => go(at - 1)}
+          >
+            {t("Previous")}
+          </button>
+          {at < shown.length - 1 && (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => go(at + 1)}
+            >
+              {t("Next")}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

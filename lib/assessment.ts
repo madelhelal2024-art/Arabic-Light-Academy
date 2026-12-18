@@ -216,6 +216,8 @@ export function gradeAnswers(
     manual = 0,
     correctCount = 0;
   const lines: string[] = [];
+  // Each question's share of its points (0–1), or null when a teacher marks it.
+  const marks: (number | null)[] = [];
   questions.forEach((q, i) => {
     const type = q.type ?? "single",
       a = answers[i],
@@ -281,6 +283,7 @@ export function gradeAnswers(
       earned += part * points;
       if (part === 1) correctCount++;
     }
+    marks.push(type === "essay" ? null : Math.round(part * 1000) / 1000);
     const mark =
       type === "essay"
         ? "✎ Needs review"
@@ -301,6 +304,7 @@ export function gradeAnswers(
     score: total ? Math.round((earned * 100) / total) : 0,
     correctCount,
     automatic,
+    marks,
     body: lines.join("\n\n"),
   };
 }

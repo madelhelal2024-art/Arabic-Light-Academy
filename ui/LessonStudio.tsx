@@ -1188,7 +1188,10 @@ function QuizTab({
   const banks = rows.filter((r) => r.kind === "bank");
   const [bank, setBank] = useState(banks[0]?.id || "");
   const [q, setQ] = useState("");
-  const [picked, pick] = useState<string[]>([]);
+  // One bank is one exam: choosing a bank takes all of its questions.
+  const [picked, pick] = useState<string[]>(() =>
+    (banks[0]?.bankItems || []).map((x) => x.id),
+  );
   const [minutes, setMinutes] = useState("");
   const [pass, setPass] = useState("");
   const [reveal, setReveal] = useState(true);
@@ -1216,15 +1219,72 @@ function QuizTab({
     <div className="stack">
       {linked
         .filter((r) => r.kind === "quiz")
-        .map((r) => (
-          <div className="box row between" key={r.id}>
-            <span dir="auto">
-              <b>{r.title}</b> · {r.questions?.length || 0} {tx("questions")}
-            </span>
-            <span className={"tag " + r.status}>{tx(r.status)}</span>
-          </div>
-        ))}
-      <h4>{tx("Add questions from the question bank")}</h4>
+        .map((r) => {
+          const from = banks.find((b) => b.id === r.bank);
+          const marks = (r.questions || []).reduce(
+            (n, x: any) => n + (Number(x.points) || 1),
+            0,
+          );
+          return (
+            <div className="box row between" key={r.id}>
+              <span dir="auto">
+                <b>{r.title}</b> · {r.questions?.length || 0} {tx("questions")}{" "}
+                · {marks} {tx("points")} · {tx("result out of 100")}
+                {from && (
+                  <small>
+                    {" "}
+                    · {tx("Bank")}: {from.title}
+                  </small>
+                )}
+              </span>
+              <span className="row">
+                {from && (
+                  <button
+                    type="button"
+                    className="plain"
+                    disabled={busy}
+                    title={tx(
+                      "Replace the exam questions with the bank's current questions",
+                    )}
+                    onClick={() =>
+                      send({
+                        action: "editQuiz",
+                        id: r.id,
+                        title: r.title,
+                        body: r.body,
+                        mode: r.mode,
+                        minutes: r.minutes,
+                        pass: r.pass,
+                        showAnswers: r.showAnswers,
+                        shuffle: r.shuffle,
+                        shuffleOptions: r.shuffleOptions,
+                        showScore: r.showScore,
+                        backNav: r.backNav,
+                        onePerPage: r.onePerPage,
+                        maxAttempts: r.maxAttempts,
+                        exact: r.exact,
+                        start: r.start,
+                        end: r.end,
+                        questions: (from.bankItems || [])
+                          .slice(0, 50)
+                          .map(quizPayload),
+                      })
+                    }
+                  >
+                    {tx("Update from bank")}
+                  </button>
+                )}
+                <span className={"tag " + r.status}>{tx(r.status)}</span>
+              </span>
+            </div>
+          );
+        })}
+      <h4>{tx("Attach an exam bank to this lesson")}</h4>
+      <p className="notice teal">
+        {tx(
+          "Each bank is one exam. Choose the lesson's bank and all its questions are added. The learner's result is out of 100, and the level total adds up every exam.",
+        )}
+      </p>
       {!banks.length ? (
         <p className="empty">
           {tx("The question bank is empty. Add a bank first.")}
@@ -1236,7 +1296,15 @@ function QuizTab({
               {tx("Question bank")}
               <select
                 value={bank}
-                onChange={(e) => (setBank(e.target.value), pick([]))}
+                onChange={(e) => {
+                  setBank(e.target.value);
+                  pick(
+                    (
+                      banks.find((b) => b.id === e.target.value)?.bankItems ||
+                      []
+                    ).map((x) => x.id),
+                  );
+                }}
               >
                 {banks.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -1262,9 +1330,7 @@ function QuizTab({
             <button
               type="button"
               className="plain"
-              onClick={() =>
-                pick(picked.length ? [] : shown.slice(0, 50).map((x) => x.id))
-              }
+              onClick={() => pick(picked.length ? [] : shown.map((x) => x.id))}
             >
               {picked.length ? tx("Clear selection") : tx("Select all shown")}
             </button>
@@ -1335,7 +1401,11 @@ function QuizTab({
                 kind: "quiz",
                 course: course.id,
                 lesson: lesson.id,
-                title: lesson.title,
+                bank,
+                title:
+                  picked.length === items.length
+                    ? banks.find((b) => b.id === bank)?.title || lesson.title
+                    : lesson.title,
                 body:
                   [
                     ...new Set(chosen.map((x) => x.passage).filter(Boolean)),
@@ -1346,11 +1416,14 @@ function QuizTab({
                 shuffle: true,
                 questions: chosen.map(quizPayload),
               });
-              if (ok) pick([]);
+              if (ok) pick(items.map((x) => x.id));
             }}
           >
-            <Plus /> {tx("Create the quiz with")} {picked.length}{" "}
-            {tx("questions")}
+            <Plus />{" "}
+            {picked.length === items.length
+              ? tx("Attach the whole bank as this lesson's exam")
+              : tx("Create the quiz with")}{" "}
+            ({picked.length} {tx("questions")})
           </button>
         </>
       )}

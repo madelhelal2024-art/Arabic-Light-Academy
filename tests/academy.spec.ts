@@ -1068,9 +1068,15 @@ test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, pub
   await drawer
     .getByLabel("Question bank")
     .selectOption({ label: "Wizard bank (2)" });
-  await drawer.getByRole("button", { name: "Select all shown" }).click();
-  await drawer.getByRole("button", { name: /Create the quiz with 2/ }).click();
+  // One bank is one exam: choosing the bank takes all of its questions.
+  await drawer
+    .getByRole("button", {
+      name: /Attach the whole bank as this lesson's exam \(2/,
+    })
+    .click();
   await expect(drawer.locator(".box")).toContainText("2 questions");
+  await expect(drawer.locator(".box")).toContainText("result out of 100");
+  await expect(drawer.locator(".box")).toContainText("Bank: Wizard bank");
   await drawer.getByRole("button", { name: "Save lesson" }).click();
   await step("Media");
   await form.locator(".cover-actions input[type=file]").setInputFiles({
@@ -1765,4 +1771,163 @@ test("Course details, unit and lesson management, and scheduled lessons", async 
     await (await page.request.get("/api/academy")).json()
   ).rows.find((r: any) => r.kind === "course" && r.title === "Managed course");
   expect(course.unitHidden).toEqual([false, true]);
+});
+
+test("Exams: a bank per lesson exam, proctoring, retakes and the level total out of 100", async ({
+  page,
+  browser,
+}) => {
+  const learner = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  await sign(page, "admin");
+  await sign(learner, "student");
+  const get = async (p: Page) => (await p.request.get("/api/academy")).json();
+  const info = await get(page);
+  const teacher = info.users.find((u: any) => u.role === "teacher").id;
+  const who = info.users.find((u: any) => u.role === "student").id;
+  const made = await act(page, {
+    action: "create",
+    kind: "course",
+    teacher,
+    title: "Level one exams",
+    program: "Arabic Language",
+  });
+  const course = made.rows.find(
+    (r: any) => r.kind === "course" && r.title === "Level one exams",
+  ).id;
+  await act(page, {
+    action: "create",
+    kind: "enrollment",
+    course,
+    student: who,
+  });
+  const quiz = async (title: string, questions: any[], extra = {}) =>
+    (
+      await act(page, {
+        action: "create",
+        kind: "quiz",
+        course,
+        title,
+        body: "Answer",
+        questions,
+        ...extra,
+      })
+    ).rows.find((r: any) => r.kind === "quiz" && r.title === title).id;
+  // Lesson 1 exam: 4 points, two attempts, proctored.
+  const first = await quiz(
+    "Lesson 1 exam",
+    [
+      {
+        type: "single",
+        prompt: "Hello?",
+        options: ["مرحبا", "شكرا"],
+        correct: 0,
+        points: 2,
+      },
+      {
+        type: "single",
+        prompt: "Yes?",
+        options: ["نعم", "لا"],
+        correct: 0,
+        points: 2,
+      },
+    ],
+    { maxAttempts: 2 },
+  );
+  // Lesson 2 exam: 6 points.
+  const second = await quiz("Lesson 2 exam", [
+    {
+      type: "single",
+      prompt: "Thanks?",
+      options: ["مرحبا", "شكرا"],
+      correct: 1,
+      points: 6,
+    },
+  ]);
+  await act(page, {
+    action: "saveProctor",
+    quiz: first,
+    enabled: true,
+    rules: ["copy", "rightClick", "tab"],
+    limit: 3,
+    body: "Keep this page open.",
+  });
+  // Violations need an active rule.
+  await act(learner, { action: "violation", quiz: second, type: "copy" }, 409);
+
+  await learner.reload();
+  await learner.getByLabel("Toggle navigation").click();
+  await learner.getByPlaceholder("Search menu…").fill("Quizzes");
+  await learner.locator("nav").getByText("Quizzes").click();
+  await learner
+    .getByRole("row")
+    .filter({ hasText: "Lesson 1 exam" })
+    .getByRole("button", { name: "View", exact: true })
+    .click();
+  await learner.getByRole("button", { name: "Submit answer" }).click();
+  const dialog = learner.getByRole("dialog");
+  await expect(dialog).toContainText("This exam is proctored");
+  await expect(dialog).toContainText("Keep this page open.");
+  await dialog.getByRole("button", { name: "I agree, start the exam" }).click();
+  await dialog.locator(".question").first().click({ button: "right" });
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Right click is not allowed.",
+  );
+  await learner.evaluate(() =>
+    document.dispatchEvent(new Event("copy", { cancelable: true })),
+  );
+  await expect(dialog.getByRole("status")).toContainText("Warnings: 1");
+  await dialog.getByRole("radio", { name: "مرحبا" }).check();
+  await dialog.getByRole("radio", { name: "نعم" }).check();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  let rows = (await get(learner)).rows;
+  const attempt = rows.find(
+    (r: any) => r.kind === "submission" && r.ref === first,
+  );
+  expect(attempt.score).toBe(100);
+  expect(attempt.flagged).toBe(true);
+  expect(
+    rows.filter((r: any) => r.kind === "violation" && r.ref === first).length,
+  ).toBe(2);
+  // A second attempt is allowed, a third is not.
+  await act(learner, {
+    action: "create",
+    kind: "submission",
+    ref: first,
+    answers: [0, 0],
+  });
+  await act(
+    learner,
+    { action: "create", kind: "submission", ref: first, answers: [0, 0] },
+    409,
+  );
+  await act(learner, {
+    action: "create",
+    kind: "submission",
+    ref: second,
+    answers: [0],
+  });
+
+  // Level total: (4 + 0) of (4 + 6) points = 40 / 100.
+  await learner.reload();
+  await learner.getByLabel("Toggle navigation").click();
+  await learner.getByPlaceholder("Search menu…").fill("Progress");
+  await learner.locator("nav").getByText("Progress", { exact: true }).click();
+  const level = learner.locator(".level-results");
+  await expect(level).toContainText("100 / 100");
+  await expect(level).toContainText("0 / 100");
+  await expect(level).toContainText("40 / 100");
+  await expect(level).toContainText("2 of 2 exams");
+
+  await page.reload();
+  await page.locator("nav").getByText("Reports & Analytics").click();
+  await page.locator("nav").getByText("Reports", { exact: true }).click();
+  await page
+    .locator(".level-results select")
+    .selectOption({ label: "Level one exams" })
+    .catch(() => {});
+  await expect(page.locator(".level-results")).toContainText("40 / 100");
+  await learner.close();
 });

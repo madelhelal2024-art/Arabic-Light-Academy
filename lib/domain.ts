@@ -30,6 +30,8 @@ export type Row = {
   teacher?: string;
   course?: string;
   ref?: string;
+  // A quiz built from a question bank keeps the bank it came from.
+  bank?: string;
   body?: string;
   url?: string;
   start?: string;
@@ -97,6 +99,22 @@ export type Row = {
   opens?: string;
   days?: number;
   attachments?: string[];
+  // Quiz delivery: option shuffling, score and answer display, navigation,
+  // attempts. Attempts (submissions) keep raw answers, a mark per question
+  // and points. Proctoring rows hold the rules enabled for a quiz.
+  shuffleOptions?: boolean;
+  showScore?: boolean;
+  backNav?: boolean;
+  onePerPage?: boolean;
+  maxAttempts?: number;
+  showAnswers?: string;
+  answers?: unknown[];
+  marks?: (number | null)[];
+  earned?: number;
+  points?: number;
+  rules?: string[];
+  notes?: string;
+  flagged?: boolean;
   // Course extras: instructor blog and content protection; `drip` turns on
   // the lessons' release rules. A learner's copy of a lesson not open yet
   // is `locked`, without its content.
@@ -354,6 +372,7 @@ export function children(s: State, parentId: string): User[] {
 // load them a page at a time instead of with every view.
 export const pagedKinds = [
   "submission",
+  "violation",
   "evaluation",
   "assignment",
   "attendance",
@@ -532,7 +551,13 @@ export function view(s: State, u: User) {
       if (r.kind === "enrollment")
         return r.status === "Active" && (teacher || r.student === u.id);
       if (
-        ["submission", "attendance", "evaluation", "attempt"].includes(r.kind)
+        [
+          "submission",
+          "attendance",
+          "evaluation",
+          "attempt",
+          "violation",
+        ].includes(r.kind)
       )
         return teacher
           ? peers.has(r.student!) && enrolled(s, r.course, r.student)
@@ -545,10 +570,15 @@ export function view(s: State, u: User) {
           "quiz",
           "session",
           "announcement",
+          "proctor",
         ].includes(r.kind) &&
         (teacher || (r.status !== "Draft" && !hiddenUnit(s, r)))
       );
     })
+    .map((r) =>
+      // Proctoring notes are for staff only.
+      r.kind === "proctor" && !admin && !teacher ? { ...r, notes: "" } : r,
+    )
     .map((r) => {
       // Scheduled lessons stay closed to learners until they open.
       if (!admin && !teacher && (r.kind === "lesson" || r.kind === "quiz")) {
@@ -787,16 +817,20 @@ export function operate(s: State, u: User, p: any) {
       "This lesson is not open yet",
       409,
     );
+    const { left, limit } = attemptsLeft(s, a, u.id);
     check(
-      !s.rows.some(
-        (x) => x.kind === "submission" && x.ref === a.id && x.student === u.id,
-      ),
-      "Already submitted",
+      left > 0,
+      limit === 1 ? "Already submitted" : "No attempts left",
       409,
     );
+    // A new attempt starts only when no attempt is open.
     if (
       !s.rows.some(
-        (x) => x.kind === "attempt" && x.ref === a.id && x.student === u.id,
+        (x) =>
+          x.kind === "attempt" &&
+          x.ref === a.id &&
+          x.student === u.id &&
+          x.status !== "Finished",
       )
     )
       add("attempt", a.title, "Started", {
@@ -1190,6 +1224,112 @@ export function operate(s: State, u: User, p: any) {
     else add("coupon", fields.code, fields.status, fields);
     return;
   }
+  if (p.action === "gradeAttempt") {
+    // Mark a quiz attempt question by question: written answers, or any
+    // automatic mark the teacher overrides.
+    const r = find(p.id, "submission");
+    const quiz = find(r.ref!, "quiz");
+    check(admin || (teacher && active(s, u, r.course)));
+    check(
+      Array.isArray(r.marks) && quiz.questions?.length === r.marks.length,
+      "This attempt has no question-by-question record",
+      409,
+    );
+    check(p.points && typeof p.points === "object", "Enter the marks", 400);
+    const marks = [...r.marks];
+    for (const [k, v] of Object.entries(p.points)) {
+      const i = Number(k);
+      check(
+        Number.isInteger(i) && i >= 0 && i < marks.length,
+        "Invalid question",
+        400,
+      );
+      const full = quiz.questions[i].points ?? 1;
+      marks[i] = num(v, full, 0) / full;
+    }
+    const earned =
+      Math.round(
+        marks.reduce(
+          (n: number, m, i) => n + (m ?? 0) * (quiz.questions![i].points ?? 1),
+          0,
+        ) * 100,
+      ) / 100;
+    const total =
+      r.points || quiz.questions.reduce((n, q) => n + (q.points ?? 1), 0);
+    const score = total ? Math.round((earned * 100) / total) : 0;
+    const done = marks.every((m) => m != null);
+    const verdict =
+      quiz.pass == null || !done
+        ? ""
+        : score >= quiz.pass
+          ? " · Passed"
+          : " · Not passed";
+    patch(r, {
+      marks,
+      earned,
+      score: done ? score : undefined,
+      status: done ? "Graded" : "Submitted",
+      level: earned + "/" + total + " points" + verdict,
+    });
+    if (done)
+      notify(
+        r.student!,
+        "Quiz result · " + quiz.title,
+        score + "/100" + verdict,
+      );
+    return;
+  }
+  if (p.action === "saveProctor") {
+    // Proctoring rules for one quiz: browser lockdown and what a violation does.
+    check(admin);
+    const quiz = find(p.quiz, "quiz");
+    const allowed = ["tab", "copy", "rightClick", "fullscreen", "autoEnd"];
+    check(
+      Array.isArray(p.rules) &&
+        p.rules.every((x: unknown) => allowed.includes(x as string)),
+      "Choose valid rules",
+      400,
+    );
+    const fields = {
+      ref: quiz.id,
+      course: quiz.course,
+      rules: [...new Set(p.rules as string[])],
+      limit: num(p.limit ?? 3, 20, 1),
+      body: str(p.body, 500),
+      notes: str(p.notes, 2000),
+      status: p.enabled === false ? "Off" : "Active",
+    };
+    const old = s.rows.find((r) => r.kind === "proctor" && r.ref === quiz.id);
+    if (old) patch(old, fields);
+    else add("proctor", quiz.title, fields.status, fields);
+    return;
+  }
+  if (p.action === "violation") {
+    // A learner's browser reports a proctoring rule broken during a quiz.
+    check(student);
+    const quiz = find(p.quiz, "quiz");
+    check(active(s, u, quiz.course), "Access denied", 403);
+    const rule = s.rows.find(
+      (r) => r.kind === "proctor" && r.ref === quiz.id && r.status === "Active",
+    );
+    check(rule, "This quiz is not proctored", 409);
+    const type = choice(p.type, ["tab", "copy", "rightClick", "fullscreen"]);
+    check(
+      s.rows.filter(
+        (r) =>
+          r.kind === "violation" && r.ref === quiz.id && r.student === u.id,
+      ).length < 300,
+      "Too many events",
+      429,
+    );
+    add("violation", quiz.title, type === "rightClick" ? "Note" : "Warning", {
+      ref: quiz.id,
+      course: quiz.course,
+      student: u.id,
+      mode: type,
+    });
+    return;
+  }
   if (p.action === "joinCourse") {
     // A learner joins a free published course from the public catalogue.
     // Paid courses are bought through the cart instead.
@@ -1575,17 +1715,31 @@ export function operate(s: State, u: User, p: any) {
       "This lesson is not open yet",
       409,
     );
-    check(
-      !s.rows.some((x) => x.kind === k && x.ref === a.id && x.student === u.id),
-      "Already submitted",
-      409,
-    );
+    if (a.kind === "quiz") {
+      const { left, limit } = attemptsLeft(s, a, u.id);
+      check(
+        left > 0,
+        limit === 1 ? "Already submitted" : "No attempts left",
+        409,
+      );
+    } else
+      check(
+        !s.rows.some(
+          (x) => x.kind === k && x.ref === a.id && x.student === u.id,
+        ),
+        "Already submitted",
+        409,
+      );
     check(!hiddenUnit(s, a), "Access denied", 403);
     check(!a.start || Date.parse(a.start) <= Date.now(), "Not open yet", 409);
     if (a.kind === "quiz" && a.questions?.length) {
       if (a.minutes) {
         const started = s.rows.find(
-          (x) => x.kind === "attempt" && x.ref === a.id && x.student === u.id,
+          (x) =>
+            x.kind === "attempt" &&
+            x.ref === a.id &&
+            x.student === u.id &&
+            x.status !== "Finished",
         );
         check(started, "Start the quiz first", 409);
         check(
@@ -1625,6 +1779,22 @@ export function operate(s: State, u: User, p: any) {
           result.total +
           " points" +
           verdict;
+      // Violations recorded during this attempt flag it for review.
+      const open = s.rows
+        .filter(
+          (x) => x.kind === "attempt" && x.ref === a.id && x.student === u.id,
+        )
+        .sort((x, y) => y.created.localeCompare(x.created))[0];
+      if (open && open.status !== "Finished")
+        patch(open, { status: "Finished" });
+      const flagged = s.rows.some(
+        (x) =>
+          x.kind === "violation" &&
+          x.ref === a.id &&
+          x.student === u.id &&
+          !x.archived &&
+          (!open || x.created >= open.created),
+      );
       add(k, a.title, result.manual ? "Submitted" : "Graded", {
         ref: a.id,
         course: a.course,
@@ -1632,6 +1802,11 @@ export function operate(s: State, u: User, p: any) {
         student: u.id,
         score: result.manual ? undefined : result.score,
         level,
+        answers: p.answers,
+        marks: result.marks,
+        earned: result.earned,
+        points: result.total,
+        flagged: flagged || undefined,
       });
       if (!result.manual)
         notify(
@@ -1817,6 +1992,11 @@ export function operate(s: State, u: User, p: any) {
       body: str(p.body, 8000, true),
       questions,
       ref: lesson?.id,
+      bank:
+        typeof p.bank === "string" &&
+        s.rows.some((x) => x.kind === "bank" && x.id === p.bank)
+          ? p.bank
+          : undefined,
       ...quizSettings(p),
     });
     // Keep keys in an independent record outside student RLS and API views.
@@ -1876,12 +2056,36 @@ function quizSettings(p: any): Partial<Row> {
     mode: p.mode ? choice(p.mode, examModes) : "Quiz",
     minutes,
     pass,
-    reveal: p.reveal === true,
+    // Correct answers show immediately, after the due date, or never.
+    reveal: p.showAnswers ? p.showAnswers === "immediately" : p.reveal === true,
+    showAnswers: p.showAnswers
+      ? choice(p.showAnswers, ["immediately", "after", "never"])
+      : p.reveal === true
+        ? "immediately"
+        : "never",
     shuffle: p.shuffle === true,
+    shuffleOptions:
+      p.shuffleOptions == null ? p.shuffle === true : p.shuffleOptions === true,
+    showScore: p.showScore !== false,
+    backNav: p.backNav !== false,
+    onePerPage: p.onePerPage === true,
+    maxAttempts:
+      p.maxAttempts == null || p.maxAttempts === ""
+        ? 1
+        : num(p.maxAttempts, 50, 0),
     exact: p.exact === true,
     start: p.start ? date(p.start) : undefined,
     end: p.end ? date(p.end) : undefined,
   };
+}
+// How many attempts a learner has used on a quiz, and whether one is open.
+function attemptsLeft(s: State, quiz: Row, student: string) {
+  const used = s.rows.filter(
+    (x) =>
+      x.kind === "submission" && x.ref === quiz.id && x.student === student,
+  ).length;
+  const limit = quiz.maxAttempts ?? 1;
+  return { used, left: limit === 0 ? Infinity : limit - used, limit };
 }
 // Older quizzes and imports read `correct`; keep it filled when every question is single choice.
 function legacyKey(questions: Question[], key: KeyEntry[]) {
