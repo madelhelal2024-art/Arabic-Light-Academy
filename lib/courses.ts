@@ -342,12 +342,14 @@ export function courseCatalogue(s: State, lang: Lang, user?: User) {
               .filter(Boolean)
               .join(" · "),
           ) +
-          '</small><h2><a href="' +
+          '</small><h2 dir="auto"><a href="' +
           link +
           '">' +
           esc(c.title) +
           "</a></h2>" +
-          (c.summary ? '<p class="summary">' + esc(c.summary) + "</p>" : "") +
+          (c.summary
+            ? '<p class="summary" dir="auto">' + esc(c.summary) + "</p>"
+            : "") +
           '<p class="meta">' +
           lessons.length +
           (ar ? " درسًا" : " lessons") +
@@ -480,7 +482,7 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
       ? '<section class="course-block"><h2>' +
         title +
         '</h2><ul class="ticks">' +
-        items.map((x) => "<li>" + esc(x) + "</li>").join("") +
+        items.map((x) => '<li dir="auto">' + esc(x) + "</li>").join("") +
         "</ul></section>"
       : "";
   const units = (
@@ -499,7 +501,7 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
       (u, i) =>
         '<details class="unit" ' +
         (i === 0 ? "open" : "") +
-        "><summary><b>" +
+        '><summary><b dir="auto">' +
         (i + 1) +
         ". " +
         esc(u.title) +
@@ -511,7 +513,7 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
           .map((l) => {
             const kind = (types[l.mode || "Text"] || types.Text)[ar ? 1 : 0];
             const head =
-              '<span class="l-title">' +
+              '<span class="l-title" dir="auto">' +
               esc(l.title) +
               "</span><small>" +
               esc(kind) +
@@ -576,10 +578,10 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
       : c.file
         ? '<img class="main wide" alt="" src="' + img(c.file) + '"/>'
         : "") +
-    '</div><div class="details"><h1>' +
+    '</div><div class="details"><h1 dir="auto">' +
     esc(c.title) +
     "</h1>" +
-    (c.summary ? '<p class="lead">' + esc(c.summary) + "</p>" : "") +
+    (c.summary ? '<p class="lead" dir="auto">' + esc(c.summary) + "</p>" : "") +
     '<p class="price">' +
     priceTag(c, ar) +
     "</p>" +
@@ -594,8 +596,9 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
       ? '<section class="course-block"><h2>' +
         (ar ? "عن الدورة" : "About the course") +
         "</h2>" +
+        '<div dir="auto">' +
         (c.rich || '<p class="pre">' + esc(c.body) + "</p>") +
-        "</section>"
+        "</div></section>"
       : "") +
     (units.length
       ? '<section class="course-block"><h2>' +

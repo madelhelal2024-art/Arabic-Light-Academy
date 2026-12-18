@@ -26,6 +26,16 @@ const providers: [RegExp, (m: RegExpMatchArray) => string][] = [
     /^(https:\/\/www\.canva\.com\/design\/[\w-]+\/[\w-]+\/view)/i,
     (m) => m[1] + "?embed",
   ],
+  // Files shared from Google Drive (PDFs, videos) in Drive's own viewer.
+  [
+    /^https:\/\/drive\.google\.com\/file\/d\/([\w-]{10,})/i,
+    (m) => "https://drive.google.com/file/d/" + m[1] + "/preview",
+  ],
+  // PowerPoint and Word files at a public address, in Microsoft's viewer.
+  [
+    /^(https:\/\/view\.officeapps\.live\.com\/op\/embed\.aspx\?src=https%3A%2F%2F[\w%.~-]+)$/i,
+    (m) => m[1],
+  ],
 ];
 // Frame hosts, for the Content-Security-Policy frame-src list.
 export const embedHosts = [
@@ -38,6 +48,8 @@ export const embedHosts = [
   "https://view.genial.ly",
   "https://docs.google.com",
   "https://www.canva.com",
+  "https://drive.google.com",
+  "https://view.officeapps.live.com",
 ];
 // A pasted <iframe src="…"> or a plain link, reduced to its address.
 export function linkFromEmbed(input: string) {
