@@ -808,3 +808,31 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
 .header {
   z-index: 100;
 }
+/* Course page: reviews and FAQ */
+.course-block.reviews .rating-summary b {
+  font-size: 1.6rem;
+}
+.course-block .stars {
+  color: #e0a106;
+  letter-spacing: 1px;
+}
+.course-block.reviews .review {
+  border-top: 1px solid #eadfd4;
+  padding: 12px 0;
+}
+.course-block.reviews blockquote {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  background: #f6f1ec;
+  border-radius: 10px;
+}
+.course-block.faq details {
+  border: 1px solid #eadfd4;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+.course-block.faq summary {
+  cursor: pointer;
+  font-weight: 600;
+}

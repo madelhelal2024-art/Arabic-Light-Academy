@@ -35,6 +35,7 @@ import {
   BookOpenCheck,
   Layers3,
   FileBadge,
+  MessagesSquare,
 } from "lucide-react";
 import {
   pagedKinds,
@@ -59,6 +60,7 @@ import {
 import QuestionBank from "./QuestionBank";
 import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
 import { OffersManager } from "./OfferAdmin";
+import { Discussions, Reviews, Faq } from "./Community";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -140,6 +142,11 @@ const nav: Record<Role, Section[]> = {
       ["Announcements", "Messages", "Notifications", "Support"],
     ],
     [
+      "Community",
+      MessagesSquare,
+      ["Discussions", "Lesson comments", "Reviews", "FAQ"],
+    ],
+    [
       "Finance & Commerce",
       Wallet,
       ["Subscriptions", "Payments", "Books", "Coupons", "Orders"],
@@ -169,7 +176,16 @@ const nav: Record<Role, Section[]> = {
     [
       "Communication",
       Mail,
-      ["Announcements", "Messages", "Notifications", "Support", "Settings"],
+      [
+        "Announcements",
+        "Messages",
+        "Discussions",
+        "Reviews",
+        "FAQ",
+        "Notifications",
+        "Support",
+        "Settings",
+      ],
     ],
   ],
   student: [
@@ -203,7 +219,16 @@ const nav: Record<Role, Section[]> = {
     [
       "Communication",
       MessageSquare,
-      ["Announcements", "Messages", "Notifications", "Support", "Settings"],
+      [
+        "Announcements",
+        "Messages",
+        "Discussions",
+        "Reviews",
+        "FAQ",
+        "Notifications",
+        "Support",
+        "Settings",
+      ],
     ],
   ],
   parent: [
@@ -2400,6 +2425,26 @@ export default function Portal({
               </div>
             ) : page === "Books" && admin ? (
               <BooksAdmin rows={rows} busy={busy} send={send} />
+            ) : page === "Discussions" || page === "Lesson comments" ? (
+              <Discussions
+                key={page}
+                lessonsOnly={page === "Lesson comments"}
+                rows={rows}
+                users={users}
+                me={me}
+                busy={busy}
+                send={send}
+              />
+            ) : page === "Reviews" ? (
+              <Reviews
+                rows={rows}
+                users={users}
+                me={me}
+                busy={busy}
+                send={send}
+              />
+            ) : page === "FAQ" ? (
+              <Faq rows={rows} users={users} me={me} busy={busy} send={send} />
             ) : (page === "Bundles" || page === "Learning paths") && admin ? (
               <OffersManager
                 key={page}

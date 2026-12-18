@@ -385,6 +385,84 @@ export function courseCatalogue(s: State, lang: Lang, user?: User) {
   );
 }
 
+// Approved reviews on a course page: the average, the count and the latest
+// ten, each with the instructor's reply when there is one.
+function reviewsBlock(s: State, c: Row, ar: boolean) {
+  const list = s.rows
+    .filter(
+      (r) =>
+        r.kind === "review" && r.course === c.id && r.status === "Approved",
+    )
+    .sort((a, b) => b.created.localeCompare(a.created));
+  if (!list.length) return "";
+  const average = list.reduce((n, r) => n + (r.rating || 0), 0) / list.length;
+  const stars = (n: number) =>
+    '<span class="stars" aria-label="' +
+    n +
+    '/5">' +
+    "★".repeat(Math.round(n)) +
+    "☆".repeat(5 - Math.round(n)) +
+    "</span>";
+  // Many learners are children: reviews show no names on the public site.
+  return (
+    '<section class="course-block reviews"><h2>' +
+    (ar ? "تقييمات الطلاب" : "Learner reviews") +
+    '</h2><p class="rating-summary"><b>' +
+    average.toFixed(1) +
+    "</b> " +
+    stars(average) +
+    " <small>(" +
+    list.length +
+    (ar ? " تقييمًا" : list.length === 1 ? " review" : " reviews") +
+    ")</small></p>" +
+    list
+      .slice(0, 10)
+      .map(
+        (r) =>
+          '<article class="review"><header><b>' +
+          (ar ? "طالب" : "Learner") +
+          "</b> " +
+          stars(r.rating || 0) +
+          "</header>" +
+          (r.body ? '<p dir="auto">' + esc(r.body) + "</p>" : "") +
+          (r.response
+            ? '<blockquote dir="auto"><b>' +
+              (ar ? "رد المعلم" : "Instructor reply") +
+              ":</b> " +
+              esc(r.response) +
+              "</blockquote>"
+            : "") +
+          "</article>",
+      )
+      .join("") +
+    "</section>"
+  );
+}
+// The course's published questions and answers.
+function faqBlock(s: State, c: Row, ar: boolean) {
+  const list = s.rows
+    .filter(
+      (r) => r.kind === "faq" && r.course === c.id && r.status === "Published",
+    )
+    .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9));
+  if (!list.length) return "";
+  return (
+    '<section class="course-block faq"><h2>' +
+    (ar ? "الأسئلة الشائعة" : "Frequently asked questions") +
+    "</h2>" +
+    list
+      .map(
+        (r) =>
+          '<details><summary dir="auto">' +
+          esc(r.title) +
+          '</summary><p dir="auto" class="pre">' +
+          esc(r.body) +
+          "</p></details>",
+      )
+      .join("") +
+    "</section>"
+  );
+}
 export function coursePage(s: State, lang: Lang, id: string, user?: User) {
   const ar = lang === "ar",
     base = ar ? "/ar" : "";
@@ -531,6 +609,8 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
       ar ? "لمن هذه الدورة" : "Who this course is for",
       list(c.audience),
     ) +
+    reviewsBlock(s, c, ar) +
+    faqBlock(s, c, ar) +
     '<section class="course-block how"><h2>' +
     (ar ? "كيف تدرس بعد التسجيل؟" : "How it works after you enrol") +
     "</h2><ol>" +

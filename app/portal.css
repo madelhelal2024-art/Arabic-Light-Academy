@@ -4084,3 +4084,114 @@ table.attempts td {
   margin-bottom: 6px;
   font-weight: 600;
 }
+/* ——— Community: discussions, reviews, FAQ ——— */
+.discussion-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: start;
+  width: 100%;
+  border: 1px solid var(--border);
+}
+.discussion-card .grow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.discussion-card small {
+  color: var(--muted);
+}
+.reply-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.reply-count .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e0a106;
+}
+.pill.amber {
+  background: #fff1dc;
+  color: #a5650a;
+}
+.pill.green {
+  background: #e3f6ec;
+  color: #11804f;
+}
+.pill.teal {
+  background: #e0f4f6;
+  color: #1a7d86;
+}
+.thread .post {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.thread .post.reply {
+  margin-inline-start: 28px;
+}
+.thread .post.staff {
+  background: #f4fafb;
+  border-color: #b7e3e7;
+}
+.thread .post header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.thread .post header small {
+  color: var(--muted);
+}
+.stars svg {
+  width: 16px;
+  color: #d8d2cc;
+}
+.stars svg.on {
+  color: #e0a106;
+  fill: #e0a106;
+}
+.star-pick button svg {
+  width: 30px;
+  height: 30px;
+  color: #d8d2cc;
+}
+.star-pick button.on svg {
+  color: #e0a106;
+  fill: #e0a106;
+}
+.review-card .response {
+  margin: 0;
+  background: #f4f1ee;
+  border-inline-start: 3px solid #b4612d;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.review-card .response p {
+  margin: 4px 0 0;
+}
+.dist-row {
+  align-items: center;
+  gap: 10px;
+}
+.dist-row > span:first-child {
+  width: 34px;
+}
+.faq-item summary {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.faq-item summary small {
+  color: var(--muted);
+}
+@media (max-width: 700px) {
+  .thread .post.reply {
+    margin-inline-start: 10px;
+  }
+}

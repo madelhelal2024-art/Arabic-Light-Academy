@@ -2110,10 +2110,152 @@ test("Simultaneous saves by different people all succeed", async ({
       }),
     ),
   );
-  const statuses = await Promise.all(results.map(async (r) => r.status() + (r.ok() ? "" : " " + (await r.text()).slice(0, 80))));
+  const statuses = await Promise.all(
+    results.map(
+      async (r) =>
+        r.status() + (r.ok() ? "" : " " + (await r.text()).slice(0, 80)),
+    ),
+  );
   expect(statuses).toEqual(Array(12).fill("200"));
   const rows = (await (await admin.request.get("/api/academy")).json()).rows;
   expect(rows.filter((r: any) => /^Race /.test(r.title)).length).toBe(12);
   await learner.close();
   await admin.close();
+});
+
+// Opens a portal page through the menu search, whichever group holds it.
+const openPage = async (p: Page, name: string) => {
+  await p.getByPlaceholder("Search menu…").fill(name);
+  await p.locator("nav").getByText(name, { exact: true }).click();
+  await p.getByPlaceholder("Search menu…").fill("");
+};
+
+test("Community: discussions, reviews with moderation and FAQ on the course page", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.role === "teacher").id;
+  const studentId = info.users.find((u: any) => u.role === "student").id;
+  await act(page, {
+    action: "buildCourse",
+    title: "Community course",
+    summary: "Talk, rate and ask.",
+    program: "Arabic Language",
+    level: "Beginner",
+    mode: "Hybrid",
+    teacher: teacherId,
+    amount: "",
+    status: "Published",
+    goals: "One\nTwo\nThree",
+    units: [
+      {
+        title: "Unit",
+        lessons: [
+          {
+            title: "Greetings",
+            mode: "Text",
+            status: "Published",
+            body: "Text",
+          },
+        ],
+      },
+    ],
+  });
+  const rows = (await (await page.request.get("/api/academy")).json()).rows;
+  const course = rows.find(
+    (r: any) => r.kind === "course" && r.title === "Community course",
+  );
+  await act(page, {
+    action: "create",
+    kind: "enrollment",
+    course: course.id,
+    student: studentId,
+  });
+
+  // A learner asks on a lesson; the teacher answers; the learner resolves it.
+  const learner = await browser.newPage();
+  const teacher = await browser.newPage();
+  await sign(learner, "student");
+  await sign(teacher, "teacher");
+  await openPage(learner, "Discussions");
+  await learner.getByRole("button", { name: "New discussion" }).click();
+  await learner
+    .getByLabel("Course", { exact: true })
+    .last()
+    .selectOption(course.id);
+  await learner.getByLabel("Lesson").selectOption({ label: "Greetings" });
+  await learner.getByLabel("Title").fill("How do I answer marhaban?");
+  await learner
+    .getByLabel("Your question or comment")
+    .fill("What is the reply?");
+  await learner.getByRole("button", { name: "Post" }).click();
+  await expect(learner.locator(".discussion-card")).toContainText(
+    "How do I answer marhaban?",
+  );
+
+  await teacher.reload();
+  await openPage(teacher, "Discussions");
+  await teacher.locator(".discussion-card", { hasText: "marhaban" }).click();
+  await teacher.getByLabel("Your reply").fill("Marhaban bik!");
+  await teacher.getByRole("button", { name: "Reply" }).click();
+  await expect(teacher.locator(".post.reply")).toContainText("Marhaban bik!");
+
+  await learner.reload();
+  await openPage(learner, "Discussions");
+  await learner.locator(".discussion-card", { hasText: "marhaban" }).click();
+  await expect(learner.locator(".post.reply.staff")).toContainText(
+    "Marhaban bik!",
+  );
+  await learner.getByRole("button", { name: "Mark resolved" }).click();
+  await expect(learner.getByRole("button", { name: "Reopen" })).toBeVisible();
+
+  // The learner rates the course; it shows publicly only after approval.
+  await openPage(learner, "Reviews");
+  await learner.locator(".write-review select").selectOption(course.id);
+  await learner.getByRole("radio", { name: "4 stars" }).click();
+  await learner.getByLabel("Your review").fill("Clear and friendly lessons");
+  await learner.getByRole("button", { name: "Send review" }).click();
+  await expect(learner.locator(".review-card")).toContainText("Pending");
+  const visitor = await browser.newPage({ baseURL: base });
+  await visitor.goto("/courses/" + course.id);
+  await expect(visitor.locator(".course-block.reviews")).toHaveCount(0);
+
+  await page.reload();
+  await openPage(page, "Reviews");
+  const card = page.locator(".review-card", { hasText: "Clear and friendly" });
+  await card.getByRole("button", { name: "Approve" }).click();
+  await expect(card).toContainText("Approved");
+  await card.getByRole("button", { name: "Reply" }).click();
+  await card.getByLabel("Your reply").fill("Thank you for learning with us");
+  await card.getByRole("button", { name: "Save reply" }).click();
+  await expect(card.locator(".response")).toContainText("Thank you");
+
+  // The teacher adds a question and answer for the course.
+  await openPage(teacher, "FAQ");
+  await teacher
+    .getByRole("button", { name: "Add new question" })
+    .first()
+    .click();
+  const faqForm = teacher.locator("form", { hasText: "Add new question" });
+  await faqForm.getByLabel("Question").fill("Do I get a certificate?");
+  await faqForm.getByLabel("Answer").fill("Yes, after the final exam.");
+  await faqForm.getByLabel("Course").selectOption(course.id);
+  await faqForm.getByLabel("Category").selectOption("Certificates");
+  await faqForm.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(teacher.locator(".faq-item")).toContainText(
+    "Do I get a certificate?",
+  );
+
+  await visitor.goto("/courses/" + course.id);
+  const reviews = visitor.locator(".course-block.reviews");
+  await expect(reviews).toContainText("4.0");
+  await expect(reviews).toContainText("Clear and friendly lessons");
+  await expect(reviews).toContainText("Thank you for learning with us");
+  await expect(reviews).not.toContainText("Demo Learner");
+  await expect(visitor.locator(".course-block.faq")).toContainText(
+    "Do I get a certificate?",
+  );
+  for (const p of [learner, teacher, visitor]) await p.close();
 });

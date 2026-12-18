@@ -34,6 +34,12 @@ export type Row = {
   bank?: string;
   // Bundles and learning paths: banner image, sales cap.
   banner?: string;
+  // Discussions, reviews and FAQ.
+  replies?: Reply[];
+  rating?: number;
+  response?: string;
+  respondedAt?: string;
+  category?: string;
   maxSales?: number;
   body?: string;
   url?: string;
@@ -303,6 +309,14 @@ export function enrolled(s: State, c?: string, id?: string) {
 }
 // A bundle or learning path on sale now: published, inside its dates, and
 // under its sales cap.
+export type Reply = { id: string; author: string; body: string; at: string };
+export const faqCategories = [
+  "General",
+  "Technical",
+  "Content",
+  "Payment",
+  "Certificates",
+];
 export function bundleOpen(s: State, b: Row, now = Date.now()) {
   if (b.kind !== "bundle" || b.status !== "Published") return false;
   if (b.start && Date.parse(b.start) > now) return false;
@@ -566,8 +580,13 @@ export function view(s: State, u: User) {
       // Archived totals: own, and for teachers those of people they teach.
       if (r.kind === "tally")
         return r.ref === u.id || (teacher && peers.has(r.ref!));
+      if (r.kind === "faq" && !r.course) return r.status === "Published";
       if (!courses.includes(r.course!)) return false;
       if (r.kind === "quiz-key") return teacher;
+      if (r.kind === "discussion") return true;
+      if (r.kind === "review")
+        return teacher || r.status === "Approved" || r.student === u.id;
+      if (r.kind === "faq") return teacher || r.status === "Published";
       if (r.kind === "enrollment")
         return r.status === "Active" && (teacher || r.student === u.id);
       if (
@@ -634,9 +653,16 @@ export function view(s: State, u: User) {
           ? { ...r, questions: undefined }
           : r,
     );
+  // People who wrote in a course's discussions or reviews are named there.
+  const named = new Set(peers);
+  for (const r of rows)
+    if (r.kind === "discussion" || r.kind === "review") {
+      named.add(r.author);
+      for (const x of r.replies || []) named.add(x.author);
+    }
   return {
     users: s.users
-      .filter((x) => admin || (peers.has(x.id) && x.enabled))
+      .filter((x) => admin || (named.has(x.id) && x.enabled))
       .map((x) => ({
         ...noSecrets(x),
         email: admin || x.id === u.id ? x.email : "",
@@ -1443,6 +1469,141 @@ export function operate(s: State, u: User, p: any) {
       if (c && !enrolled(s, c.id, u.id))
         add("enrollment", c.title, "Active", { student: u.id, course: c.id });
     }
+    return;
+  }
+  if (p.action === "discuss") {
+    // A question or comment in a course, or on one of its lessons.
+    const c = find(p.course, "course");
+    check(admin || active(s, u, c.id), "Join the course to take part.", 403);
+    const lesson = p.lesson ? find(p.lesson, "lesson") : undefined;
+    check(
+      !lesson || lesson.course === c.id,
+      "Choose a lesson of this course",
+      400,
+    );
+    add("discussion", str(p.title, 200, true), "Open", {
+      course: c.id,
+      ref: lesson?.id,
+      body: str(p.body, 5000, true),
+      replies: [],
+    });
+    if (!teacher && c.teacher)
+      notify(c.teacher, "New discussion · " + c.title, str(p.title, 200));
+    return;
+  }
+  if (p.action === "reply") {
+    const d = find(p.id, "discussion");
+    check(
+      admin || active(s, u, d.course),
+      "Join the course to take part.",
+      403,
+    );
+    const replies = d.replies || [];
+    check(
+      replies.length < 200,
+      "This discussion is full. Start a new one.",
+      409,
+    );
+    patch(d, {
+      replies: [
+        ...replies,
+        {
+          id: crypto.randomUUID(),
+          author: u.id,
+          body: str(p.body, 5000, true),
+          at: new Date().toISOString(),
+        },
+      ],
+    });
+    // The person who asked hears about replies; staff hear about learners'.
+    if (d.author !== u.id) notify(d.author, "New reply · " + d.title);
+    const c = find(d.course!, "course");
+    if (!admin && !teacher && c.teacher && c.teacher !== d.author)
+      notify(c.teacher, "New reply · " + d.title);
+    return;
+  }
+  if (p.action === "resolveDiscussion") {
+    const d = find(p.id, "discussion");
+    check(
+      admin || d.author === u.id || (teacher && active(s, u, d.course)),
+      "Access denied",
+      403,
+    );
+    patch(d, { status: choice(p.status, ["Open", "Resolved"]) });
+    return;
+  }
+  if (p.action === "review") {
+    // One review per learner and course; editing it sends it back to review.
+    const c = find(p.course, "course");
+    check(
+      u.role === "student" && enrolled(s, c.id, u.id),
+      "Only learners enrolled in the course can review it.",
+      403,
+    );
+    const rating = Number(p.rating);
+    check(
+      Number.isInteger(rating) && rating >= 1 && rating <= 5,
+      "Choose 1 to 5 stars",
+      400,
+    );
+    const fields = { rating, body: str(p.body, 2000) };
+    const old = s.rows.find(
+      (r) => r.kind === "review" && r.course === c.id && r.student === u.id,
+    );
+    if (old) patch(old, { ...fields, status: "Pending" });
+    else
+      add("review", c.title, "Pending", {
+        ...fields,
+        course: c.id,
+        student: u.id,
+      });
+    if (c.teacher) notify(c.teacher, "New review · " + c.title, rating + "/5");
+    return;
+  }
+  if (p.action === "moderateReview") {
+    check(admin);
+    const r = find(p.id, "review");
+    patch(r, { status: choice(p.status, ["Pending", "Approved", "Hidden"]) });
+    return;
+  }
+  if (p.action === "replyReview") {
+    const r = find(p.id, "review");
+    check(admin || (teacher && active(s, u, r.course)), "Access denied", 403);
+    const response = str(p.response, 2000);
+    patch(r, {
+      response,
+      respondedAt: response ? new Date().toISOString() : undefined,
+    });
+    if (response) notify(r.student!, "Reply to your review · " + r.title);
+    return;
+  }
+  if (p.action === "saveFaq") {
+    // Questions and answers for a course, or general ones (administrators).
+    const course = p.course ? find(p.course, "course").id : undefined;
+    check(
+      admin || (teacher && !!course && active(s, u, course)),
+      "Access denied",
+      403,
+    );
+    const old = p.id ? find(p.id, "faq") : undefined;
+    check(
+      !old || admin || (teacher && active(s, u, old.course)),
+      "Access denied",
+      403,
+    );
+    const fields = {
+      title: str(p.title, 300, true),
+      body: str(p.body, 5000, true),
+      course,
+      category: choice(p.category || "General", faqCategories),
+      position:
+        p.position == null || p.position === ""
+          ? undefined
+          : num(p.position, 999, 0),
+      status: choice(p.status || "Published", ["Published", "Draft"]),
+    };
+    if (old) patch(old, fields);
+    else add("faq", fields.title, fields.status, fields);
     return;
   }
   if (p.action === "joinCourse") {
