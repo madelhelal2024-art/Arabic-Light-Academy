@@ -94,7 +94,8 @@ const dict: Record<string, string> = dictionary;
 const initialMenu = [
   ["Home", "الرئيسية", "/"],
   ["About Us", "من نحن", "/about"],
-  ["Courses", "البرامج", "/programs"],
+  ["Programs", "البرامج", "/programs"],
+  ["Courses", "الدورات", "/courses"],
   ["Pricing", "الأسعار", "/pricing"],
   ["Blog", "المدونة", "/blog"],
   ["Bookstore", "المتجر", "/bookstore"],
@@ -169,6 +170,8 @@ export function initialPage(slug: string, post = false): Page {
           islamic: "الدراسات الإسلامية",
           placement: "تحديد المستوى",
           bookstore: "متجر الكتب",
+          courses: "الدورات",
+          signup: "إنشاء حساب",
           blog: "المدونة",
           "quran-tajweed": "القرآن والتجويد",
           arabic: "اللغة العربية",
@@ -479,7 +482,13 @@ export function render(
                 : "عربي"
               : tag === "LOCALE"
                 ? (rtl ? "" : "/ar") + (slug === "home" ? "/" : "/" + esc(slug))
-                : ({ T: t, L: ln, I: img, A: alt } as any)[k](+n),
+                : b.type === "header" && member && k === "T" && +n === 0
+                  ? rtl
+                    ? "منصتي"
+                    : "My platform"
+                  : b.type === "header" && member && k === "L" && +n === 1
+                    ? "/lms"
+                    : ({ T: t, L: ln, I: img, A: alt } as any)[k](+n),
       );
     else {
       const visual =

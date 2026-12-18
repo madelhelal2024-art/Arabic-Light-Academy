@@ -1136,6 +1136,23 @@ export function operate(s: State, u: User, p: any) {
     else add("coupon", fields.code, fields.status, fields);
     return;
   }
+  if (p.action === "joinCourse") {
+    // A learner joins a free published course from the public catalogue.
+    // Paid courses are bought through the cart instead.
+    check(u.role === "student", "Sign in with a learner account to join.", 403);
+    const c = find(p.course, "course");
+    check(c.status === "Published", "Course unavailable", 409);
+    check(!c.amount, "This course is paid. Add it to your cart.", 409);
+    if (enrolled(s, c.id, u.id)) return;
+    for (const r of s.rows.filter(
+      (x) =>
+        x.kind === "session" && x.course === c.id && x.status === "Scheduled",
+    ))
+      studentConflict(s, r, u.id);
+    add("enrollment", c.title, "Active", { student: u.id, course: c.id });
+    if (c.teacher) notify(c.teacher, "New learner · " + c.title, u.name);
+    return;
+  }
   if (p.action === "saveCategory") {
     // Course categories: custom main categories, and sub-categories of any
     // main category (stored with the main category's name as `parent`).

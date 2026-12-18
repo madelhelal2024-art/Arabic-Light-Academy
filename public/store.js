@@ -66,6 +66,67 @@
           "</a>"),
     );
 
+  // Join a free course (signed-in learners)
+  const academy = async (body) => {
+    const res = await fetch("/api/academy", {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-Academy": "1" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok)
+      throw new Error(data.error || t("Please try again.", "حاول مرة أخرى."));
+    return data;
+  };
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-join]");
+    if (!b) return;
+    const error = $("#join-error");
+    b.disabled = true;
+    try {
+      await academy({ action: "joinCourse", course: b.dataset.join });
+      location.assign("/lms");
+    } catch (x) {
+      b.disabled = false;
+      if (error) {
+        error.hidden = false;
+        error.textContent = x.message;
+      }
+    }
+  });
+
+  // Sign up from the website
+  const signup = $("#signup-account");
+  if (signup)
+    signup.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(signup),
+        error = $("#signup-error"),
+        button = $("button", signup);
+      error.hidden = true;
+      button.disabled = true;
+      try {
+        await academy({
+          action: "signup",
+          role: f.get("role"),
+          name: f.get("name"),
+          email: f.get("email"),
+          password: f.get("password"),
+          course: signup.dataset.course || "",
+        });
+        location.assign("/lms");
+      } catch (x) {
+        button.disabled = false;
+        error.hidden = false;
+        const known = {
+          "Email already registered": "هذا البريد مسجّل بالفعل. سجّل الدخول.",
+          "At least 12 characters required": "كلمة المرور 12 حرفًا على الأقل.",
+          "Invalid email": "تحقق من البريد الإلكتروني.",
+        };
+        error.textContent = (ar && known[x.message]) || x.message;
+      }
+    });
+
   // Catalogue filters
   const catalogue = $('[data-store="catalogue"]');
   if (catalogue) {
@@ -135,6 +196,10 @@
           base +
           '/bookstore">' +
           t("Browse the books", "تصفح الكتب") +
+          '</a> · <a href="' +
+          base +
+          '/courses">' +
+          t("Browse the courses", "تصفح الدورات") +
           "</a></p>";
         return;
       }

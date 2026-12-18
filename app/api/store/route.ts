@@ -19,6 +19,7 @@ export const dynamic = "force-dynamic";
 const summary = (q: ReturnType<typeof quote>) => ({
   lines: q.lines.map((l) => ({
     id: l.book.id,
+    kind: l.book.kind,
     title: l.book.title,
     amount: l.amount,
   })),

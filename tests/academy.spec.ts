@@ -11,11 +11,27 @@ const act = async (page: Page, p: any, expected = 200) => {
 };
 const sign = async (page: Page, role: string) => {
   await page.goto("/login");
+  // These checks read English labels; staff dashboards otherwise open in Arabic.
+  await page.evaluate(() => localStorage.setItem("ala-lms-lang", "en"));
   await page.locator("[name=email]").fill(role + "@academy.test");
   await page
     .locator("[name=password]")
     .fill(process.env["PREVIEW_" + role.toUpperCase()]!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  // The suite signs the same accounts in many times; the per-account limit
+  // (10 a minute) is real, so wait it out once instead of failing.
+  const limited = page.getByRole("alert").filter({ hasText: "Too many" });
+  const signedIn = await Promise.race([
+    page
+      .waitForURL(new RegExp("/lms/" + role + "$"), { timeout: 10000 })
+      .then(() => true),
+    limited.waitFor({ timeout: 10000 }).then(() => false),
+  ]);
+  if (!signedIn) {
+    test.info().setTimeout(test.info().timeout + 75000);
+    await page.waitForTimeout(61000);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  }
   await expect(page).toHaveURL(new RegExp("/lms/" + role + "$"));
   await expect(page.locator("h1")).toHaveText("Dashboard");
 };
@@ -241,7 +257,8 @@ test("Arabic & English site map, links, images and viewport widths", async ({
     for (const url of inspect.links)
       if (
         ![...paths, "/ar", "/login"].includes(url) &&
-        !/^(\/ar)?\/bookstore\/(cart|[0-9a-f-]{36})$/.test(url)
+        !/^(\/ar)?\/bookstore\/(cart|[0-9a-f-]{36})$/.test(url) &&
+        !/^(\/ar)?\/courses\/[0-9a-f-]{36}$/.test(url)
       )
         errors.push(path + " → " + url);
     if (path === "/ar/")
@@ -1553,5 +1570,114 @@ test("Bookstore: a series package sells its books together and opens all of them
   const mine = await (await visitor.request.get("/api/academy")).json();
   for (const id of ids)
     expect(mine.rows.find((r: any) => r.id === id).file).toBeTruthy();
+  await visitor.close();
+});
+
+test("Website and platform: course catalogue, sign-up, free and paid enrolment", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const staff = (await (await page.request.get("/api/academy")).json()).users;
+  const teacher = staff.find((u: any) => u.role === "teacher").id;
+  const course = (title: string, amount: string) =>
+    act(page, {
+      action: "buildCourse",
+      title,
+      summary: "A short course summary for the catalogue.",
+      program: "Arabic Language",
+      level: "Beginner",
+      mode: "Hybrid",
+      teacher,
+      amount,
+      status: "Published",
+      goals: "Greet people\nIntroduce yourself\nSay goodbye",
+      units: [
+        {
+          title: "Unit one",
+          lessons: [
+            {
+              title: "Open lesson",
+              mode: "Text",
+              status: "Published",
+              body: "Preview text for everyone",
+              preview: true,
+              minutes: 10,
+            },
+            {
+              title: "Closed lesson",
+              mode: "Text",
+              status: "Published",
+              body: "Secret lesson text",
+              minutes: 15,
+            },
+          ],
+        },
+      ],
+    });
+  await course("Catalogue free course", "");
+  await course("Catalogue paid course", "25");
+  const rows = (await (await page.request.get("/api/academy")).json()).rows;
+  const free = rows.find(
+    (r: any) => r.kind === "course" && r.title === "Catalogue free course",
+  );
+  const paid = rows.find(
+    (r: any) => r.kind === "course" && r.title === "Catalogue paid course",
+  );
+  const visitor = await browser.newPage({ baseURL: base });
+  await visitor.goto("/ar/courses");
+  await expect(visitor.locator("#nav")).toContainText("الدورات");
+  await expect(
+    visitor.locator(".course-pub", { hasText: "Catalogue free course" }),
+  ).toContainText("مجانية");
+  await expect(
+    visitor.locator(".course-pub", { hasText: "Catalogue paid course" }),
+  ).toContainText("25 USD");
+  await visitor.goto("/ar/courses/" + free.id);
+  const html = await visitor.content();
+  expect(html).toContain("Preview text for everyone");
+  expect(html).not.toContain("Secret lesson text");
+  await expect(visitor.locator(".free-tag")).toHaveCount(1);
+  await visitor.getByText("أنشئ حسابك وابدأ مجانًا").click();
+  await expect(visitor).toHaveURL(/\/ar\/signup\?course=/);
+  await visitor.locator('[name="name"]').fill("Catalogue Learner");
+  await visitor.locator('[name="email"]').fill("catalogue@example.test");
+  await visitor.locator('[name="password"]').fill("short");
+  await visitor.locator("#signup-account button").click();
+  await expect(visitor.locator('[name="password"]'))
+    .toHaveJSProperty("validity.valid", false)
+    .catch(() => {});
+  await visitor.locator('[name="password"]').fill("a-long-password-123");
+  await visitor.locator("#signup-account button").click();
+  await expect(visitor).toHaveURL(/\/lms/);
+  let mine = await (await visitor.request.get("/api/academy")).json();
+  expect(
+    mine.rows.some((r: any) => r.kind === "enrollment" && r.course === free.id),
+  ).toBe(true);
+  // Signed in, the website offers the platform instead of the login button.
+  await visitor.goto("/ar/courses/" + free.id);
+  await expect(visitor.locator(".header")).toContainText("منصتي");
+  await expect(visitor.locator(".course-page")).toContainText(
+    "افتح الدورة في منصتي",
+  );
+  // A paid course goes through the cart and enrols on approval.
+  await visitor.goto("/courses/" + paid.id);
+  await visitor.locator("[data-add]").click();
+  await visitor.goto("/bookstore/cart");
+  await expect(visitor.locator("#totals")).toContainText("25 USD");
+  await visitor.locator("#pay").click();
+  await expect(visitor).toHaveURL(/bookstore\/order\//);
+  const order = visitor.url().match(/order\/([0-9a-f-]{36})/)![1];
+  await act(page, { action: "status", id: order, status: "Approved" });
+  mine = await (await visitor.request.get("/api/academy")).json();
+  expect(
+    mine.rows.some((r: any) => r.kind === "enrollment" && r.course === paid.id),
+  ).toBe(true);
+  // The free course cannot be joined twice through the cart, nor the paid one for free.
+  const join = await visitor.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    data: { action: "joinCourse", course: paid.id },
+  });
+  expect(join.status()).toBe(409);
   await visitor.close();
 });

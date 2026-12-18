@@ -444,7 +444,7 @@ export function cartPage(lang: Lang, member: boolean) {
     member +
     '">' +
     "<h1>" +
-    (ar ? "سلة الكتب" : "Your cart") +
+    (ar ? "السلة" : "Your cart") +
     "</h1>" +
     '<div id="cart-lines" aria-live="polite"></div>' +
     '<form id="checkout" class="checkout" data-own hidden>' +
@@ -458,8 +458,8 @@ export function cartPage(lang: Lang, member: boolean) {
       ? ""
       : "<fieldset><legend>" +
         (ar
-          ? "أنشئ حسابك لتصلك الكتب في مكتبتك"
-          : "Create your account to receive the books in your library") +
+          ? "أنشئ حسابك لتصلك مشترياتك في منصتك"
+          : "Create your account to receive your purchases in your platform") +
         "</legend><label>" +
         (ar ? "الاسم بالكامل" : "Full name") +
         '<input name="name" required maxlength="90" autocomplete="name"/></label><label>' +

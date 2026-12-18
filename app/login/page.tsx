@@ -1,16 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { api } from "../../ui/api";
 export default function Login() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [show, setShow] = useState(false);
+    [show, setShow] = useState(false),
+    [ar, setAr] = useState(false);
+  // Same language as the website page the visitor came from.
+  useEffect(() => {
+    try {
+      setAr(localStorage.getItem("ala-site-lang") === "ar");
+    } catch {}
+  }, []);
+  const t = (en: string, arabic: string) => (ar ? arabic : en);
   return (
-    <main className="login">
+    <main className="login" dir={ar ? "rtl" : "ltr"} lang={ar ? "ar" : "en"}>
       <section>
-        <a href="/" className="back">
-          <ArrowLeft size={16} /> Back to home
+        <a href={ar ? "/ar" : "/"} className="back">
+          <ArrowLeft size={16} /> {t("Back to home", "العودة إلى الموقع")}
         </a>
         <form
           onSubmit={async (e) => {
@@ -42,10 +50,15 @@ export default function Login() {
           }}
         >
           <img width="86" src="/v18/logo.png" alt="Arabic Light Academy" />
-          <h1>Welcome back!</h1>
-          <p>Sign in to your Arabic Light Academy account.</p>
+          <h1>{t("Welcome back!", "مرحبًا بعودتك!")}</h1>
+          <p>
+            {t(
+              "Sign in to your Arabic Light Academy account.",
+              "سجّل الدخول إلى حسابك في أكاديمية نور العربية.",
+            )}
+          </p>
           <label>
-            Email address
+            {t("Email address", "البريد الإلكتروني")}
             <input
               name="email"
               required
@@ -55,7 +68,7 @@ export default function Login() {
             />
           </label>
           <label>
-            Password
+            {t("Password", "كلمة المرور")}
             <div className="secret">
               <input
                 name="password"
@@ -66,7 +79,11 @@ export default function Login() {
               <button
                 type="button"
                 className="icon"
-                aria-label={show ? "Hide password" : "Show password"}
+                aria-label={
+                  show
+                    ? t("Hide password", "إخفاء كلمة المرور")
+                    : t("Show password", "إظهار كلمة المرور")
+                }
                 onClick={() => setShow(!show)}
               >
                 {show ? <EyeOff /> : <Eye />}
@@ -74,22 +91,34 @@ export default function Login() {
             </div>
           </label>
           <a href="/forgot" className="forgot">
-            Forgot password? · نسيت كلمة المرور؟
+            {t("Forgot password?", "نسيت كلمة المرور؟")}
           </a>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"}
+            {busy
+              ? t("Signing in…", "جارٍ الدخول…")
+              : t("Sign in", "تسجيل الدخول")}
             <ArrowRight />
           </button>
           <small>
-            <LockKeyhole size={15} /> Your dashboard opens automatically.
+            <LockKeyhole size={15} />{" "}
+            {t(
+              "Your dashboard opens automatically.",
+              "تفتح لوحتك تلقائيًا بعد الدخول.",
+            )}
           </small>
+          <p className="signup-link">
+            {t("No account yet?", "ليس لديك حساب؟")}{" "}
+            <a href={ar ? "/ar/signup" : "/signup"}>
+              {t("Create one", "أنشئ حسابًا")}
+            </a>
+          </p>
         </form>
       </section>
       <aside>
         <div>
           <span>ARABIC LIGHT ACADEMY</span>
-          <h2>
+          <h2 dir="ltr">
             Learn Arabic.
             <br />
             Read with confidence.

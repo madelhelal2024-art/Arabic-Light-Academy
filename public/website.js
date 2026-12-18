@@ -2,6 +2,10 @@
   const $ = (s) => document.querySelector(s),
     ar = document.documentElement.lang === "ar",
     t = (en, arabic) => (ar ? arabic : en);
+  // The platform opens in the language last used on the website.
+  try {
+    localStorage.setItem("ala-site-lang", ar ? "ar" : "en");
+  } catch {}
   const menu = $("#menu"),
     nav = $("#nav");
   menu?.addEventListener("click", () =>

@@ -86,6 +86,35 @@ export async function POST(req: NextRequest) {
     let snapshot = await load(),
       s = snapshot.state;
     if (p.action === "login") return Response.json({ role: await login(s, p) });
+    if (p.action === "signup") {
+      // Learners and parents make their own account from the website, and a
+      // learner can join a free course in the same step.
+      limit("signup:" + ip, 5, 3600000);
+      const role = p.role === "parent" ? "parent" : "student";
+      await createUser(s, {
+        role,
+        name: p.name,
+        email: p.email,
+        password: p.password,
+      });
+      const fresh = s.users.at(-1)!;
+      let joined = "";
+      if (role === "student" && p.course) {
+        const c = s.rows.find(
+          (r) =>
+            r.kind === "course" &&
+            r.id === p.course &&
+            r.status === "Published",
+        );
+        if (c && !c.amount) {
+          operate(s, fresh, { action: "joinCourse", course: c.id });
+          joined = c.id;
+        }
+      }
+      await save(snapshot);
+      await login(s, { email: fresh.email, password: p.password });
+      return Response.json({ role, joined });
+    }
     if (p.action === "request") {
       publicRequest(s, p);
       await save(snapshot);

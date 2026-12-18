@@ -8,11 +8,13 @@ import {
   orderPage,
   bookList,
 } from "../../lib/storefront";
+import { courseCatalogue, coursePage } from "../../lib/courses";
 export const dynamic = "force-dynamic";
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ path?: string[] }> },
 ) {
+  const url = new URL(req.url);
   let parts = (await params).path || [],
     lang: "en" | "ar" = parts[0] === "ar" ? "ar" : "en";
   if (lang === "ar") parts.shift();
@@ -100,19 +102,27 @@ export async function GET(
     }
     if (storePage) slug = "bookstore";
   }
+  // Course pages under /courses/<id>, from the platform's published courses.
+  let course: ReturnType<typeof coursePage> = null;
+  if (slug.startsWith("courses/")) {
+    course = coursePage(state, lang, slug.slice("courses/".length), user);
+    if (course) slug = "courses";
+  }
   let page = published(state, slug),
     layout = published(state, "layout")!;
-  if (page && storePage)
+  if (page && (storePage || course)) {
+    const head = (storePage || course)!;
     page = {
       ...page,
       blocks: [],
-      title: storePage.title,
-      arTitle: storePage.title,
-      description: storePage.description,
-      arDescription: storePage.description,
-      share: storePage.share || page.share,
+      title: head.title,
+      arTitle: head.title,
+      description: head.description,
+      arDescription: head.description,
+      share: head.share || page.share,
       canonical: "",
     };
+  }
   if (!page || slug === "layout")
     return new Response('<a href="/">Arabic Light Academy · Home</a>', {
       status: 404,
@@ -197,6 +207,10 @@ export async function GET(
               : [],
           ),
         );
+  if (slug === "courses")
+    extra = course ? course.html : courseCatalogue(state, lang, user);
+  if (slug === "signup")
+    extra = signupForm(lang, user, url.searchParams.get("course") || "");
   const notice = offline
     ? '<p class="offline">' +
       (ar
@@ -207,7 +221,7 @@ export async function GET(
   return new Response(
     render(page, layout, lang, member, false, extra + notice, dates).replace(
       "</body>",
-      slug === "bookstore"
+      ["bookstore", "courses", "signup"].includes(slug)
         ? '<script src="/store.js"></script></body>'
         : "</body>",
     ),
@@ -217,5 +231,52 @@ export async function GET(
         "Cache-Control": "private, no-store",
       },
     },
+  );
+}
+
+// The public sign-up form. Learners and parents make their own account; a
+// course id in the address enrols a new learner in that free course.
+function signupForm(lang: "en" | "ar", user: User | undefined, course: string) {
+  const ar = lang === "ar";
+  if (user)
+    return (
+      '<section class="wrap store signup"><p>' +
+      (ar ? "أنت مسجّل الدخول بالفعل." : "You are already signed in.") +
+      ' <a class="btn" href="/lms">' +
+      (ar ? "افتح منصتي" : "Open my platform") +
+      "</a></p></section>"
+    );
+  return (
+    '<section class="wrap store signup"><form id="signup-account" class="checkout" data-own data-course="' +
+    esc(/^[0-9a-f-]{36}$/i.test(course) ? course : "") +
+    '"><fieldset class="role-pick"><legend>' +
+    (ar ? "نوع الحساب" : "Account type") +
+    '</legend><label><input type="radio" name="role" value="student" checked/> ' +
+    (ar ? "طالب" : "Learner") +
+    '</label><label><input type="radio" name="role" value="parent"/> ' +
+    (ar ? "ولي أمر يتابع أبناءه" : "Parent following my children") +
+    "</label></fieldset><label>" +
+    (ar ? "الاسم بالكامل" : "Full name") +
+    '<input name="name" required maxlength="90" autocomplete="name"/></label><label>' +
+    (ar ? "البريد الإلكتروني" : "Email") +
+    '<input name="email" type="email" required autocomplete="email"/></label><label>' +
+    (ar
+      ? "كلمة المرور (12 حرفًا على الأقل)"
+      : "Password (at least 12 characters)") +
+    '<input name="password" type="password" required minlength="12" autocomplete="new-password"/></label>' +
+    '<p role="alert" id="signup-error" hidden></p><button class="btn">' +
+    (ar ? "إنشاء الحساب" : "Create account") +
+    "</button><small>" +
+    (ar
+      ? 'لديك حساب؟ <a href="/login">سجّل الدخول</a>. بإنشاء الحساب توافق على <a href="/ar/policies">السياسات والشروط</a>.'
+      : 'Already have an account? <a href="/login">Sign in</a>. By creating an account you accept the <a href="/policies">policies and terms</a>.') +
+    "</small></form>" +
+    '<aside class="signup-steps"><h2>' +
+    (ar ? "ماذا يحدث بعد التسجيل؟" : "What happens next?") +
+    "</h2><ol>" +
+    (ar
+      ? '<li>تدخل منصتك مباشرة.</li><li>تختار دورة من <a href="/ar/courses">الدورات</a>، أو تطلب <a href="/ar/placement">تحديد المستوى مجانًا</a> لنقترح عليك المسار المناسب.</li><li>الحصص المباشرة تظهر في جدول حصصك، والكتب في مكتبتك.</li>'
+      : '<li>You go straight to your platform.</li><li>Choose a course from <a href="/courses">Courses</a>, or request a <a href="/placement">free placement test</a> and we suggest the right path.</li><li>Live classes appear in your schedule, and books in your library.</li>') +
+    "</ol></aside></section>"
   );
 }

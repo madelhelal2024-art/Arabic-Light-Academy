@@ -96,13 +96,22 @@ export function quote(
   );
   const unique = [...new Set(ids as string[])];
   const lines = unique.map((id) => {
+    // A cart holds books and paid courses; a course line enrols the buyer.
     const book = s.rows.find(
-      (r) => r.kind === "book" && r.id === id && r.status === "Published",
+      (r) =>
+        (r.kind === "book" || r.kind === "course") &&
+        r.id === id &&
+        r.status === "Published",
     );
-    check(book, "A book in your cart is no longer available.", 409);
+    check(book, "An item in your cart is no longer available.", 409);
     check(
-      !buyer || !owns(s, buyer.id, book.id),
-      "You already own «" + book.title + "».",
+      !buyer ||
+        (book.kind === "course"
+          ? !enrolled(s, book.id, buyer.id)
+          : !owns(s, buyer.id, book.id)),
+      book.kind === "course"
+        ? "You are already enrolled in «" + book.title + "»."
+        : "You already own «" + book.title + "».",
       409,
     );
     return { book, amount: priceOf(book) };
@@ -203,6 +212,16 @@ export function fulfil(s: State, order: Row, via: string) {
   });
   const items = order.items?.length ? order.items : [order.ref!];
   for (const id of items) {
+    const bought = s.rows.find(
+      (r) => r.kind === "course" && r.id === id && r.status === "Published",
+    );
+    if (bought && !enrolled(s, bought.id, order.student))
+      s.rows.unshift(
+        record("enrollment", bought.title, "Active", order.author, {
+          course: bought.id,
+          student: order.student,
+        }),
+      );
     const book = s.rows.find((r) => r.kind === "book" && r.id === id);
     const course = book?.bundle
       ? s.rows.find(
@@ -223,12 +242,12 @@ export function fulfil(s: State, order: Row, via: string) {
   s.rows.unshift(
     record(
       "notice",
-      "Your books are ready · " + order.title,
+      "Your order is ready · " + order.title,
       "Unread",
       order.author,
       {
         ref: order.student,
-        body: "Open My library to read them.",
+        body: "Books are in My library; courses are in My learning.",
       },
     ),
   );

@@ -787,7 +787,18 @@ export default function Portal({
   const [building, build] = useState<Row | null | undefined>();
   const [lang, speak] = useState<Lang>("en");
   useEffect(() => {
-    if (localStorage.getItem(storageKey) === "ar") speak("ar");
+    // The dashboard speaks the language chosen here; otherwise the language
+    // last used on the website, then the browser's, and Arabic for staff.
+    const chosen = localStorage.getItem(storageKey),
+      site = localStorage.getItem("ala-site-lang");
+    const ar =
+      chosen === "ar" ||
+      (!chosen &&
+        (site === "ar" ||
+          (!site &&
+            (navigator.language.startsWith("ar") ||
+              ["admin", "teacher"].includes(initial.me.role)))));
+    if (ar) speak("ar");
   }, []);
   setActiveLang(lang);
   const tr = (text: string) => translate(lang, text);
@@ -1861,6 +1872,28 @@ export default function Portal({
         <div className="empty">
           <Inbox />
           <p>{tx("Nothing to show yet")}</p>
+          {me.role === "student" &&
+            ["Courses", "Curriculum", "Class schedule"].includes(page) && (
+              <p>
+                {tx("You are not enrolled in a course yet.")}{" "}
+                <a
+                  className="button primary"
+                  href={(lang === "ar" ? "/ar" : "") + "/courses"}
+                >
+                  {tx("Browse courses")}
+                </a>
+              </p>
+            )}
+          {me.role === "student" && ["My library", "Books"].includes(page) && (
+            <p>
+              <a
+                className="button primary"
+                href={(lang === "ar" ? "/ar" : "") + "/bookstore"}
+              >
+                {tx("Visit the bookstore")}
+              </a>
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -1953,6 +1986,19 @@ export default function Portal({
               );
             })}
           </nav>
+          {["student", "parent"].includes(me.role) && (
+            <div className="site-links">
+              <a href={(lang === "ar" ? "/ar" : "") + "/courses"}>
+                <GraduationCap /> {tx("Browse courses")}
+              </a>
+              <a href={(lang === "ar" ? "/ar" : "") + "/bookstore"}>
+                <LibraryBig /> {tx("Bookstore")}
+              </a>
+              <a href={lang === "ar" ? "/ar" : "/"}>
+                <Globe /> {tx("Academy website")}
+              </a>
+            </div>
+          )}
           <div className="user">
             <i>{me.name[0]}</i>
             <span>
