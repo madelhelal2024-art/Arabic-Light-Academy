@@ -2836,9 +2836,10 @@ test("Live classes: the teacher sets one link and messages learners; the learner
     title: "Link course",
     program: "Arabic Language",
     students: [studentId],
+    // Times other tests do not use, so the teacher is free.
     slots: [
-      { start: at(5), end: at(6) },
-      { start: at(29), end: at(30) },
+      { start: at(0.55), end: at(0.8) },
+      { start: at(20.4), end: at(20.65) },
     ],
     name: "Group class",
   });
@@ -2877,7 +2878,7 @@ test("Live classes: the teacher sets one link and messages learners; the learner
   await page.reload();
   await openPage(page, "Teacher monitoring");
   await expect(
-    page.locator(".monitor-card", { hasText: "Link course" }),
+    page.locator(".monitor-card", { hasText: "Link course" }).first(),
   ).toContainText("Zoom");
   await teacher.close();
   await learner.close();
@@ -2885,22 +2886,33 @@ test("Live classes: the teacher sets one link and messages learners; the learner
 
 test("Website help button: WhatsApp or the assistant", async ({ page }) => {
   await page.goto("/ar");
-  const fab = page.locator("#help-fab");
-  await fab.click();
-  const panel = page.locator("#help-panel");
-  await expect(panel).toBeVisible();
-  await expect(panel.locator(".help-wa")).toHaveAttribute(
+  await page.locator("#help-fab").click();
+  const dial = page.locator("#help-dial");
+  await expect(dial).toBeVisible();
+  await expect(dial.locator(".help-wa")).toHaveAttribute(
     "href",
     /^https:\/\/wa\.me\/201098171277\?text=/,
   );
-  await expect(panel.locator(".help-wa")).toHaveAttribute("target", "_blank");
-  await panel.locator(".help-ai").click();
+  await expect(dial.locator(".help-wa")).toHaveAttribute("target", "_blank");
+  await dial.locator(".help-ai").click();
+  const panel = page.locator("#help-panel");
+  await expect(panel).toBeVisible();
+  await expect(dial).toBeHidden();
+  // Stored academy information answers first, with no AI service.
   await panel.getByLabel("اكتب سؤالك…").fill("كم سعر الحصة؟");
   await panel.getByRole("button", { name: "إرسال" }).click();
-  // Without an AI key the assistant says so and offers WhatsApp.
   await expect(panel.locator(".help-msg.assistant").last()).toContainText(
-    "واتساب",
+    "دولار للساعة",
   );
+  await expect(
+    panel
+      .locator(".help-msg.assistant")
+      .last()
+      .locator('a[href="/ar/pricing"]'),
+  ).toBeVisible();
+  // A question outside it: without an AI key, WhatsApp is offered.
+  await panel.getByLabel("اكتب سؤالك…").fill("ما رأيك في الطقس اليوم في لندن");
+  await panel.getByRole("button", { name: "إرسال" }).click();
   await expect(panel.locator(".help-continue").last()).toHaveAttribute(
     "href",
     /wa\.me/,

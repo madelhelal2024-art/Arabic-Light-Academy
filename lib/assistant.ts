@@ -5,6 +5,7 @@
 import { check, str, type State } from "./domain.ts";
 import { askJSON, aiReady } from "./llm.ts";
 import { published, type Locale } from "./site.ts";
+import { storedAnswer } from "./assistantKB.ts";
 
 export const WHATSAPP = "201098171277";
 const pages = [
@@ -140,12 +141,22 @@ export function turns(v: unknown): Turn[] {
 }
 
 export async function assist(s: State, conversation: Turn[], lang: Locale) {
+  // First the academy's own stored answers; the AI only for anything else.
+  const rates = published(s, "pricing")?.rates || [12, 11, 10];
+  const stored = storedAnswer(
+    s,
+    conversation[conversation.length - 1].text,
+    lang,
+    rates,
+  );
+  if (stored)
+    return { answer: stored, offerWhatsapp: false, ready: true, stored: true };
   if (!aiReady())
     return {
       answer:
         lang === "ar"
-          ? "المساعد الذكي غير متاح الآن. يسعدنا الرد عليك مباشرة عبر واتساب."
-          : "The assistant is not available right now. We are happy to answer you on WhatsApp.",
+          ? "لم أجد إجابة لهذا السؤال في معلومات الأكاديمية. يمكنك سؤالي عن الأسعار أو البرامج أو الدورات أو الكتب أو تحديد المستوى، أو مراسلة فريقنا على واتساب."
+          : "I couldn't find this in the academy's information. You can ask me about prices, programmes, courses, books or the placement test, or message our team on WhatsApp.",
       offerWhatsapp: true,
       ready: false,
     };

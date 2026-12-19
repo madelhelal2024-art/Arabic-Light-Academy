@@ -74,56 +74,64 @@
     });
   }
 
+  var icons = {
+    chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C7 3 3 6.6 3 11c0 2.4 1.2 4.5 3.1 6L5 21l4.4-2.2c.8.2 1.7.3 2.6.3 5 0 9-3.6 9-8s-4-8-9-8Z" fill="currentColor"/></svg>',
+    close:
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    whatsapp:
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>',
+    assistant:
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.6 4.4L18 8l-4.4 1.6L12 14l-1.6-4.4L6 8l4.4-1.6L12 2Zm6.5 10 .9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6ZM6 14l1.1 2.9L10 18l-2.9 1.1L6 22l-1.1-2.9L2 18l2.9-1.1L6 14Z"/></svg>',
+  };
   var fab = el("button", "help-fab");
   fab.id = "help-fab";
   fab.type = "button";
   fab.setAttribute("aria-expanded", "false");
-  fab.setAttribute("aria-controls", "help-panel");
+  fab.setAttribute("aria-controls", "help-dial");
   fab.setAttribute("aria-label", T.open);
-  fab.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C7 3 3 6.6 3 11c0 2.4 1.2 4.5 3.1 6L5 21l4.4-2.2c.8.2 1.7.3 2.6.3 5 0 9-3.6 9-8s-4-8-9-8Z" fill="currentColor"/></svg>';
-  var label = el("span", "help-fab-label", T.open);
-  fab.appendChild(label);
+  fab.innerHTML = icons.chat;
+
+  // Two round icons above the button: WhatsApp, and the assistant.
+  var dial = el("div", "help-dial");
+  dial.id = "help-dial";
+  dial.hidden = true;
+  function dialItem(tag, cls, icon, text) {
+    var item = el(tag, "help-dial-item " + cls);
+    item.setAttribute("aria-label", text);
+    item.title = text;
+    var tip = el("span", "help-tip", text);
+    var circle = el("span", "help-circle");
+    circle.innerHTML = icon;
+    item.appendChild(tip);
+    item.appendChild(circle);
+    dial.appendChild(item);
+    return item;
+  }
+  var wa = dialItem("a", "help-wa", icons.whatsapp, T.wa);
+  wa.href = waLink();
+  wa.target = "_blank";
+  wa.rel = "noopener noreferrer";
+  var ai = dialItem("button", "help-ai", icons.assistant, T.ai);
+  ai.type = "button";
 
   var panel = el("section", "help-panel");
   panel.id = "help-panel";
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", T.title);
+  panel.setAttribute("aria-label", T.ai);
   panel.dir = ar ? "rtl" : "ltr";
 
   var head = el("header", "help-head");
-  var back = el("button", "help-back", "‹ " + T.back);
-  back.type = "button";
-  back.hidden = true;
-  var h = el("b", "", T.title);
+  var h = el("b", "", T.ai);
   var x = el("button", "help-x", "×");
   x.type = "button";
   x.setAttribute("aria-label", T.close);
-  head.appendChild(back);
   head.appendChild(h);
   head.appendChild(x);
   panel.appendChild(head);
 
-  // The choice: WhatsApp or the assistant.
-  var choose = el("div", "help-choose");
-  var wa = el("a", "help-option help-wa");
-  wa.href = waLink();
-  wa.target = "_blank";
-  wa.rel = "noopener noreferrer";
-  wa.appendChild(el("b", "", T.wa));
-  wa.appendChild(el("small", "", T.waNote));
-  var ai = el("button", "help-option help-ai");
-  ai.type = "button";
-  ai.appendChild(el("b", "", T.ai));
-  ai.appendChild(el("small", "", T.aiNote));
-  choose.appendChild(wa);
-  choose.appendChild(ai);
-  panel.appendChild(choose);
-
   // The chat.
   var chat = el("div", "help-chat");
-  chat.hidden = true;
   var log = el("div", "help-log");
   log.setAttribute("aria-live", "polite");
   var form = el("form", "help-form");
@@ -159,10 +167,21 @@
     log.scrollTop = log.scrollHeight;
     return b;
   }
+  var open = false;
+  function setOpen(v) {
+    open = v;
+    fab.setAttribute("aria-expanded", String(v));
+    fab.setAttribute("aria-label", v ? T.close : T.open);
+    fab.innerHTML = v ? icons.close : icons.chat;
+    fab.classList.toggle("open", v);
+    if (!v) {
+      dial.hidden = true;
+      panel.hidden = true;
+    }
+  }
   function showChat() {
-    choose.hidden = true;
-    chat.hidden = false;
-    back.hidden = false;
+    dial.hidden = true;
+    panel.hidden = false;
     if (!log.childNodes.length) {
       bubble("assistant", T.hello);
       history.forEach(function (t) {
@@ -171,27 +190,25 @@
     }
     input.focus();
   }
-  function showChoice() {
-    chat.hidden = true;
-    choose.hidden = false;
-    back.hidden = true;
-  }
-  function toggle(open) {
-    panel.hidden = !open;
-    fab.setAttribute("aria-expanded", String(open));
-    if (open) (chat.hidden ? ai : input).focus();
-    else fab.focus();
-  }
   fab.addEventListener("click", function () {
-    toggle(panel.hidden);
+    if (open) return (setOpen(false), fab.focus());
+    setOpen(true);
+    dial.hidden = false;
+    wa.focus();
+  });
+  wa.addEventListener("click", function () {
+    setOpen(false);
   });
   x.addEventListener("click", function () {
-    toggle(false);
+    setOpen(false);
+    fab.focus();
   });
-  back.addEventListener("click", showChoice);
   ai.addEventListener("click", showChat);
-  panel.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") toggle(false);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && open) {
+      setOpen(false);
+      fab.focus();
+    }
   });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -245,5 +262,6 @@
       });
   });
   document.body.appendChild(panel);
+  document.body.appendChild(dial);
   document.body.appendChild(fab);
 })();

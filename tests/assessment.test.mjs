@@ -745,3 +745,28 @@ test("AI providers: the chosen one first, then the others with keys", async () =
     process.env = keep;
   }
 });
+
+test("Website assistant: stored answers come first and match the question", async () => {
+  const { storedAnswer, normalize } = await import("../lib/assistantKB.ts");
+  const s = {
+    rows: [
+      { kind: "course", status: "Published", title: "Tajweed Level 1", amount: 0 },
+      { kind: "book", status: "Published", title: "Juz' Amma reader", amount: 10, currency: "USD" },
+      { kind: "faq", status: "Published", title: "Do you give certificates?", body: "Yes, at the end of each level." },
+    ],
+  };
+  const ask = (q, l = "ar") => storedAnswer(s, q, l, [12, 11, 10]) || "";
+  assert.equal(normalize("الأَسْعَار"), "الاسعار");
+  assert.match(ask("كم سعر الحصة؟"), /12 دولار للساعة/);
+  assert.match(ask("ما هي الأسعار"), /\/pricing/);
+  assert.match(ask("How much does it cost?", "en"), /\$12 per hour/);
+  assert.match(ask("عايز احجز اختبار تحديد المستوى"), /\/placement/);
+  assert.match(ask("هل عندكم دروس للأطفال؟"), /الأطفال/);
+  assert.match(ask("رقم الواتساب"), /201098171277/);
+  assert.match(ask("ايه البرامج اللي بتقدموها"), /أربعة برامج/);
+  assert.match(ask("What courses do you have?", "en"), /Tajweed Level 1: free/);
+  assert.match(ask("عندكم كتب؟"), /Juz' Amma reader: 10 USD/);
+  assert.match(ask("Do you give certificates?", "en"), /end of each level/);
+  // Nothing stored fits: the AI (or WhatsApp) handles it.
+  assert.equal(ask("ما رأيك في الطقس اليوم في لندن"), "");
+});

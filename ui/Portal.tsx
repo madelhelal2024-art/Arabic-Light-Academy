@@ -997,6 +997,46 @@ function Form({
     </form>
   );
 }
+// On phones, dashboard tables show one card per row: each cell carries its
+// column title. Tables inside written content and editors are left alone.
+function useStackedTables() {
+  useEffect(() => {
+    let frame = 0;
+    const label = () => {
+      frame = 0;
+      document
+        .querySelectorAll<HTMLTableElement>(".content table")
+        .forEach((table) => {
+          if (
+            table.closest(
+              "[contenteditable], .rich, .rich-view, .post-editor, .lesson-preview",
+            )
+          )
+            return;
+          const heads = [...table.querySelectorAll("thead th")].map((th) =>
+            (th.textContent || "").trim(),
+          );
+          if (!heads.length) return;
+          table.classList.add("stack-table");
+          table.querySelectorAll("tbody tr").forEach((tr) =>
+            [...tr.children].forEach((td, i) => {
+              if (heads[i] && td.getAttribute("data-label") !== heads[i])
+                td.setAttribute("data-label", heads[i]);
+            }),
+          );
+        });
+    };
+    const watch = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(label);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    label();
+    return () => {
+      watch.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+}
 export default function Portal({
   initial,
   preview = true,
@@ -1004,6 +1044,7 @@ export default function Portal({
   initial: Data;
   preview?: boolean;
 }) {
+  useStackedTables();
   const [building, build] = useState<Row | null | undefined>();
   const [lang, speak] = useState<Lang>("en");
   useEffect(() => {
@@ -2356,7 +2397,7 @@ export default function Portal({
               </a>
               <button
                 title={tx("Refresh")}
-                className="icon"
+                className="icon refresh-btn"
                 onClick={() => send()}
                 disabled={busy}
               >

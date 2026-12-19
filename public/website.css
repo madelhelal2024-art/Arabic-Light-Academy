@@ -1042,3 +1042,116 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
 .help-fab { z-index: 1000; }
 .help-panel { z-index: 1001; max-height: min(560px, calc(100vh - 110px)); }
 abbr[title] { text-decoration: none; border: 0; cursor: pointer; }
+/* Phones: tables become one card per row, each value with its column title */
+@media (max-width: 640px) {
+  .table-scroll,
+  .ala-table {
+    overflow: visible;
+  }
+  table.stack-table,
+  table.stack-table tbody,
+  table.stack-table tr,
+  table.stack-table td {
+    display: block;
+    width: 100%;
+  }
+  table.stack-table {
+    border: 0;
+    background: none;
+    min-width: 0 !important;
+  }
+  table.stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  table.stack-table tr {
+    margin-bottom: 12px;
+    padding: 6px 14px;
+    background: #fff;
+    border: 1px solid #ece6e1;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(60, 40, 30, 0.06);
+  }
+  table.stack-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 0;
+    border: 0;
+    border-bottom: 1px solid #f1ece8;
+    text-align: end;
+  }
+  table.stack-table td:last-child {
+    border-bottom: 0;
+  }
+  table.stack-table td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    color: #6b6b75;
+    text-align: start;
+  }
+  /* The first cell names the row: shown as the card's title. */
+  table.stack-table td:first-child {
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #2f2f3a;
+    justify-content: flex-start;
+  }
+  table.stack-table td:first-child::before {
+    display: none;
+  }
+}
+/* Help button as icons */
+.help-fab { width: 60px; height: 60px; padding: 0; justify-content: center; }
+.help-fab svg { width: 28px; height: 28px; }
+.help-fab.open { background: #2f2f3a; }
+.help-dial {
+  position: fixed;
+  bottom: 92px;
+  inset-inline-end: 26px;
+  z-index: 1000;
+  display: grid;
+  gap: 14px;
+  justify-items: end;
+  animation: help-in 0.18s ease-out;
+}
+.help-dial[hidden] { display: none; }
+.help-dial-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: none;
+  font: 700 14px/1.2 Arial, sans-serif;
+}
+.help-circle {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(30, 20, 15, 0.25);
+  transition: transform 0.15s ease;
+}
+.help-circle svg { width: 26px; height: 26px; }
+.help-dial-item:hover .help-circle,
+.help-dial-item:focus-visible .help-circle { transform: scale(1.08); }
+.help-wa .help-circle { background: #25d366; }
+.help-ai .help-circle { background: linear-gradient(135deg, #b86a3f, #8f4a26); }
+.help-tip {
+  background: #fff;
+  color: #2f2f3a;
+  padding: 7px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(30, 20, 15, 0.15);
+  white-space: nowrap;
+}
+.help-head b { flex: 1; }

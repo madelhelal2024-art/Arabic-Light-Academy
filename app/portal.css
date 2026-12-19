@@ -4593,3 +4593,101 @@ table.attempts td {
 .button.whatsapp:hover { background: #1ebe5b; }
 .warn { color: #a0473b; }
 .monitor-card.live { border-color: #2f7a4a; box-shadow: 0 0 0 2px #2f7a4a22; }
+/* Phones: every header icon on one line */
+@media (max-width: 640px) {
+  .toolbar { gap: 6px; padding: 0 10px; }
+  .toolbar > .tag { display: none; }
+  .toolbar > .row { flex-wrap: nowrap; gap: 4px; min-width: 0; }
+  .toolbar .lang {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .toolbar .icon,
+  .toolbar .avatar,
+  .toolbar .dropdown-wrap { flex: none; }
+}
+@media (max-width: 360px) {
+  .toolbar .icon,
+  .toolbar .avatar,
+  .toolbar .lang { width: 30px; height: 30px; }
+}
+/* Phones: dashboard tables become one card per row */
+@media (max-width: 640px) {
+  .content .scroll:has(> table.stack-table) { overflow: visible; }
+  .content table.stack-table,
+  .content table.stack-table tbody,
+  .content table.stack-table tr,
+  .content table.stack-table td {
+    display: block;
+    width: 100%;
+  }
+  .content table.stack-table { min-width: 0 !important; border: 0; background: none; }
+  .content table.stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .content table.stack-table tr {
+    margin-bottom: 10px;
+    padding: 4px 12px;
+    background: #fff;
+    border: 1px solid #e9edf0;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(20, 30, 40, 0.05);
+  }
+  .content table.stack-table tr.live { border-color: #2f7a4a; background: #eef8f1; }
+  .content table.stack-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid #f1f3f5;
+    text-align: end;
+    word-break: normal;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .content table.stack-table td:last-child { border-bottom: 0; }
+  .content table.stack-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 700;
+    color: #6b7280;
+    text-align: start;
+    flex: none;
+  }
+  .content table.stack-table td:first-child {
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .content table.stack-table td > .row,
+  .content table.stack-table td > div { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+  .content table.stack-table td:empty { display: none; }
+}
+/* Text on the coloured (gradient) boxes stays light and readable everywhere. */
+.banner,
+.course-hero {
+  color: #fff;
+}
+.banner :is(h1, h2, h3, h4, b, strong),
+.course-hero :is(h1, h2, h3, h4, b, strong) {
+  color: #fff;
+}
+.banner :is(p, small, .muted, .muted-note, .section-label, label),
+.course-hero :is(p, small, .muted, .muted-note, .section-label, label) {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+.banner a:not(.button):not(.btn),
+.course-hero a:not(.button):not(.btn) {
+  color: #fff;
+  text-decoration: underline;
+}

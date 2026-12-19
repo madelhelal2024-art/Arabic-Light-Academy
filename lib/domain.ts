@@ -47,6 +47,8 @@ export type Row = {
   affiliate?: string;
   // Books that open for every learner enrolled in a course.
   books?: string[];
+  // Recorded courses that come with a live course: its learners join them too.
+  paired?: string[];
   // A class's recording, added after it took place.
   recording?: string;
   // Profile details (row kind "profile", ref = the user).
@@ -1593,6 +1595,18 @@ export function operate(s: State, u: User, p: any) {
     if (books.length)
       patch(c, { books: [...new Set([...(c.books || []), ...books])] });
     check(
+      p.paired == null || (Array.isArray(p.paired) && p.paired.length <= 10),
+      "Choose up to 10 recorded courses",
+      400,
+    );
+    const paired = [...new Set((p.paired || []) as unknown[])]
+      .map((id) => find(String(id), "course"))
+      .filter((x) => x.id !== c.id);
+    if (paired.length)
+      patch(c, {
+        paired: [...new Set([...(c.paired || []), ...paired.map((x) => x.id)])],
+      });
+    check(
       Array.isArray(p.students) && p.students.length <= 300,
       "Choose up to 300 learners",
       400,
@@ -1647,6 +1661,16 @@ export function operate(s: State, u: User, p: any) {
         add("enrollment", c.title, "Active", { student: id, course: c.id });
         notify(id, "Enrolled · " + c.title);
       }
+    // The live course's learners join its recorded courses as well.
+    for (const course of paired)
+      for (const id of roster)
+        if (!enrolled(s, course.id, id)) {
+          add("enrollment", course.title, "Active", {
+            student: id,
+            course: course.id,
+          });
+          notify(id, "Enrolled · " + course.title);
+        }
     for (const id of roster)
       notify(id, "New classes · " + c.title, plan.length + " · " + name);
     notify(teacherId, "New classes · " + c.title, plan.length + " · " + name);

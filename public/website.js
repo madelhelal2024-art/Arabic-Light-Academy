@@ -224,9 +224,27 @@
           "</a></article>",
       )
       .join("");
-    box.addEventListener("change", update);
+    box.addEventListener("change", () => {
+      update();
+      labelTables();
+    });
     update();
   }
+  // On phones, table rows show as cards: each cell carries its column title.
+  function labelTables() {
+    document.querySelectorAll("main table").forEach((table) => {
+      const heads = [...table.querySelectorAll("thead th")].map((th) =>
+        th.textContent.trim(),
+      );
+      table.classList.add("stack-table");
+      table.querySelectorAll("tbody tr").forEach((tr) =>
+        [...tr.children].forEach((td, i) => {
+          if (heads[i]) td.setAttribute("data-label", heads[i]);
+        }),
+      );
+    });
+  }
+  labelTables();
 })();
 if (document.body.dataset.editor === "true") {
   const focusLayer = (n) =>

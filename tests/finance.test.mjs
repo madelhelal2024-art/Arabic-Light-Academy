@@ -349,3 +349,35 @@ test("live classes: one meeting link for every upcoming class; teachers see how 
   // A teacher of another course does not see it.
   assert.ok(!view(s, main).rows.some((r) => r.kind === "profile" && r.ref === learner.id));
 });
+
+test("live courses can come with recorded courses: their learners join those too", () => {
+  const { s, run, admin, helper, learner, a } = world();
+  const hour = (h) => new Date(Date.now() + h * 3600000).toISOString();
+  assert.throws(() =>
+    run(admin, {
+      action: "planLive",
+      teacher: helper.id,
+      title: "x",
+      program: "Arabic Language",
+      students: [],
+      slots: [{ start: hour(40), end: hour(41) }],
+      paired: Array.from({ length: 11 }, () => a.id),
+    }),
+  );
+  run(admin, {
+    action: "planLive",
+    teacher: helper.id,
+    title: "Live with recordings",
+    program: "Arabic Language",
+    students: [learner.id],
+    slots: [{ start: hour(40), end: hour(41) }],
+    paired: [a.id],
+  });
+  const live = s.rows.find((r) => r.kind === "course" && r.title === "Live with recordings");
+  assert.deepEqual(live.paired, [a.id]);
+  assert.ok(
+    s.rows.some(
+      (r) => r.kind === "enrollment" && r.course === a.id && r.student === learner.id && r.status === "Active",
+    ),
+  );
+});

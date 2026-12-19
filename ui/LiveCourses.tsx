@@ -147,6 +147,19 @@ export function LiveCourses({
                     <small>{tx("Books")}</small>
                   </span>
                 </div>
+                {!!c.paired?.length && (
+                  <small className="muted-note" dir="auto">
+                    {tx("With recorded courses")}:{" "}
+                    {c.paired
+                      .map(
+                        (id) =>
+                          rows.find((r) => r.kind === "course" && r.id === id)
+                            ?.title,
+                      )
+                      .filter(Boolean)
+                      .join("، ")}
+                  </small>
+                )}
                 <footer>
                   <CalendarClock />
                   {next
@@ -195,6 +208,7 @@ function Planner({
     teacher: teachers[0]?.id || "",
     students: [] as string[],
     books: [] as string[],
+    paired: [] as string[],
     first: new Date().toISOString().slice(0, 10),
     weekdays: [] as number[],
     time: "18:00",
@@ -232,6 +246,9 @@ function Planner({
           teacher: f.teacher,
           students: f.students,
           books: f.books,
+          paired: f.paired.filter(
+            (id) => !(f.which === "existing" && id === f.course),
+          ),
           slots,
           url: f.url,
           name: f.name,
@@ -482,7 +499,37 @@ function Planner({
 
       <section className="panel stack">
         <h3>
-          5 · {tx("Books for this course")} <small>{tx("(optional)")}</small>
+          5 · {tx("Recorded courses for this course")}{" "}
+          <small>{tx("(optional)")}</small>
+        </h3>
+        <p className="muted-note">
+          {tx(
+            "The learners are enrolled in these recorded courses too, to study between the live classes.",
+          )}
+        </p>
+        <div className="pick-list">
+          {courses
+            .filter((c) => !(f.which === "existing" && c.id === f.course))
+            .map((c) => (
+              <label key={c.id} className="check">
+                <input
+                  type="checkbox"
+                  style={{ width: "auto" }}
+                  checked={f.paired.includes(c.id)}
+                  onChange={() => put({ paired: toggle(f.paired, c.id) })}
+                />{" "}
+                <span dir="auto">{c.title}</span>
+              </label>
+            ))}
+          {!courses.length && (
+            <p className="empty">{tx("No published courses yet")}</p>
+          )}
+        </div>
+      </section>
+
+      <section className="panel stack">
+        <h3>
+          6 · {tx("Books for this course")} <small>{tx("(optional)")}</small>
         </h3>
         <p className="muted-note">
           {tx("Every learner enrolled in the course can open these books.")}
