@@ -4698,3 +4698,4 @@ table.attempts td {
 .by-teacher .teacher-block { padding: 0.8rem 0; border-top: 1px solid var(--line, #e5e7eb); }
 .by-teacher .teacher-block:first-of-type { border-top: 0; }
 .by-teacher .teacher-block h4 { margin: 0; }
+.by-teacher .teacher-block h4 { text-transform: none; letter-spacing: 0; font-size: 1.05rem; }

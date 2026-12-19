@@ -402,7 +402,17 @@ function ByTeacher({
         const done = list.filter(
           (s) => s.status === "Completed" || (s.status !== "Cancelled" && Date.parse(s.end!) <= now),
         ).length;
-        const people = [...own.keys()].reduce((n, c) => n + learners(c), 0);
+        // Each learner once, even when they are in several of the groups.
+        const people = new Set(
+          rows
+            .filter(
+              (e) =>
+                e.kind === "enrollment" &&
+                own.has(e.course!) &&
+                e.status === "Active",
+            )
+            .map((e) => e.student),
+        ).size;
         return (
           <div className="teacher-block stack" key={t || "none"}>
             <div className="row between">
