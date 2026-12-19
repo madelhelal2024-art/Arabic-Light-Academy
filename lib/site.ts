@@ -406,7 +406,8 @@ export function validatePage(p: Page) {
     keys.add(b.key);
     for (let a of [b.en, b.ar, b.alts]) {
       check(Array.isArray(a));
-      a.forEach((t) => str(t, 16000));
+      // A whole article written in the post editor is one block.
+      a.forEach((t) => str(t, b.type === "rich" ? 60000 : 16000));
     }
     for (let a of [b.links, b.images]) {
       check(Array.isArray(a));
