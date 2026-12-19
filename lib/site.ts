@@ -544,6 +544,16 @@ function url(raw: string, l: Locale) {
     return "#";
   }
 }
+
+// Written content takes its direction from each paragraph's own first
+// letters: an English paragraph on an Arabic page reads left to right, and
+// an Arabic one on an English page right to left.
+export function autoDir(html: string) {
+  return html.replace(
+    /<(p|li|h[1-6]|blockquote|ul|ol|dt|dd|figcaption|td|th)(\s(?![^>]*\bdir=)[^>]*)?>/gi,
+    (_m, tag: string, rest = "") => "<" + tag + ' dir="auto"' + rest + ">",
+  );
+}
 export function richText(src: string, l: Locale) {
   return formatArticle(src, (path) => url(path, l), esc);
 }
@@ -646,7 +656,7 @@ export function render(
               ? (t(0) ? "<h2>" + t(0) + "</h2>" : "") +
                 // Cleaned when saved; the server cleans again before showing.
                 (typeof window === "undefined"
-                  ? richCleaner.clean(b[lang][1] ?? "", 60000).html
+                  ? autoDir(richCleaner.clean(b[lang][1] ?? "", 60000).html)
                   : String(b[lang][1] ?? ""))
             : b.type === "video"
               ? "<h2>" +

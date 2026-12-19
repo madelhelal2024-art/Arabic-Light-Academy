@@ -455,7 +455,7 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
           esc(embedUrl(b.video)) +
           '" allow="fullscreen; encrypted-media" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe></div>'
         : "") +
-      '<p class="pre">' +
+      '<p class="pre" dir="auto">' +
       esc(b.body) +
       "</p><dl>" +
       facts

@@ -77,6 +77,11 @@
     const b = e.target.closest("[data-add]");
     if (!b) return;
     keep([...cart(), b.dataset.add]);
+    // "Enrol now" goes straight to checkout.
+    if (b.hasAttribute("data-checkout")) {
+      location.href = base + "/library/cart";
+      return;
+    }
     b.outerHTML =
       '<a class="btn in-cart" href="' +
       base +

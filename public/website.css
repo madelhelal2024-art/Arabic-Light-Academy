@@ -1301,3 +1301,76 @@ a.surah-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(3
 .surah-body h3 { margin: 0; font-size: 1.05rem; }
 .surah-body small { color: var(--steel); }
 .surah-body .go { color: var(--copper); }
+
+/* Course page: a content panel and a side card that stays in view. */
+.cx { background: #f4efe9; padding: 8px 0 56px; }
+.cx .crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--steel); }
+.cx .crumbs a { color: inherit; }
+.cx .crumbs .cart-link { margin-inline-start: auto; }
+.cx-head { margin: 8px 0 22px; }
+.cx-head h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height: 1.2; }
+.cx-head .lead { margin: 0; color: #4b4b55; max-width: 820px; font-size: 1.05rem; }
+.cx-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.cx-tags span { padding: 5px 12px; border-radius: 99px; background: #fff; border: 1px solid #eadfd3; font-size: .85rem; color: #5a2d14; }
+.cx-grid { display: grid; grid-template-columns: minmax(0, 1fr) 368px; gap: 26px; align-items: start; }
+.cx-main { display: grid; gap: 18px; min-width: 0; }
+.cx-block, .cx-main .course-block { background: #fff; border-radius: 18px; padding: 24px 26px; box-shadow: 0 1px 2px rgba(60, 40, 20, .04), 0 8px 24px rgba(60, 40, 20, .05); margin: 0; }
+.cx-block h2, .cx-main .course-block h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 1.2rem; }
+.cx .i { width: 20px; height: 20px; flex: none; }
+.cx-block h2 .i { color: #5a2d14; }
+.rich-body { color: #4b4b55; line-height: 1.85; }
+.rich-body h2, .rich-body h3 { color: var(--ink, #2c2c3a); margin: 18px 0 8px; font-size: 1.08rem; }
+.rich-body ul, .rich-body ol { padding-inline-start: 22px; }
+.rich-body [dir="auto"] { unicode-bidi: plaintext; text-align: start; }
+.cx .ticks { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; }
+.cx .ticks li { display: flex; gap: 10px; align-items: flex-start; border: 0; padding: 0; text-align: start; unicode-bidi: plaintext; }
+.cx .ticks li::before { content: none; }
+.cx .ticks .i { color: #1f7a3d; margin-top: 3px; width: 18px; height: 18px; }
+.cx-sum { margin: -6px 0 14px; color: var(--steel); font-size: .92rem; }
+.cx .outline { display: grid; gap: 10px; border: 0; padding: 0; }
+.cx .outline .unit { border: 1px solid #eee3d8; border-radius: 14px; background: #fff; overflow: hidden; padding: 0; margin: 0; }
+.cx .outline .unit > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; background: #fbf7f3; border: 0; }
+.cx .outline .unit > summary::-webkit-details-marker { display: none; }
+.cx .outline .u-num { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 9px; background: #5a2d14; color: #fff; font-weight: 700; font-size: .9rem; }
+.cx .outline .u-title { flex: 1; font-weight: 700; }
+.cx .outline .unit > summary small { color: var(--steel); white-space: nowrap; }
+.cx .outline .u-caret { width: 9px; height: 9px; border-inline-end: 2px solid #8a6a55; border-bottom: 2px solid #8a6a55; transform: rotate(45deg); transition: transform .2s; margin: 0 4px 4px; }
+.cx .outline .unit[open] .u-caret { transform: rotate(-135deg); margin-bottom: -4px; }
+.cx .outline ol { list-style: none; margin: 0; padding: 4px 8px 8px; }
+.cx .outline .l-row { border-top: 1px solid #f1e9e1; padding: 0; margin: 0; }
+.cx .outline .l-row:first-child { border-top: 0; }
+.cx .outline .l-row, .cx .outline .l-row > details > summary { display: flex; align-items: center; gap: 12px; padding: 11px 8px; }
+.cx .outline .l-row.free { display: block; padding: 0; }
+.cx .outline .l-row > details > summary { cursor: pointer; list-style: none; }
+.cx .outline .l-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #f6ece4; color: #9d4017; }
+.cx .outline .l-icon .i { width: 16px; height: 16px; }
+.cx .outline .l-title { flex: 1; min-width: 0; }
+.cx .outline .l-meta { color: var(--steel); font-size: .82rem; white-space: nowrap; }
+.cx .outline .lock { color: #a99585; display: grid; }
+.cx .outline .lock .i { width: 16px; height: 16px; }
+.cx .outline .free-tag { padding: 3px 10px; border-radius: 99px; background: #e6f4ea; color: #1f7a3d; font-size: .76rem; font-weight: 700; white-space: nowrap; }
+.cx .outline .l-preview { padding: 4px 12px 16px 52px; }
+[dir="rtl"] .cx .outline .l-preview { padding: 4px 52px 16px 12px; }
+.cx .how-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }
+.cx-side { position: sticky; top: 96px; }
+.cx-card { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px rgba(60, 40, 20, .05), 0 14px 34px rgba(60, 40, 20, .09); }
+.cx-cover { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.cx-card .video-frame { margin: 0; border-radius: 0; }
+.cx-buy { padding: 20px 22px 18px; }
+.cx-buy .price { margin: 0 0 14px; font-size: 1.9rem; font-weight: 800; color: #1f1f29; text-align: end; }
+.cx-buy .price s { font-size: 1rem; color: var(--steel); font-weight: 400; }
+.cx-actions { display: grid; gap: 10px; }
+.cx-actions .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px 16px; border-radius: 10px; font-weight: 700; }
+.cx-actions .btn:not(.secondary) { background: #5a2d14; border-color: #5a2d14; color: #fff; }
+.cx-actions .btn:not(.secondary):hover { background: #43200d; }
+.cx-actions .btn.secondary { background: #fff; color: #5a2d14; border: 1px solid #5a2d14; }
+.cx-actions .note { margin: 0; }
+.cx-facts { list-style: none; margin: 16px 0 0; padding: 0; }
+.cx-facts li { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-top: 1px solid #f0e8e0; font-size: .93rem; color: #4b4b55; }
+.cx-facts li b { margin-inline-start: auto; color: #1f1f29; text-align: end; }
+.cx-facts .i { color: #2c2c3a; }
+@media (max-width: 960px) {
+  .cx-grid { grid-template-columns: 1fr; }
+  .cx-side { position: static; order: -1; }
+  .cx .ticks { grid-template-columns: 1fr; }
+}

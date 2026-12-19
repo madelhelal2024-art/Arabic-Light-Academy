@@ -1715,7 +1715,7 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
   expect(html).toContain("Preview text for everyone");
   expect(html).not.toContain("Secret lesson text");
   await expect(visitor.locator(".free-tag")).toHaveCount(1);
-  await visitor.getByText("أنشئ حسابك وابدأ مجانًا").click();
+  await visitor.getByText("سجّل الآن مجانًا").click();
   await expect(visitor).toHaveURL(/\/ar\/signup\?course=/);
   await visitor.locator('[name="name"]').fill("Catalogue Learner");
   await visitor.locator('[name="email"]').fill("catalogue@example.test");
