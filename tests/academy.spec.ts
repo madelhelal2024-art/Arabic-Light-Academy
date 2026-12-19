@@ -2568,10 +2568,14 @@ test("Profile: details, completion, payment settings and password change", async
   await expect(sec.locator(".notice.good")).toContainText("Password changed");
   // This device stays signed in; the new password works, the old one does not.
   expect((await t.request.get("/api/academy")).status()).toBe(200);
+  // Sign out, and let its own redirect finish before opening the login page.
   await t
     .getByTitle("Sign out")
+    .first()
     .click()
     .catch(() => {});
+  await t.waitForURL((u) => !u.pathname.startsWith("/lms"), { timeout: 10000 }).catch(() => {});
+  await t.waitForLoadState("load").catch(() => {});
   await t.context().clearCookies();
   await signIn("first-password-123");
   await expect(t.getByRole("alert")).toBeVisible();
@@ -3061,8 +3065,20 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   expect(volume.format).toBe("series");
   expect(volume.shelves).toHaveLength(4);
   const freeFile = await upload("free.html", "Free lesson body");
+  const pagesUp = await page.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    multipart: {
+      file: {
+        name: "pages.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/MediaBox[0 0 200 200]/Parent 2 0 R>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF"),
+      },
+    },
+  });
+  expect(pagesUp.status()).toBe(200);
+  const pagesFile = (await pagesUp.json()).fileId;
   const paidFile = await upload("paid.html", "Paid lesson body");
-  await act(page, { action: "saveReadLesson", book: volume.id, shelf: 0, title: "Lesson 01 · An-Nas", titleAr: "الدرس 01 · سورة الناس", position: 1, preview: true, status: "Published", file: freeFile });
+  await act(page, { action: "saveReadLesson", book: volume.id, shelf: 0, title: "Lesson 01 · An-Nas", titleAr: "الدرس 01 · سورة الناس", position: 1, preview: true, status: "Published", file: freeFile, pdf: pagesFile });
   await act(page, { action: "saveReadLesson", book: volume.id, shelf: 0, title: "Lesson 02 · Al-Falaq", position: 2, status: "Published", file: paidFile });
   await act(page, { action: "saveReadLesson", book: volume.id, shelf: 0, title: "Lesson 03 · Al-Ikhlas", position: 3, status: "Coming soon" });
   // A published lesson needs its file.
@@ -3110,6 +3126,13 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   await expect(drawer.getByRole("link", { name: "Browse the library" })).toBeVisible();
   await drawer.getByRole("button", { name: "Close" }).click();
   await expect(drawer).not.toBeInViewport();
+  // Book view: the lesson's printed pages.
+  await visitor.locator(".rx-bar").getByRole("link", { name: "Book view" }).click();
+  await expect(visitor).toHaveURL(new RegExp("/library/read/" + free.id + "/book$"));
+  await expect(visitor.locator(".book-pages")).toHaveAttribute("data-pdf", "/api/files/" + pagesFile);
+  expect((await visitor.request.get("/api/files/" + pagesFile)).status()).toBe(200);
+  await visitor.locator(".rx-bar").getByRole("link", { name: "Interactive view" }).click();
+  await expect(visitor.frameLocator(".reader-frame iframe").locator("h1")).toHaveText("Free lesson body");
   expect((await visitor.request.get("/api/files/" + paidFile)).status()).toBe(403);
   await visitor.goto("/library/read/" + paid.id);
   await expect(visitor.locator(".reader-locked")).toContainText("Buy the volume to open");
@@ -3135,6 +3158,16 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   await learner.goto("/library/" + volume.id);
   await expect(learner.getByRole("link", { name: "Start reading" })).toBeVisible();
   await learner.close();
+  // Deleting: the bought volume is refused (archive it instead); a book
+  // nobody bought goes with its lessons.
+  await act(page, { action: "deleteBook", id: volume.id }, 409);
+  const next = (await (await page.request.get("/api/academy")).json()).rows.find(
+    (r: any) => r.kind === "book" && r.title === "Series QA next part",
+  );
+  await act(page, { action: "deleteBook", id: next.id });
+  expect(
+    (await (await page.request.get("/api/academy")).json()).rows.some((r: any) => r.id === next.id),
+  ).toBe(false);
 });
 
 test("Learner courses: cards with progress, studying lessons, admin enrolment and the cart", async ({
@@ -3150,6 +3183,7 @@ test("Learner courses: cards with progress, studying lessons, admin enrolment an
     program: "Arabic Language",
     mode: "Self-paced",
     status: "Published",
+    certificate: true,
     units: [
       {
         title: "Opening unit",
@@ -3206,17 +3240,44 @@ test("Learner courses: cards with progress, studying lessons, admin enrolment an
     (r: any) => r.kind === "lesson" && r.title === "Closed lesson",
   );
   await act(learner, { action: "lessonDone", id: closed.id }, 403);
-  await learner.getByRole("button", { name: "My courses" }).click();
+  await learner.locator(".study-top").getByRole("button", { name: "My courses" }).click();
   await expect(card).toContainText("In progress");
   await expect(card).toContainText("50%");
+  // The courses menu in the sidebar opens the same page on a filter.
+  await learner.getByRole("button", { name: "Courses in progress", exact: true }).first().click();
+  await expect(learner.locator(".learn-filters button.on")).toContainText("In progress");
+  await expect(learner.locator(".learn-card", { hasText: "Study page course" })).toBeVisible();
+  // Finishing the last lesson completes the course and issues its certificate.
+  await card.locator(".learn-actions .primary").click();
+  await expect(learner.locator(".study-head h1")).toHaveText("Second reading");
+  await learner.getByRole("button", { name: "Mark complete and continue" }).click();
+  await expect(learner.locator(".study-course")).toContainText("100%");
+  await learner.locator(".study-top").getByRole("button", { name: "My courses" }).click();
+  await learner.getByRole("button", { name: "Completed courses", exact: true }).first().click();
+  const doneCard = learner.locator(".learn-card", { hasText: "Study page course" });
+  await expect(doneCard).toContainText("Completed");
+  await expect(doneCard.getByRole("button", { name: "Certificate" })).toBeVisible();
+  const mine = (await (await learner.request.get("/api/academy")).json()).rows;
+  expect(
+    mine.filter((r: any) => r.kind === "certificate" && r.course === course.id).length,
+  ).toBe(1);
+  // Undoing and redoing a lesson does not issue a second certificate.
+  await act(learner, { action: "lessonDone", id: mine.find((r: any) => r.kind === "lesson" && r.title === "Second reading").id, done: false });
+  await act(learner, { action: "lessonDone", id: mine.find((r: any) => r.kind === "lesson" && r.title === "Second reading").id });
+  expect(
+    (await (await learner.request.get("/api/academy")).json()).rows.filter(
+      (r: any) => r.kind === "certificate" && r.course === course.id,
+    ).length,
+  ).toBe(1);
   await learner.locator(".learn-filters button", { hasText: "Completed" }).click();
-  await expect(learner.locator(".learn-card", { hasText: "Study page course" })).toHaveCount(0);
+  await expect(learner.locator(".learn-card", { hasText: "Study page course" })).toHaveCount(1);
+  await learner.locator(".learn-filters button", { hasText: "All" }).click();
   await learner.close();
   // The administrator sees the learner's progress.
   await page.reload();
   await page.locator(".course-card", { hasText: "Study page course" }).getByText("View details").click();
   await page.locator("nav.tabs button", { hasText: "Students" }).click();
-  await expect(page.locator(".roster tbody tr")).toContainText("50%");
+  await expect(page.locator(".roster tbody tr")).toContainText("100%");
   void student;
 });
 

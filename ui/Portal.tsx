@@ -235,10 +235,20 @@ const nav: Record<Role, Section[]> = {
   ],
   student: [
     [
-      "My learning",
+      "My courses",
       GraduationCap,
       [
         "Courses",
+        "Courses in progress",
+        "Completed courses",
+        "Recommended for you",
+        "Browse courses",
+      ],
+    ],
+    [
+      "My learning",
+      CalendarDays,
+      [
         "Curriculum",
         "Class schedule",
         "Recordings",
@@ -2948,7 +2958,14 @@ export default function Portal({
                   />
                 );
               })()
-            ) : (page === "Courses" || page === "Curriculum") && student ? (
+            ) : [
+                "Courses",
+                "Curriculum",
+                "Courses in progress",
+                "Completed courses",
+                "Recommended for you",
+                "Browse courses",
+              ].includes(page) && student ? (
               studying &&
               rows.some((r) => r.kind === "course" && r.id === studying.course) ? (
                 <CoursePlayer
@@ -2972,6 +2989,18 @@ export default function Portal({
                 />
               ) : (
                 <MyCourses
+                  key={page}
+                  initial={
+                    (
+                      {
+                        "Courses in progress": "In progress",
+                        "Completed courses": "Completed",
+                        "Recommended for you": "Recommended",
+                        "Browse courses": "Browse",
+                      } as Record<string, string>
+                    )[page] || "All"
+                  }
+                  goTo={go}
                   rows={rows}
                   users={users}
                   me={me}

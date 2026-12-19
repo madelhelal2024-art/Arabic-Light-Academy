@@ -2399,6 +2399,17 @@ const ar: Record<string, string> = {
   "Enrol": "تسجيل",
   "Withdraw from course": "سحب من الدورة",
   "Withdraw this student from the course?": "سحب هذا الطالب من الدورة؟",
+  "Delete this book from the library?": "حذف هذا الكتاب من المكتبة؟",
+  "This book has orders. Archive it instead.": "لهذا الكتاب طلبات شراء. أرشفه بدلًا من حذفه.",
+  "Remove this book from its package first.": "احذف الكتاب من الحزمة أولًا.",
+  "Courses in progress": "قيد الدراسة",
+  "Completed courses": "الدورات المكتملة",
+  "Courses you can join": "دورات يمكنك الالتحاق بها",
+  "You are enrolled in every course we offer now.": "أنت مسجّل في كل الدورات المتاحة حاليًا.",
+  "Open the full course catalogue": "افتح كتالوج الدورات كاملًا",
+  "Book pages for Book view (PDF, optional)": "صفحات الكتاب لعرض الكتاب (PDF، اختياري)",
+  "Readers switch between the interactive lesson and these pages.": "ينتقل القارئ بين الدرس التفاعلي وهذه الصفحات.",
+  "Upload the book pages as a PDF file": "ارفع صفحات الكتاب كملف PDF",
 };
 
 export function translate(lang: Lang, text: string) {

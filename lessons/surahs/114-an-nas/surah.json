@@ -1,0 +1,44 @@
+{
+ "number": 114,
+ "lesson": 1,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "An-Nās",
+ "name_ar": "سُورَةُ النَّاسِ",
+ "seal_ar": "النَّاس",
+ "title_en": "Surah An-Nās",
+ "title_ar": "سورة الناس",
+ "verses": [
+  [
+   "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ",
+   "Say: I seek refuge in the Lord of humankind."
+  ],
+  [
+   "مَلِكِ ٱلنَّاسِ",
+   "The Sovereign of humankind."
+  ],
+  [
+   "إِلَـٰهِ ٱلنَّاسِ",
+   "The God of humankind, worthy of their worship."
+  ],
+  [
+   "مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ",
+   "From the evil of the whisperer who withdraws."
+  ],
+  [
+   "ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ",
+   "Who whispers into the inner hearts of humankind."
+  ],
+  [
+   "مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ",
+   "From among jinn and humankind."
+  ]
+ ],
+ "videos": {},
+ "slug": "an-nas",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": true,
+ "status": "Published"
+}

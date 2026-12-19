@@ -7,20 +7,22 @@
 import html as _html, json, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TIMINGS = json.load(open(os.path.join(HERE, "timings.json")))
-
-VERSES = [
-    ("قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ", "Say: I seek refuge in the Lord of humankind."),
-    ("مَلِكِ ٱلنَّاسِ", "The Sovereign of humankind."),
-    ("إِلَـٰهِ ٱلنَّاسِ", "The God of humankind, worthy of their worship."),
-    ("مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ", "From the evil of the whisperer who withdraws."),
-    ("ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ", "Who whispers into the inner hearts of humankind."),
-    ("مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ", "From among jinn and humankind."),
-]
+# The surah being built: its folder holds surah.json (number, names, verses,
+# videos) and, after a build with internet access, timings.json. Without
+# timings the lesson fetches them itself in the reader's browser.
+SURAH_DIR = os.environ.get("SURAH_DIR") or os.getcwd()
+META = json.load(open(os.path.join(SURAH_DIR, "surah.json"), encoding="utf-8"))
+_t = os.path.join(SURAH_DIR, "timings.json")
+TIMINGS = json.load(open(_t)) if os.path.exists(_t) else None
+NUM = int(META["number"])
+LESSON = "%02d" % int(META.get("lesson", 1))
+VERSES = [tuple(v) for v in META["verses"]]
+COUNT = len(VERSES)
 AR_NUM = "٠١٢٣٤٥٦٧٨٩"
-# Explanation videos per verse, once they are available (URL of an embeddable
-# player or an .mp4 file). Empty: the slot says the video is coming.
-VIDEOS = {}
+# Explanation videos per verse (an embeddable player URL or an .mp4 file),
+# from surah.json "videos": {"1": "https://…"}. Empty: the slot says the video
+# is coming.
+VIDEOS = {int(k): v for k, v in (META.get("videos") or {}).items()}
 
 
 def ar_num(n):
@@ -70,7 +72,7 @@ def locate(word, verse=None):
     k = norm(word.split(" ")[0])
     if not k:
         return None
-    order = ([verse] if verse else []) + [i for i in range(1, 7) if i != verse]
+    order = ([verse] if verse else []) + [i for i in range(1, COUNT + 1) if i != verse]
     for n in order:
         for i, t in enumerate(VERSES[n - 1][0].split(" ")):
             if norm(t) == k:
@@ -120,7 +122,7 @@ def whole_surah():
     return ('<figure class="verse" data-verse-box="all"><div class="ayah" dir="rtl" lang="ar">' + " ".join(
         '<span data-verse-box="' + str(n + 1) + '">' + ayah_words(n + 1) + "</span>"
         + ' <button type="button" class="end say-verse" data-v="' + str(n + 1) + '">﴿' + ar_num(n + 1) + "﴾</button>"
-        for n in range(6)) + "</div></figure>")
+        for n in range(COUNT)) + "</div></figure>")
 
 
 def chips(items):
@@ -245,29 +247,31 @@ def page(book_en, book_ar, subtitle, sections, foot):
             '<button type="button" class="btn" data-prev>← ' + e(sections[i - 1][0]) + "</button>" if i else "<span></span>"
         ) + ('<button type="button" class="btn" data-next>' + e(sections[i + 1][0]) + " →</button>" if i < len(sections) - 1 else "<span></span>") + "</div>"
         body += "<section>" + content + pager + "</section>"
+    js = JS.replace("__TIMINGS__", json.dumps(TIMINGS)).replace("__SURAH__", str(NUM))
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8"/>'
         '<meta name="viewport" content="width=device-width,initial-scale=1"/>'
-        "<title>Lesson 01 · Surah An-Nās · " + e(book_en) + "</title>"
+        "<title>Lesson " + LESSON + " · " + e(META["title_en"]) + " · " + e(book_en) + "</title>"
         '<link rel="preconnect" href="https://fonts.googleapis.com"/>'
         '<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&display=swap" rel="stylesheet"/>'
         "<style>" + CSS + "</style></head><body>"
-        '<header class="hero"><div class="seal" aria-hidden="true"><span>النَّاس</span><small>LESSON 01</small></div>'
-        '<div class="hero-text"><div class="brand">Arabic Light Academy · Qur\'anic Arabic · Juzʾ ʿAmma</div>'
-        "<h1>Lesson 01 · Surah An-Nās " + ar("سُورَةُ النَّاسِ") + "</h1>"
-        '<div class="facts"><span>Surah 114</span><span>6 verses</span><span>Juzʾ 30</span><span class="book">' + e(book_en) + " · " + ar(book_ar) + "</span></div>"
+        '<header class="hero"><div class="seal" aria-hidden="true"><span>' + e(META.get("seal_ar") or META["name_ar"]) + "</span><small>LESSON " + LESSON + "</small></div>"
+        '<div class="hero-text"><div class="brand">Arabic Light Academy · Qur\'anic Arabic · ' + e(META.get("juz_name_en", "")) + "</div>"
+        "<h1>Lesson " + LESSON + " · " + e(META["title_en"]) + " " + ar(META["name_ar"]) + "</h1>"
+        '<div class="facts"><span>Surah ' + str(NUM) + "</span><span>" + str(COUNT) + (" verse" if COUNT == 1 else " verses") + "</span>"
+        "<span>Juzʾ " + str(META.get("juz", "")) + '</span><span class="book">' + e(book_en) + " · " + ar(book_ar) + "</span></div>"
         '<p class="sub">' + e(subtitle) + "</p></div></header>"
         '<nav class="tabs" aria-label="Lesson sections">' + tabs + "</nav><main>" + body + "</main>"
-        "<footer>" + foot + "</footer><script>" + JS.replace("__TIMINGS__", json.dumps(TIMINGS)) + "</script></body></html>"
+        "<footer>" + foot + "</footer><script>" + js + "</script></body></html>"
     )
 
 
 REFS = [
-    ("Qur'anic text and verse numbering", "https://quran.com/an-nas"),
-    ("Sūrah introduction and cause-of-revelation discussion · Ibn ʿĀshūr", "https://quran.com/ar/an-nas/info"),
-    ("Tafsīr al-Saʿdī, Sūrat al-Nās", "https://quran.ksu.edu.sa/tafseer/saadi/sura114.htm"),
-    ("Quranic Arabic Corpus, Sūrah 114 word-by-word morphology", "https://corpus.quran.com/wordbyword.jsp?chapter=114&verse=1"),
-    ("Muḥyī al-Dīn al-Darwīsh, Iʿrāb al-Qurʾān wa Bayānuh", "https://quranpedia.app/uloom/darwish/sura114-aya1.html"),
+    ("Qur'anic text and verse numbering", "https://quran.com/%d" % NUM),
+    ("Sūrah introduction · Quran.com", "https://quran.com/ar/%d/info" % NUM),
+    ("Tafsīr al-Saʿdī", "https://quran.ksu.edu.sa/tafseer/saadi/sura%d.htm" % NUM),
+    ("Quranic Arabic Corpus, word-by-word morphology", "https://corpus.quran.com/wordbyword.jsp?chapter=%d&verse=1" % NUM),
+    ("Muḥyī al-Dīn al-Darwīsh, Iʿrāb al-Qurʾān wa Bayānuh", "https://quranpedia.app/uloom/darwish/sura%d-aya1.html" % NUM),
 ]
 
 
@@ -280,6 +284,6 @@ def refs(items=REFS, extra=""):
 SURAH_BAR = ('<div class="audio-row surah-bar"><button type="button" class="play" data-surah="1">▷ Recite the whole surah</button>'
              '<small>Mohamed Siddiq Al-Minshawi · محمد صديق المنشاوي · Murattal</small></div>')
 
-FOOT = ("© Arabic Light Academy · Qur'anic Arabic · Lesson 01. The Qur'anic text is primary; English translations, examples and explanations "
+FOOT = ("© Arabic Light Academy · Qur'anic Arabic · Lesson " + LESSON + ". The Qur'anic text is primary; English translations, examples and explanations "
         "are original educational wording. Recitation: Mohamed Siddiq Al-Minshawi (Murattal), with word timings from the Quran.com audio "
         "service; an internet connection is required.")

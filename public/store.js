@@ -487,3 +487,47 @@
     index.hidden = false;
   });
 })();
+
+// Book view: the lesson's printed pages, drawn one under another with
+// PDF.js (served from this site), sharp on every screen and phone.
+(async () => {
+  const box = document.querySelector(".book-pages[data-pdf]");
+  if (!box) return;
+  const ar = document.documentElement.lang === "ar";
+  const fail = () => {
+    box.innerHTML =
+      '<p class="book-wait">' +
+      (ar ? "تعذّر عرض الصفحات هنا. " : "The pages could not be shown here. ") +
+      '<a class="btn secondary" href="' +
+      box.dataset.pdf +
+      '" target="_blank" rel="noopener">' +
+      (ar ? "افتح ملف PDF" : "Open the PDF") +
+      "</a></p>";
+  };
+  try {
+    const pdfjs = await import("/pdfjs/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+    const doc = await pdfjs.getDocument({ url: box.dataset.pdf, isEvalSupported: false }).promise;
+    box.textContent = "";
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const width = Math.min(box.clientWidth || 900, 1000);
+      const base = page.getViewport({ scale: 1 });
+      const view = page.getViewport({ scale: (width / base.width) * ratio });
+      const canvas = document.createElement("canvas");
+      canvas.width = view.width;
+      canvas.height = view.height;
+      canvas.setAttribute("aria-label", (ar ? "صفحة " : "Page ") + n);
+      const figure = document.createElement("figure");
+      figure.className = "book-page";
+      const cap = document.createElement("figcaption");
+      cap.textContent = n + " / " + doc.numPages;
+      figure.append(canvas, cap);
+      box.append(figure);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport: view }).promise;
+    }
+  } catch (e) {
+    fail();
+  }
+})();

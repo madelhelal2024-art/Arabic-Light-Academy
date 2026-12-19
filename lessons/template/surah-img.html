@@ -8,4 +8,9 @@ html,body{margin:0}
 .t .n{font-family:AQ;font-size:140px;line-height:1.1}
 .t .s{font-family:AQ;font-size:46px;color:#e9d29b;margin-top:-10px}
 .t .m{margin-top:46px;font-size:20px;letter-spacing:.2em;color:#cfe9ea}
-</style></head><body><div class="c"><div class="ring"></div><div class="t"><div class="s">سُورَةُ</div><div class="n">النَّاس</div><div class="m">SURAH 114 · 6 VERSES</div></div></div></body></html>
+</style></head><body><div class="c"><div class="ring"></div><div class="t"><div class="s">سُورَةُ</div><div class="n" id="n"></div><div class="m" id="m"></div></div></div><script>
+// ?name=النَّاس&number=114&verses=6
+const q=new URLSearchParams(location.search);
+document.getElementById('n').textContent=q.get('name')||'';
+document.getElementById('m').textContent='SURAH '+(q.get('number')||'')+' · '+(q.get('verses')||'')+' VERSES';
+</script></body></html>

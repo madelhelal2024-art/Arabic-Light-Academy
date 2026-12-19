@@ -306,6 +306,7 @@ export function readerPage(
   lang: Lang,
   lessonId: string,
   user: User | null,
+  mode: "interactive" | "book" = "interactive",
 ) {
   const ar = lang === "ar",
     base = ar ? "/ar" : "";
@@ -390,6 +391,22 @@ export function readerPage(
     '<li><a class="rx-link" href="' + base + '/library"><span class="icon">⌂</span><span>' +
     (ar ? "كل المكتبة" : "Browse the library") + "</span></a></li></ul>";
 
+  // Interactive view, and the printed pages when the lesson has them.
+  const book = mode === "book" && !!l.pdf;
+  const views = l.pdf
+    ? "<h3>" + (ar ? "طريقة العرض" : "View") + '</h3><ul class="rx-views">' +
+      [
+        ["interactive", ar ? "العرض التفاعلي" : "Interactive view", "◫", read(l.id)],
+        ["book", ar ? "صفحات الكتاب" : "Book view", "▤", read(l.id) + "/book"],
+      ]
+        .map(([k, label, ic, href]) =>
+          (k === "book") === book
+            ? '<li class="here" aria-current="page"><span class="rx-link"><span class="icon">' + ic + "</span><span>" + label + "</span></span></li>"
+            : '<li><a class="rx-link" href="' + href + '"><span class="icon">' + ic + "</span><span>" + label + "</span></a></li>",
+        )
+        .join("") +
+      "</ul>"
+    : "";
   const drawer =
     '<aside class="rx-drawer" id="rx-drawer" aria-label="' + (ar ? "قائمة القارئ" : "Reader menu") + '">' +
     '<div class="rx-top"><a class="rx-vol" href="' + base + "/library/" + esc(v.id) + '"><small>' +
@@ -397,6 +414,7 @@ export function readerPage(
     '<button type="button" class="rx-pin" data-drawer-pin aria-pressed="false" title="' +
     (ar ? "تثبيت القائمة" : "Keep the menu open") + '">📌</button>' +
     '<button type="button" class="rx-close" data-drawer-close aria-label="' + (ar ? "إغلاق" : "Close") + '">×</button></div>' +
+    views +
     "<h3>" + (ar ? "هذه السورة في" : "This surah in") + '</h3><ul class="rx-books">' + books + "</ul>" +
     '<div class="rx-index" hidden><h3>' + (ar ? "فهرس الدرس" : "Lesson contents") + "</h3><ol></ol></div>" +
     "<h3>" + esc(name) + '</h3><div class="reader-progress" role="progressbar" aria-valuenow="' + pct +
@@ -415,12 +433,21 @@ export function readerPage(
         '" data-done="' + (isDone ? "1" : "") + '">' +
         (isDone ? (ar ? "✓ مكتمل" : "✓ Completed") : ar ? "تحديد كمكتمل" : "Mark complete") + "</button>"
       : "") +
+    (open && l.pdf
+      ? '<a class="btn secondary" href="' + (book ? read(l.id) : read(l.id) + "/book") + '">' +
+        (book ? (ar ? "العرض التفاعلي" : "Interactive view") : ar ? "صفحات الكتاب" : "Book view") + "</a>"
+      : "") +
     (open ? '<button type="button" class="btn secondary" data-full>' + (ar ? "ملء الشاشة" : "Full screen") + "</button>" : "") +
     (next ? '<a class="btn secondary" href="' + read(next.id) + '">' + (ar ? "التالي ←" : "Next →") + "</a>" : "") +
     "</div></div>";
   const body = open
-    ? '<div class="reader-frame"><iframe title="' + esc(title(l, ar)) + '" src="' + img(l.file) +
-      '" sandbox="allow-scripts allow-forms allow-popups allow-modals" allow="fullscreen; autoplay" allowfullscreen></iframe></div>' +
+    ? (book
+        ? // The printed pages, drawn one under another (PDF.js, served here).
+          '<div class="book-pages" data-pdf="' + img(l.pdf) + '"><p class="book-wait">' +
+          (ar ? "جارٍ تحميل صفحات الكتاب…" : "Loading the book pages…") +
+          '</p><noscript><a class="btn" href="' + img(l.pdf) + '">' + (ar ? "افتح ملف PDF" : "Open the PDF") + "</a></noscript></div>"
+        : '<div class="reader-frame"><iframe title="' + esc(title(l, ar)) + '" src="' + img(l.file) +
+          '" sandbox="allow-scripts allow-forms allow-popups allow-modals" allow="fullscreen; autoplay" allowfullscreen></iframe></div>') +
       (user
         ? ""
         : '<p class="note">' +

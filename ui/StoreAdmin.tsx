@@ -179,6 +179,17 @@ export function BooksAdmin({
                   >
                     <Pencil /> {tx("Edit")}
                   </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={tx("Delete") + " · " + b.title}
+                    onClick={() => {
+                      if (confirm(tx("Delete this book from the library?")))
+                        send({ action: "deleteBook", id: b.id });
+                    }}
+                  >
+                    {tx("Delete")}
+                  </button>
                 </div>
               </div>
             </article>
@@ -798,6 +809,7 @@ function VolumeLessons({
     status: "Published",
     file: "",
     cover: "",
+    pdf: "",
   };
   const [f, set] = useState<typeof blank | null>(null);
   const [loading, load] = useState(false);
@@ -838,6 +850,7 @@ function VolumeLessons({
               status: f.status,
               file: f.file,
               cover: f.cover || undefined,
+              pdf: f.pdf || undefined,
             });
             if (ok) set(null);
           }}
@@ -949,6 +962,31 @@ function VolumeLessons({
             </small>
           </label>
           <label>
+            {tx("Book pages for Book view (PDF, optional)")}
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                load(true);
+                fail("");
+                try {
+                  put({ pdf: await upload(file) });
+                } catch (x: any) {
+                  fail(tx(x.message));
+                } finally {
+                  load(false);
+                }
+              }}
+            />
+            <small>
+              {f.pdf
+                ? tx("Uploaded file attached")
+                : tx("Readers switch between the interactive lesson and these pages.")}
+            </small>
+          </label>
+          <label>
             {tx("Lesson picture (optional)")}
             <input
               type="file"
@@ -1029,6 +1067,7 @@ function VolumeLessons({
                             status: l.status,
                             file: l.file || "",
                             cover: l.cover || "",
+                            pdf: l.pdf || "",
                           })
                         }
                       >

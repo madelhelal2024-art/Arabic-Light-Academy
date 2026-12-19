@@ -43,7 +43,7 @@ export async function GET(
     const lessonOpen = state.rows.some(
       (r) =>
         r.kind === "readlesson" &&
-        r.file === id &&
+        (r.file === id || r.pdf === id) &&
         canRead(state, u || undefined, r),
     );
     check(

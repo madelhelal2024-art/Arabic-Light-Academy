@@ -1374,3 +1374,9 @@ a.surah-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(3
   .cx-side { position: static; order: -1; }
   .cx .ticks { grid-template-columns: 1fr; }
 }
+/* The reader's Book view: printed pages one under another. */
+.book-pages { display: grid; gap: 18px; justify-items: center; padding: 10px 0 30px; }
+.book-page { margin: 0; width: 100%; max-width: 1000px; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 28px rgba(32, 24, 18, .08); }
+.book-page canvas { display: block; width: 100%; height: auto; }
+.book-page figcaption { padding: 6px 12px; text-align: center; color: var(--steel); font-size: .82rem; border-top: 1px solid var(--line); }
+.book-wait { padding: 60px 20px; text-align: center; color: var(--steel); }

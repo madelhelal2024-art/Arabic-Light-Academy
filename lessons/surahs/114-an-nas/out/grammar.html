@@ -159,26 +159,38 @@ addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.type==='ala-
 go(0);
 // Recitation: Mohamed Siddiq Al-Minshawi (Murattal), the whole surah in one
 // file, played by verse or by word from its word timings.
-const T={"url": "https://download.quranicaudio.com/qdc/siddiq_minshawi/murattal/114.mp3", "v": {"1": [0, 4750, [[1, 0, 750], [2, 750, 1790], [3, 1790, 2760], [4, 2760, 4705]]], "2": [4750, 7730, [[1, 4750, 5740], [2, 5740, 7675]]], "3": [7730, 10790, [[1, 7730, 8810], [2, 8810, 10575]]], "4": [10790, 16480, [[1, 10790, 11740], [2, 11740, 12540], [3, 12540, 14060], [4, 14060, 16245]]], "5": [16480, 22720, [[1, 16480, 17990], [2, 17990, 19220], [3, 19220, 19700], [4, 19700, 20720], [5, 20720, 22375]]], "6": [22720, 27580, [[1, 22720, 23320], [2, 23320, 25210], [3, 25210, 27415]]]}};
-const audio=new Audio();audio.preload='none';audio.src=T.url;
+// Word timings come with the lesson; a lesson built offline fetches them
+// from the Quran.com audio service (reciter 9: Al-Minshawi, Murattal).
+let T={"url": "https://download.quranicaudio.com/qdc/siddiq_minshawi/murattal/114.mp3", "v": {"1": [0, 4750, [[1, 0, 750], [2, 750, 1790], [3, 1790, 2760], [4, 2760, 4705]]], "2": [4750, 7730, [[1, 4750, 5740], [2, 5740, 7675]]], "3": [7730, 10790, [[1, 7730, 8810], [2, 8810, 10575]]], "4": [10790, 16480, [[1, 10790, 11740], [2, 11740, 12540], [3, 12540, 14060], [4, 14060, 16245]]], "5": [16480, 22720, [[1, 16480, 17990], [2, 17990, 19220], [3, 19220, 19700], [4, 19700, 20720], [5, 20720, 22375]]], "6": [22720, 27580, [[1, 22720, 23320], [2, 23320, 25210], [3, 25210, 27415]]]}};
+const audio=new Audio();audio.preload='none';
+function useTimings(t){T=t;audio.src=T.url;}
+if(T)useTimings(T);
+async function timings(){
+ if(T)return T;
+ const r=await fetch('https://api.qurancdn.com/api/qdc/audio/reciters/9/audio_files?chapter=114&segments=true');
+ const f=(await r.json()).audio_files[0],v={};
+ for(const x of f.verse_timings){v[+x.verse_key.split(':')[1]]=[x.timestamp_from,x.timestamp_to,x.segments.map(s=>[+s[0],+s[1],+s[2]])];}
+ useTimings({url:f.audio_url,v});return T;}
 let stopAt=0,raf=0,btn=null,follow=false;
 function clear(){$$('.live').forEach(x=>x.classList.remove('live'));if(btn)btn.classList.remove('playing');}
 function stop(){audio.pause();cancelAnimationFrame(raf);clear();btn=null;follow=false;}
 // While a verse or the surah plays, the word being recited lights up.
 function tick(){const ms=audio.currentTime*1000;
- if(follow)for(const v in T.v){T.v[v][2].forEach((s,i)=>{const on=ms>=s[1]&&ms<s[2];$$('[data-verse-box="'+v+'"] .w[data-i="'+(i+1)+'"]').forEach(w=>w.classList.toggle('live',on));});}
+ if(follow&&T)for(const v in T.v){T.v[v][2].forEach((s,i)=>{const on=ms>=s[1]&&ms<s[2];$$('[data-verse-box="'+v+'"] .w[data-i="'+(i+1)+'"]').forEach(w=>w.classList.toggle('live',on));});}
  if(ms>=stopAt){stop();return;}
  raf=requestAnimationFrame(tick);}
 function play(from,to,b,f){stop();btn=b||null;if(btn)btn.classList.add('playing');follow=!!f;stopAt=to;
  const start=()=>{audio.currentTime=from/1000;audio.play().then(()=>{raf=requestAnimationFrame(tick);}).catch(()=>{stop();alert('The recitation needs an internet connection.');});};
  if(audio.readyState>=1)start();else{audio.addEventListener('loadedmetadata',start,{once:true});audio.load();}}
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
+ if(!e.target.closest('.say-word,.say-verse,[data-surah]'))return;
+ try{await timings();}catch(x){alert('The recitation needs an internet connection.');return;}
  const w=e.target.closest('.say-word');
  if(w){const v=+w.dataset.v,i=+w.dataset.i,s=T.v[v]&&T.v[v][2][i-1];if(!s)return;play(s[1],s[2]+150,null,false);w.classList.add('live');$$('[data-verse-box="'+v+'"] .w[data-i="'+i+'"]').forEach(x=>x.classList.add('live'));return;}
  const vb=e.target.closest('.say-verse');
  if(vb){const v=+vb.dataset.v;if(btn===vb){stop();return;}play(T.v[v][0],T.v[v][1],vb,true);return;}
  const sb=e.target.closest('[data-surah]');
- if(sb){if(btn===sb){stop();return;}play(0,T.v[6][1],sb,true);}
+ if(sb){if(btn===sb){stop();return;}const last=Math.max(...Object.keys(T.v).map(Number));play(0,T.v[last][1],sb,true);}
 });
 // Listening to an explanation, in the device's own voice: English and
 // Arabic parts each in their language.

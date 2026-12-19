@@ -150,9 +150,15 @@ export async function GET(
         store = found.html;
         storePage = found;
       }
-    } else if (/^read\/[0-9a-f-]{36}$/i.test(rest)) {
-      // The reader for one lesson.
-      const found = readerPage(state, lang, rest.slice(5), user || null);
+    } else if (/^read\/[0-9a-f-]{36}(\/book)?$/i.test(rest)) {
+      // The reader for one lesson: interactive, or its printed pages.
+      const found = readerPage(
+        state,
+        lang,
+        rest.slice(5, 41),
+        user || null,
+        rest.endsWith("/book") ? "book" : "interactive",
+      );
       if (found) {
         store = found.html;
         storePage = found;

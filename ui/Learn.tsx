@@ -13,6 +13,7 @@ import {
   ChevronRight,
   CircleDashed,
   ClipboardList,
+  Award,
   Clock,
   Code2,
   ExternalLink,
@@ -74,6 +75,14 @@ export function courseProgress(c: Row, rows: Row[], me: string) {
       .filter((r) => r.kind === "lessondone" && r.course === c.id && r.student === me)
       .map((r) => r.ref),
   );
+  // Work handed in for a lesson's quiz or assignment counts as completing it,
+  // the same rule the server uses for certificates.
+  const handedIn = new Set(
+    rows.filter((r) => r.kind === "submission" && r.student === me).map((r) => r.ref),
+  );
+  for (const r of rows)
+    if ((r.kind === "quiz" || r.kind === "assignment") && r.course === c.id && r.ref && handedIn.has(r.id))
+      done.add(r.ref);
   const finished = lessons.filter((l) => done.has(l.id)).length;
   const minutes = lessons.reduce((n, l) => n + (l.minutes || 0), 0);
   const pct = lessons.length ? Math.round((finished * 100) / lessons.length) : 0;
@@ -104,13 +113,17 @@ export function MyCourses({
   users,
   me,
   study,
+  goTo,
+  initial = "All",
 }: {
   rows: Row[];
   users: User[];
   me: User;
   study: (course: string, lesson?: string) => void;
+  goTo: (page: string) => void;
+  initial?: string;
 }) {
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState(initial);
   const [query, setQuery] = useState("");
   const mine = useMemo(() => {
     const ids = new Set(
@@ -148,7 +161,40 @@ export function MyCourses({
         !mine.some((x) => x.c.id === r.id) &&
         (!programs.size || programs.has(r.program)),
     )
-    .slice(0, 3);
+    .slice(0, filter === "Recommended" ? 12 : 3);
+  if (filter === "Recommended" || filter === "Browse") {
+    const list =
+      filter === "Browse"
+        ? rows.filter(
+            (r) => r.kind === "course" && r.status === "Published" && !mine.some((x) => x.c.id === r.id),
+          )
+        : suggested;
+    return (
+      <div className="learn stack">
+        <section className="learn-suggest">
+          <h3>
+            <Sparkles /> {tx(filter === "Browse" ? "Courses you can join" : "Recommended for you")}
+          </h3>
+          {list.length ? (
+            <div className="learn-suggest-grid">
+              {list.map((c) => (
+                <a key={c.id} href={"/courses/" + c.id} target="_blank" rel="noreferrer">
+                  {c.file ? <img src={cover(c.file)} alt="" loading="lazy" /> : <BookOpen />}
+                  <span dir="auto">{c.title}</span>
+                  {c.program && <small>{tx(c.program)}</small>}
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="empty">{tx("You are enrolled in every course we offer now.")}</p>
+          )}
+          <a className="more" href="/library/courses" target="_blank" rel="noreferrer">
+            {tx("Open the full course catalogue")} →
+          </a>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="learn stack">
       <div className="learn-bar">
@@ -264,6 +310,19 @@ export function MyCourses({
                             : "Start the course",
                       )}
                     </button>
+                    {rows.some(
+                      (r) => r.kind === "certificate" && r.course === c.id && r.student === me.id,
+                    ) && (
+                      <button
+                        type="button"
+                        className="icon cert"
+                        title={tx("Certificate")}
+                        aria-label={tx("Certificate")}
+                        onClick={() => goTo("Certificates")}
+                      >
+                        <Award />
+                      </button>
+                    )}
                     <a
                       className="button icon"
                       href={"/courses/" + c.id}

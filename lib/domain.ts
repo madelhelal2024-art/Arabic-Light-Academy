@@ -168,6 +168,7 @@ export type Row = {
   // A series volume (format "series"): the books inside it, such as the
   // Student Book and the Workbook. Its lessons are "readlesson" rows whose
   // `ref` is the volume, `unitIndex` the book and `preview` a free lesson.
+  pdf?: string;
   shelves?: { en: string; ar: string; about?: string; aboutAr?: string }[];
   // How a book is read: "html" (sandboxed viewer), "pdf" or "link".
   format?: string;
@@ -783,7 +784,7 @@ export function view(s: State, u: User) {
     })
     .map((r) =>
       r.kind === "readlesson" && !canRead(s, u, r)
-        ? { ...r, file: "" }
+        ? { ...r, file: "", pdf: "" }
         : r.kind === "book" && !admin && !entitled(s, u.id, r)
         ? { ...r, url: "", file: "" }
         : // A learner sees that a quiz exists, not its questions, before it opens.
@@ -818,6 +819,38 @@ export function view(s: State, u: User) {
 // When a scheduled lesson opens for a learner, if it is not open yet: on its
 // date, or a number of days after the learner's enrolment. Only courses with
 // content scheduling turned on use these rules.
+// The lessons of a course a learner has completed: those they marked
+// complete, and those whose quiz or assignment they handed in (work done
+// before marking existed counts too). Drafts and hidden units are left out.
+export function courseLessons(s: State, course: string) {
+  const c = s.rows.find((r) => r.kind === "course" && r.id === course);
+  return s.rows.filter(
+    (r) =>
+      r.kind === "lesson" &&
+      r.course === course &&
+      r.status !== "Draft" &&
+      !(r.unitIndex != null && c?.unitHidden?.[r.unitIndex]),
+  );
+}
+export function lessonsDone(s: State, course: string, student: string) {
+  const done = new Set(
+    s.rows
+      .filter((r) => r.kind === "lessondone" && r.course === course && r.student === student)
+      .map((r) => r.ref!),
+  );
+  const handedIn = new Set(
+    s.rows.filter((r) => r.kind === "submission" && r.student === student).map((r) => r.ref),
+  );
+  for (const r of s.rows)
+    if (
+      (r.kind === "quiz" || r.kind === "assignment") &&
+      r.course === course &&
+      r.ref &&
+      handedIn.has(r.id)
+    )
+      done.add(r.ref);
+  return done;
+}
 export function opening(s: State, lesson: Row, student: string) {
   const c = s.rows.find((x) => x.kind === "course" && x.id === lesson.course);
   if (!c?.drip) return "";
@@ -944,6 +977,24 @@ export function operate(s: State, u: User, p: any) {
     Object.assign(r, changes, { updated: new Date().toISOString() });
   const notify = (id: string, title: string, body = "") =>
     add("notice", title, "Unread", { ref: id, body });
+  // A course that offers a certificate issues it once, when the learner has
+  // completed every lesson.
+  const certify = (course: string | undefined, student: string) => {
+    const c = s.rows.find((r) => r.kind === "course" && r.id === course);
+    if (!c?.certificate) return;
+    if (s.rows.some((r) => r.kind === "certificate" && r.course === c.id && r.student === student))
+      return;
+    const all = courseLessons(s, c.id);
+    if (!all.length) return;
+    const done = lessonsDone(s, c.id, student);
+    if (all.some((l) => !done.has(l.id))) return;
+    add("certificate", c.title, "Issued", {
+      student,
+      course: c.id,
+      body: "Certificate of completion",
+    });
+    notify(student, "Certificate · " + c.title, "You completed the course.");
+  };
   const body = () => str(p.body, 8000),
     title = () => str(p.title, 160, true),
     url = () => safeUrl(p.url, false);
@@ -1440,6 +1491,40 @@ export function operate(s: State, u: User, p: any) {
     else add("book", fields.title, fields.status, fields);
     return;
   }
+  if (p.action === "deleteBook") {
+    // A book nobody has bought leaves the library with its lessons and
+    // reading marks; one with orders is archived instead, so its buyers keep
+    // their record.
+    check(admin);
+    const book = find(p.id, "book");
+    check(
+      !s.rows.some(
+        (r) =>
+          r.kind === "order" &&
+          (r.ref === book.id || r.items?.includes(book.id)),
+      ),
+      "This book has orders. Archive it instead.",
+      409,
+    );
+    check(
+      !s.rows.some((r) => r.kind === "book" && r.items?.includes(book.id)),
+      "Remove this book from its package first.",
+      409,
+    );
+    const lessons = new Set(
+      s.rows.filter((r) => r.kind === "readlesson" && r.ref === book.id).map((r) => r.id),
+    );
+    for (let i = s.rows.length - 1; i >= 0; i--) {
+      const r = s.rows[i];
+      if (
+        r === book ||
+        lessons.has(r.id) ||
+        (r.kind === "readmark" && lessons.has(r.ref!))
+      )
+        s.rows.splice(i, 1);
+    }
+    return;
+  }
   if (p.action === "saveReadLesson") {
     // A lesson in one of a series volume's books: an interactive HTML file,
     // free as a preview or open to the volume's owners, or announced as
@@ -1470,6 +1555,13 @@ export function operate(s: State, u: User, p: any) {
       "Upload the lesson file before publishing it",
       400,
     );
+    // The lesson's printed pages (PDF), for the reader's Book view.
+    const pages = p.pdf ? attach(p.pdf, old?.pdf) : "";
+    check(
+      !pages || find(pages).mode === "application/pdf",
+      "Upload the book pages as a PDF file",
+      400,
+    );
     // A picture of the lesson (the surah) for the book's list.
     const cover = p.cover ? attach(p.cover, old?.cover) : "";
     check(
@@ -1482,6 +1574,7 @@ export function operate(s: State, u: User, p: any) {
       titleAr: str(p.titleAr, 160),
       body: str(p.body, 300),
       cover: cover || undefined,
+      pdf: pages || undefined,
       ref: volume.id,
       unitIndex: shelf,
       position:
@@ -1528,6 +1621,7 @@ export function operate(s: State, u: User, p: any) {
         course: lesson.course,
         ref: lesson.id,
       });
+    if (p.done !== false) certify(lesson.course, u.id);
     return;
   }
   if (p.action === "readDone") {
@@ -2721,6 +2815,7 @@ export function operate(s: State, u: User, p: any) {
         (result.manual ? "Quiz needs grading · " : "Quiz completed · ") +
           a.title,
       );
+      certify(a.course, u.id);
       return;
     }
     add(k, a.title, "Submitted", {
@@ -2730,6 +2825,7 @@ export function operate(s: State, u: User, p: any) {
       student: u.id,
     });
     notify(find(a.course!, "course").teacher!, "Submission · " + a.title);
+    certify(a.course, u.id);
     return;
   }
   if (k === "course") {
