@@ -4691,3 +4691,7 @@ table.attempts td {
   color: #fff;
   text-decoration: underline;
 }
+.button.whatsapp.icon-only { padding: 0.45rem; border-radius: 999px; line-height: 0; }
+.roster .roster-row { padding: 0.6rem 0; border-bottom: 1px solid var(--line, #e5e7eb); gap: 0.4rem; }
+.roster .attendance-choice { gap: 0.4rem; flex-wrap: wrap; }
+.roster .attendance-choice button { padding: 0.3rem 0.8rem; font-size: 0.85rem; }

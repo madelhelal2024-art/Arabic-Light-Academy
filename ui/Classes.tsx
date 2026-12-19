@@ -472,3 +472,142 @@ export function TeacherMonitor({
     </div>
   );
 }
+
+// Inside a class's details: the course's learners, a WhatsApp message with
+// the class link at each learner's own time, and attendance for this class.
+export function SessionRoster({
+  session,
+  rows,
+  users,
+  busy,
+  send,
+}: {
+  session: Row;
+  rows: Row[];
+  users: Person[];
+  busy: boolean;
+  send: (p: any) => Promise<boolean>;
+}) {
+  const now = useNow();
+  const ar = activeLocale().startsWith("ar");
+  const course = rows.find((r) => r.id === session.course);
+  const learners = rows
+    .filter(
+      (e) =>
+        e.kind === "enrollment" &&
+        e.course === session.course &&
+        e.status === "Active",
+    )
+    .map((e) => users.find((u) => u.id === e.student))
+    .filter(Boolean) as Person[];
+  const number =
+    numbering(
+      rows.filter(
+        (r) => r.kind === "session" && r.course === session.course && !r.archived,
+      ),
+    ).get(session.id) || 1;
+  const profile = (id: string) =>
+    rows.find((r) => r.kind === "profile" && r.ref === id);
+  const mark = (id: string) =>
+    rows.find(
+      (r) => r.kind === "attendance" && r.ref === session.id && r.student === id,
+    )?.status;
+  const open =
+    session.status !== "Cancelled" && now >= Date.parse(session.start!) - EARLY;
+  const states = [
+    ["Present", "Present"],
+    ["Absent", "Absent"],
+    ["Excused", "Excused"],
+  ];
+  return (
+    <div className="stack roster">
+      <h4>
+        <Users /> {tx("Learners")} ({learners.length})
+      </h4>
+      {!learners.length ? (
+        <p className="empty">{tx("No learners in this course yet")}</p>
+      ) : (
+        <>
+          {!open && session.status !== "Cancelled" && (
+            <small className="muted-note">
+              {tx("Attendance opens 15 minutes before the class")}
+            </small>
+          )}
+          <ul className="learner-list">
+            {learners.map((l) => {
+              const pr = profile(l.id);
+              const phone = pr?.phone || "";
+              const zone = pr?.zone || "";
+              const time = when(session.start!, zone);
+              const current = mark(l.id);
+              return (
+                <li key={l.id} className="stack roster-row">
+                  <div className="row between">
+                    <span>
+                      <b dir="auto">{l.name}</b>
+                      <small>
+                        {" · "}
+                        {time}
+                        {zone && <span dir="ltr"> ({zone})</span>}
+                      </small>
+                    </span>
+                    {phone ? (
+                      <a
+                        className="button whatsapp icon-only"
+                        href={whatsapp(
+                          phone,
+                          {
+                            name: l.name,
+                            course: course?.title || "",
+                            number,
+                            time,
+                            url: session.url || "",
+                          },
+                          ar,
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={tx("Message on WhatsApp")}
+                        aria-label={tx("Message on WhatsApp") + " · " + l.name}
+                      >
+                        <MessageCircle />
+                      </a>
+                    ) : (
+                      <small className="muted-note">
+                        {tx("No phone number in the learner's profile")}
+                      </small>
+                    )}
+                  </div>
+                  <div className="row attendance-choice" role="group">
+                    {states.map(([v, label]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className={current === v ? "primary" : ""}
+                        aria-pressed={current === v}
+                        disabled={busy || !open}
+                        onClick={() =>
+                          send({
+                            action: "create",
+                            kind: "attendance",
+                            course: session.course,
+                            student: l.id,
+                            ref: session.id,
+                            status: v,
+                            keepOpen: true,
+                          })
+                        }
+                      >
+                        {tx(label)}
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

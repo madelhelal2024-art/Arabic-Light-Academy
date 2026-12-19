@@ -72,6 +72,7 @@ import {
   TeacherClasses,
   StudentClasses,
   TeacherMonitor,
+  SessionRoster,
   EARLY,
 } from "./Classes";
 import Builder from "./Builder";
@@ -1523,7 +1524,9 @@ export default function Portal({
     wait(true);
     err("");
     try {
-      const data = await api(p);
+      // keepOpen: save without closing the open details (attendance).
+      const keep = !!p?.keepOpen;
+      const data = await api(p ? { ...p, keepOpen: undefined } : p);
       if (p?.action === "logout") {
         location.assign("/login");
         return true;
@@ -1549,7 +1552,7 @@ export default function Portal({
           limit("");
         }
       }
-      dialog("");
+      if (!keep) dialog("");
       return true;
     } catch (e: any) {
       err(tx(e.message));
@@ -1634,6 +1637,15 @@ export default function Portal({
               <b dir="auto">{v}</b>
             </div>
           ) : null,
+        )}
+        {r.kind === "session" && !r.archived && (teacher || admin) && (
+          <SessionRoster
+            session={r}
+            rows={rows}
+            users={users}
+            busy={busy}
+            send={send}
+          />
         )}
         {r.series && (
           <small>

@@ -2884,6 +2884,69 @@ test("Live classes: the teacher sets one link and messages learners; the learner
   await learner.close();
 });
 
+test("Class details: the teacher sees the learners, messages them and takes attendance", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.role === "teacher").id;
+  const student = info.users.find((u: any) => u.role === "student");
+  const at = (h: number) => new Date(Date.now() + h * 3600000).toISOString();
+  await act(page, {
+    action: "planLive",
+    teacher: teacherId,
+    title: "Roster course",
+    program: "Arabic Language",
+    students: [student.id],
+    // Starts within the attendance window; times other tests do not use.
+    slots: [{ start: at(0.12), end: at(0.3) }],
+    name: "Roster class",
+  });
+  const learner = await browser.newPage();
+  await sign(learner, "student");
+  await act(learner, {
+    action: "saveProfile",
+    name: student.name,
+    phone: "+20 100 123 4567",
+    zone: "Africa/Cairo",
+  });
+  await learner.close();
+
+  const teacher = await browser.newPage();
+  await sign(teacher, "teacher");
+  await openPage(teacher, "Class schedule");
+  await teacher
+    .locator("tr")
+    .filter({ hasText: "Roster course" })
+    .getByText("View", { exact: true })
+    .first()
+    .click();
+  const dialog = teacher.getByRole("dialog");
+  const row = dialog.locator(".roster-row", { hasText: student.name });
+  await expect(row).toBeVisible();
+  const wa = row.getByRole("link", { name: /Message on WhatsApp/ });
+  expect(await wa.getAttribute("href")).toContain("https://wa.me/201001234567");
+  expect(await wa.getAttribute("target")).toBe("_blank");
+  await row.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(
+    teacher
+      .getByRole("dialog")
+      .locator(".roster-row", { hasText: student.name })
+      .getByRole("button", { name: "Present", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const state = await (await teacher.request.get("/api/academy")).json();
+  expect(
+    state.rows.some(
+      (r: any) =>
+        r.kind === "attendance" &&
+        r.student === student.id &&
+        r.status === "Present",
+    ),
+  ).toBe(true);
+  await teacher.close();
+});
+
 test("Website help button: WhatsApp or the assistant", async ({ page }) => {
   await page.goto("/ar");
   await page.locator("#help-fab").click();

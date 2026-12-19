@@ -1754,6 +1754,8 @@ const ar: Record<string, string> = {
   "No link yet": "لا يوجد رابط بعد",
   "Next class at their time": "الحصة القادمة بتوقيته",
   "Message on WhatsApp": "مراسلة على واتساب",
+  "No learners in this course yet": "لا يوجد طلاب في هذه الدورة بعد",
+  "Attendance opens 15 minutes before the class": "يُفتح تسجيل الحضور قبل الحصة بـ 15 دقيقة",
   "WhatsApp": "واتساب",
   "No upcoming class": "لا توجد حصة قادمة",
   "No phone number in the learner's profile": "لا يوجد رقم هاتف في ملف المتعلم",
