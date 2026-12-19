@@ -999,6 +999,47 @@ function Form({
 }
 // On phones, dashboard tables show one card per row: each cell carries its
 // column title. Tables inside written content and editors are left alone.
+// Date fields: the browser draws their placeholder in the phone's language,
+// whatever language the dashboard is in. Outside editing they show the date
+// as yyyy-mm-dd (or that hint when empty); focusing opens the date picker.
+function useDateFields() {
+  useEffect(() => {
+    let frame = 0;
+    const plain = (input: HTMLInputElement) => {
+      if (document.activeElement === input) return;
+      input.type = "text";
+      input.placeholder = "yyyy-mm-dd";
+      input.inputMode = "none";
+    };
+    const prepare = () => {
+      frame = 0;
+      document
+        .querySelectorAll<HTMLInputElement>('input[type="date"]:not([data-date-field])')
+        .forEach((input) => {
+          input.dataset.dateField = "1";
+          input.addEventListener("focus", () => {
+            input.type = "date";
+            try {
+              input.showPicker?.();
+            } catch {
+              // Some browsers only open the picker on a direct tap.
+            }
+          });
+          input.addEventListener("blur", () => plain(input));
+          plain(input);
+        });
+    };
+    const watch = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(prepare);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    prepare();
+    return () => {
+      watch.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+}
 function useStackedTables() {
   useEffect(() => {
     let frame = 0;
@@ -1045,6 +1086,7 @@ export default function Portal({
   preview?: boolean;
 }) {
   useStackedTables();
+  useDateFields();
   const [building, build] = useState<Row | null | undefined>();
   const [lang, speak] = useState<Lang>("en");
   useEffect(() => {
