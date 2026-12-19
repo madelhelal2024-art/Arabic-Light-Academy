@@ -2018,6 +2018,14 @@ export default function CourseBuilder({
                   <EllipsisVertical />
                 </summary>
                 <div
+                  className="menu-backdrop"
+                  onClick={(e) =>
+                    (
+                      e.currentTarget.parentElement as HTMLDetailsElement
+                    ).removeAttribute("open")
+                  }
+                />
+                <div
                   className="menu-list"
                   onClick={(e) =>
                     (

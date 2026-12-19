@@ -289,6 +289,9 @@ export function QuizzesManager({
                     <EllipsisVertical />
                   </button>
                   {menu === q.id && (
+                    <div className="menu-backdrop" onClick={() => setMenu("")} />
+                  )}
+                  {menu === q.id && (
                     <div className="menu-list" onClick={() => setMenu("")}>
                       {(
                         [

@@ -3201,8 +3201,9 @@ test("Learner courses: cards with progress, studying lessons, admin enrolment an
   await page.goto("/lms/admin#All%20courses");
   await page.reload();
   await page.locator(".course-card", { hasText: "Study page course" }).getByText("View details").click();
-  await page.locator("nav.tabs button", { hasText: "Students" }).click();
-  await page.getByRole("button", { name: "Add students" }).click();
+  // The quick action opens the Students tab with the add box open.
+  await page.locator(".quick-actions").getByRole("button", { name: "Add students" }).click();
+  await expect(page.locator(".enrol-box")).toBeVisible();
   await page.locator(".enrol-list label").filter({ hasText: "student@academy.test" }).locator("input").check();
   await page.getByRole("button", { name: "Enrol (1)" }).click();
   await expect(page.locator(".roster tbody tr")).toHaveCount(1);

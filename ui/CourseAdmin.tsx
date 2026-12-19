@@ -206,6 +206,13 @@ export function CourseDetails({
 }) {
   const [tab, setTab] = useState("Overview");
   const [menu, setMenu] = useState(false);
+  // Opens the Students tab with the "Add students" box already open.
+  const [adding, startAdding] = useState(0);
+  const addStudents = () => {
+    setTab("Students");
+    startAdding((n) => n + 1);
+    setTimeout(() => document.querySelector(".roster")?.scrollIntoView({ behavior: "smooth" }), 50);
+  };
   const structure = organize(c, rows);
   const lessons = structure.flatMap((u) => u.lessons);
   const roster = rows.filter(
@@ -285,6 +292,9 @@ export function CourseDetails({
                 <EllipsisVertical />
               </button>
               {menu && (
+                <div className="menu-backdrop" onClick={() => setMenu(false)} />
+              )}
+              {menu && (
                 <div className="menu-list" onClick={() => setMenu(false)}>
                   {published && (
                     <a
@@ -318,6 +328,9 @@ export function CourseDetails({
                   >
                     {published ? <EyeOff /> : <Eye />}{" "}
                     {published ? tx("Unpublish") : tx("Publish course")}
+                  </button>
+                  <button type="button" onClick={addStudents}>
+                    <Users /> {tx("Add students")}
                   </button>
                   <button type="button" onClick={back}>
                     <ArrowRight /> {tx("Back to courses")}
@@ -396,6 +409,9 @@ export function CourseDetails({
             </button>
             <button type="button" onClick={announce}>
               <Megaphone /> {tx("Post an announcement")}
+            </button>
+            <button type="button" onClick={addStudents}>
+              <Plus /> {tx("Add students")}
             </button>
             <button type="button" onClick={() => setTab("Students")}>
               <Users /> {tx("View students")}
@@ -508,7 +524,7 @@ export function CourseDetails({
                   <p className="empty">{tx("No units yet.")}</p>
                 ))}
               {tab === "Students" && (
-                <Roster course={c} rows={rows} users={users} roster={roster} busy={busy} send={send} />
+                <Roster key={adding} open={adding > 0} course={c} rows={rows} users={users} roster={roster} busy={busy} send={send} />
               )}
               {tab === "Reviews" && (
                 <p className="empty">
@@ -838,6 +854,9 @@ export function UnitsManager({
                     >
                       <EllipsisVertical />
                     </button>
+                    {menu === i && (
+                      <div className="menu-backdrop" onClick={() => setMenu(null)} />
+                    )}
                     {menu === i && (
                       <div className="menu-list" onClick={() => setMenu(null)}>
                         <button
@@ -1388,6 +1407,7 @@ export function LessonsManager({
 // The course's learners: add students by hand, withdraw one, and see each
 // learner's progress through the lessons.
 function Roster({
+  open = false,
   course: c,
   rows,
   users,
@@ -1395,6 +1415,7 @@ function Roster({
   busy,
   send,
 }: {
+  open?: boolean;
   course: Row;
   rows: Row[];
   users: Omit<User, "epoch">[];
@@ -1402,7 +1423,7 @@ function Roster({
   busy: boolean;
   send: (p?: any) => Promise<unknown>;
 }) {
-  const [adding, add] = useState(false);
+  const [adding, add] = useState(open);
   const [query, setQuery] = useState("");
   const [picked, pick] = useState<string[]>([]);
   const inCourse = new Set(roster.map((r) => r.student));
