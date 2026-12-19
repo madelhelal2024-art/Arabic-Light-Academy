@@ -3,6 +3,7 @@
 const {chromium}=require('playwright');const fs=require('fs');
 const [base,email,pw,shots]=process.argv.slice(2);
 (async()=>{const b=await chromium.launch();const c=await b.newContext({baseURL:base});const p=await c.newPage();
+if(process.env.SHARE)await p.goto('/?_vercel_share='+process.env.SHARE);
 await p.goto('/login');await p.locator('[name=email]').fill(email);await p.locator('[name=password]').fill(pw);
 await p.getByRole('button',{name:'Sign in',exact:true}).click();await p.waitForURL(/\/lms\/admin/,{timeout:30000});
 const H={Origin:new URL(base).origin,'X-Academy':'1'};
@@ -29,7 +30,7 @@ for(const [f] of books){const shelf=vol.shelves.findIndex(s=>s.en.toLowerCase().
 }
 const ls=(await rows()).filter(r=>r.kind==='readlesson'&&r.ref===vol.id&&r.position===1).sort((a,b)=>a.unitIndex-b.unitIndex);
 console.log('lessons',ls.map(l=>l.unitIndex+':'+l.id).join(' '));
-if(shots){const v=await b.newPage({baseURL:base,viewport:{width:1366,height:900}});
+if(shots){const vc=await b.newContext({viewport:{width:1366,height:900}});const v=await vc.newPage();if(process.env.SHARE)await v.goto(base+'/?_vercel_share='+process.env.SHARE);
   await v.goto(base+'/library/'+vol.id);await v.waitForTimeout(800);await v.screenshot({path:shots+'-volume.png',fullPage:true});
   await v.goto(base+'/library/'+vol.id+'/book/0');await v.screenshot({path:shots+'-shelf.png'});
   await v.goto(base+'/library/read/'+ls[0].id);await v.waitForTimeout(1500);await v.screenshot({path:shots+'-reader.png'});}
