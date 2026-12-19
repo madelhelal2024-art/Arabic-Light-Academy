@@ -1409,11 +1409,13 @@ export function operate(s: State, u: User, p: any) {
         salePrice != null && p.saleStart ? date(p.saleStart) : undefined,
       saleEnd: salePrice != null && p.saleEnd ? date(p.saleEnd) : undefined,
       mode: choice(p.mode || "Purchase", ["Purchase", "Included"]),
-      status: choice(p.status || "Published", [
-        "Published",
-        "Draft",
-        "Archived",
-      ]),
+      // A volume can be announced before its lessons are ready.
+      status: choice(
+        p.status || "Published",
+        series
+          ? ["Published", "Coming soon", "Draft", "Archived"]
+          : ["Published", "Draft", "Archived"],
+      ),
       format: series
         ? "series"
         : pack.length
@@ -1467,10 +1469,18 @@ export function operate(s: State, u: User, p: any) {
       "Upload the lesson file before publishing it",
       400,
     );
+    // A picture of the lesson (the surah) for the book's list.
+    const cover = p.cover ? attach(p.cover, old?.cover) : "";
+    check(
+      !cover || /^image\//.test(find(cover).mode || ""),
+      "Choose an image",
+      400,
+    );
     const fields = {
       title: str(p.title, 160, true),
       titleAr: str(p.titleAr, 160),
       body: str(p.body, 300),
+      cover: cover || undefined,
       ref: volume.id,
       unitIndex: shelf,
       position:
@@ -2355,7 +2365,7 @@ export function operate(s: State, u: User, p: any) {
       contact: ["New", "Replied", "Closed"],
       course: ["Published", "Draft", "Archived"],
       quiz: ["Published", "Draft"],
-      book: ["Published", "Draft", "Archived"],
+      book: ["Published", "Coming soon", "Draft", "Archived"],
       enrollment: ["Active", "Withdrawn"],
       guardian: ["Active", "Removed"],
       session: ["Scheduled", "Completed", "Cancelled"],

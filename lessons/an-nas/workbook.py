@@ -8,11 +8,7 @@ howto = (
           "Answer orally first, then write clearly. Use the Iʿrāb Book only after attempting the grammar questions.",
           "Every Qur'anic citation or phrase in these exercises is from Sūrat al-Nās, our first studied surah.",
           "Write your answer, then open “Show the model answer” to check yourself. Multiple-choice questions are marked at once."])
-    + '<div class="surah-bar"><button type="button" class="play" data-surah="1">▷ Listen to the whole surah</button>'
-    '<small>Mohamed Siddiq Al-Minshawi · محمد صديق المنشاوي</small></div>'
-    + '<div class="verse"><div class="ayah" dir="rtl" lang="ar">'
-    + " ".join(e(t) + ' <span class="end">﴿' + ar_num(i + 1) + "﴾</span>" for i, (t, _) in enumerate(VERSES))
-    + "</div></div>"
+    + SURAH_BAR + whole_surah()
     + note("Your written answers stay on this page while it is open; they are not saved when you leave. Use a notebook for answers you want to keep.", "Tip:")
 )
 

@@ -2,7 +2,7 @@
 // book's lessons, and the reader that opens one lesson at a time. A free
 // lesson opens for every visitor; the others for the volume's owners.
 import { esc } from "./site";
-import { canRead, type Row, type State, type User } from "./domain";
+import { canRead, entitled, type Row, type State, type User } from "./domain";
 
 type Lang = "en" | "ar";
 const img = (id?: string) => (id ? "/api/files/" + encodeURIComponent(id) : "");
@@ -65,7 +65,7 @@ function badge(s: State, l: Row, user: User | null, ar: boolean) {
     return '<span class="tag done">✓ ' + (ar ? "مكتمل" : "Completed") + "</span>";
   if (canRead(s, user || undefined, l))
     return l.preview
-      ? '<span class="tag free">' + (ar ? "معاينة مجانية" : "Free preview") + "</span>"
+      ? '<span class="tag free">' + (ar ? "مجاني" : "Free") + "</span>"
       : '<span class="tag open">' + (ar ? "متاح" : "Open") + "</span>";
   return '<span class="tag locked">🔒 ' + (ar ? "للمشتركين" : "Locked") + "</span>";
 }
@@ -153,32 +153,48 @@ export function shelfPage(
       esc((ar ? shelf.aboutAr : shelf.about) || "") +
       "</p></div></header>" +
       (list.length
-        ? '<ol class="lesson-list">' +
+        ? '<ol class="surah-grid">' +
           list
             .map((l, i) => {
-              const open =
-                l.status === "Published" && canRead(s, user || undefined, l);
-              return (
-                '<li class="' +
-                (l.status === "Coming soon" ? "soon" : open ? "open" : "locked") +
-                '"><span class="num">' +
+              const soon = l.status === "Coming soon";
+              const open = !soon && canRead(s, user || undefined, l);
+              // The surah's picture, or its name in Mushaf script.
+              const pic =
+                '<span class="surah-pic">' +
+                (l.cover
+                  ? '<img loading="lazy" alt="" src="' + img(l.cover) + '"/>'
+                  : '<span class="surah-name" lang="ar" dir="rtl">' +
+                    esc((l.titleAr || l.title).replace(/^سورة\s+/, "")) +
+                    "</span>") +
+                '<span class="num">' +
                 String(i + 1).padStart(2, "0") +
-                '</span><div><h3>' +
+                "</span>" +
+                badge(s, l, user, ar) +
+                "</span>";
+              const text =
+                '<span class="surah-body"><h3>' +
                 esc(title(l, ar)) +
                 "</h3>" +
-                (l.body ? "<p>" + esc(l.body) + "</p>" : "") +
-                "</div>" +
-                badge(s, l, user, ar) +
-                (l.status === "Coming soon"
+                (l.body ? "<small>" + esc(l.body) + "</small>" : "") +
+                (soon
                   ? ""
-                  : '<a class="btn' +
-                    (open ? "" : " secondary") +
-                    '" href="' +
+                  : '<b class="go">' +
+                    (open ? (ar ? "ابدأ ←" : "Start →") : ar ? "تفاصيل" : "Details") +
+                    "</b>") +
+                "</span>";
+              return (
+                '<li class="' +
+                (soon ? "soon" : open ? "open" : "locked") +
+                '">' +
+                (soon
+                  ? '<div class="surah-card">' + pic + text + "</div>"
+                  : '<a class="surah-card" href="' +
                     base +
                     "/library/read/" +
                     esc(l.id) +
                     '">' +
-                    (open ? (ar ? "ابدأ ←" : "Start →") : ar ? "تفاصيل" : "Details") +
+                    pic +
+                    text +
                     "</a>") +
                 "</li>"
               );
@@ -192,8 +208,99 @@ export function shelfPage(
   };
 }
 
-// The reader: the lesson in a protected frame, the book's lessons beside
-// it, progress and completion.
+// A series name as it appears in a link: "Qur'anic Arabic" → quranic-arabic.
+export const seriesSlug = (x: string) =>
+  x
+    .toLowerCase()
+    .replace(/['’ʼʻ`]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+
+// The volumes (juz') of one series, published or announced as coming soon.
+export function seriesVolumes(s: State, slug: string) {
+  return s.rows
+    .filter(
+      (r) =>
+        r.kind === "book" &&
+        r.format === "series" &&
+        (r.status === "Published" || r.status === "Coming soon") &&
+        !!r.bookSeries &&
+        seriesSlug(r.bookSeries) === slug,
+    )
+    .sort(
+      (a, b) =>
+        (a.position ?? 999) - (b.position ?? 999) ||
+        a.created.localeCompare(b.created),
+    );
+}
+
+// A series in the library: its volumes, the coming ones marked.
+export function seriesPage(
+  s: State,
+  lang: Lang,
+  slug: string,
+  user: User | null,
+) {
+  const ar = lang === "ar",
+    base = ar ? "/ar" : "";
+  const list = seriesVolumes(s, slug);
+  if (!list.length) return null;
+  const name = list[0].bookSeries!;
+  const shown = (v: Row) => (ar && v.titleAr) || v.part || v.title;
+  return {
+    title: name,
+    description: (ar
+      ? "أجزاء " + name + ": كتب تفاعلية تُقرأ داخل المنصة."
+      : name + ": interactive books read inside the platform, part by part."
+    ).slice(0, 155),
+    share: img(list.find((v) => v.cover)?.cover),
+    html:
+      '<section class="wrap store series-page">' +
+      crumbs(ar, base, [[name, ""]]) +
+      '<header class="shelf-head"><span class="icon">◫</span><div><small>' +
+      (ar ? "كتب تفاعلية" : "Interactive books") +
+      "</small><h1>" +
+      esc(name) +
+      "</h1><p>" +
+      (ar
+        ? "اختر الجزء، ثم الكتاب، ثم ابدأ السورة."
+        : "Choose a part, then a book, then start a surah.") +
+      '</p></div></header><div class="part-grid">' +
+      list
+        .map((v) => {
+          const soon = v.status === "Coming soon";
+          const owned = !!user && !soon && entitled(s, user.id, v);
+          const books = (v.shelves || []).length;
+          const inner =
+            '<span class="part-cover">' +
+            (v.cover
+              ? '<img loading="lazy" alt="" src="' + img(v.cover) + '"/>'
+              : '<span aria-hidden="true">' + esc(shown(v)) + "</span>") +
+            "</span><span class=\"part-body\"><h2>" +
+            esc(shown(v)) +
+            "</h2><small>" +
+            (books
+              ? books + (ar ? " كتب" : " books")
+              : "") +
+            (v.body && !soon ? " · " + esc(v.body.slice(0, 90)) : "") +
+            "</small>" +
+            (soon
+              ? '<span class="tag soon">' + (ar ? "قريبًا" : "Coming soon") + "</span>"
+              : owned
+                ? '<span class="tag open">' + (ar ? "في مكتبتك" : "In your library") + "</span>"
+                : '<b class="go">' + (ar ? "افتح الجزء ←" : "Open →") + "</b>") +
+            "</span>";
+          return soon
+            ? '<div class="part-card soon" aria-disabled="true">' + inner + "</div>"
+            : '<a class="part-card" href="' + base + "/library/" + esc(v.id) + '">' + inner + "</a>";
+        })
+        .join("") +
+      "</div></section>",
+  };
+}
+
+// The reader: the lesson fills the page; a drawer on the start side holds
+// the four books of the same surah, the book's lessons and the library.
 export function readerPage(
   s: State,
   lang: Lang,
@@ -210,7 +317,8 @@ export function readerPage(
   const n = l.unitIndex ?? 0;
   const list = lessonsOf(s, v.id, n);
   const name = shelfName(v, n, ar);
-  const open = l.status === "Published" && canRead(s, user || undefined, l);
+  const can = (x: Row) => canRead(s, user || undefined, x);
+  const open = l.status === "Published" && can(l);
   const readable = list.filter((x) => x.status === "Published");
   const finished = readable.filter((x) => done(s, user, x.id)).length;
   const at = readable.findIndex((x) => x.id === l.id);
@@ -218,107 +326,100 @@ export function readerPage(
   const next = at >= 0 && at < readable.length - 1 ? readable[at + 1] : undefined;
   const pct = readable.length ? Math.round((finished * 100) / readable.length) : 0;
   const isDone = done(s, user, l.id);
-  const side =
-    '<aside class="reader-side"><b>' +
-    esc(name) +
-    "</b><small>" +
-    esc(v.title) +
-    '</small><div class="reader-progress" role="progressbar" aria-valuenow="' +
-    pct +
-    '" aria-valuemin="0" aria-valuemax="100"><span style="width:' +
-    pct +
-    '%"></span></div><small>' +
-    (ar
-      ? "أنهيت " + finished + " من " + readable.length
-      : finished + " of " + readable.length + " completed") +
-    "</small><ol>" +
-    list
+  const read = (id: string) => base + "/library/read/" + esc(id);
+  const num = (i: number) => String(i + 1).padStart(2, "0");
+
+  // The same surah in each book of the volume.
+  const books = (v.shelves || [])
+    .map((x, k) => {
+      const same = lessonsOf(s, v.id, k).find(
+        (y) => (y.position ?? -1) === (l.position ?? -2),
+      );
+      const label =
+        '<span class="icon">' + icons[k % icons.length] + "</span><span>" + esc(ar ? x.ar : x.en) + "</span>";
+      if (k === n)
+        return '<li class="here" aria-current="page"><span class="rx-link">' + label + "</span></li>";
+      if (!same || same.status !== "Published")
+        return '<li class="off"><span class="rx-link">' + label + "<em>" + (ar ? "قريبًا" : "Soon") + "</em></span></li>";
+      return (
+        '<li><a class="rx-link" href="' + read(same.id) + '">' + label + (can(same) ? "" : "<em>🔒</em>") + "</a></li>"
+      );
+    })
+    .join("");
+  const lessons = list
+    .map(
+      (x, i) =>
+        "<li" +
+        (x.id === l.id ? ' class="here" aria-current="page"' : x.status === "Coming soon" ? ' class="off"' : "") +
+        ">" +
+        (x.status === "Coming soon" || x.id === l.id
+          ? '<span class="rx-link"><b>' + num(i) + "</b><span>" + esc(title(x, ar)) + "</span>" +
+            (x.status === "Coming soon" ? "<em>" + (ar ? "قريبًا" : "Soon") + "</em>" : "") +
+            "</span>"
+          : '<a class="rx-link" href="' + read(x.id) + '"><b>' + (done(s, user, x.id) ? "✓" : num(i)) + "</b><span>" +
+            esc(title(x, ar)) + "</span>" + (can(x) ? "" : "<em>🔒</em>") + "</a>") +
+        "</li>",
+    )
+    .join("");
+  // What this learner owns, for a quick jump.
+  const mine = user
+    ? s.rows
+        .filter(
+          (r) =>
+            r.kind === "book" &&
+            r.status === "Published" &&
+            r.format !== "pack" &&
+            entitled(s, user.id, r),
+        )
+        .slice(0, 12)
+    : [];
+  const library =
+    "<ul>" +
+    (user
+      ? '<li><a class="rx-link" href="/lms/student#' + encodeURIComponent("My library") + '"><span class="icon">▤</span><span>' +
+        (ar ? "مكتبتي" : "My library") + "</span></a></li>"
+      : "") +
+    mine
       .map(
-        (x, i) =>
-          "<li" +
-          (x.id === l.id ? ' class="here" aria-current="page"' : "") +
-          ">" +
-          (x.status === "Coming soon"
-            ? "<span>" +
-              String(i + 1).padStart(2, "0") +
-              " · " +
-              esc(title(x, ar)) +
-              " <em>" +
-              (ar ? "قريبًا" : "Soon") +
-              "</em></span>"
-            : '<a href="' +
-              base +
-              "/library/read/" +
-              esc(x.id) +
-              '">' +
-              (done(s, user, x.id) ? "✓ " : "") +
-              String(i + 1).padStart(2, "0") +
-              " · " +
-              esc(title(x, ar)) +
-              (canRead(s, user || undefined, x) ? "" : " 🔒") +
-              "</a>") +
-          "</li>",
+        (b) =>
+          '<li' + (b.id === v.id ? ' class="here"' : "") + '><a class="rx-link" href="' + base + "/library/" + esc(b.id) +
+          '"><span class="icon">' + (b.format === "series" ? "◫" : "📖") + "</span><span>" +
+          esc((ar && b.titleAr) || b.title) + "</span></a></li>",
       )
       .join("") +
-    '</ol><a class="back" href="' +
-    base +
-    "/library/" +
-    esc(v.id) +
-    '">' +
-    (ar ? "← كل كتب الجزء" : "← All books in this volume") +
-    "</a></aside>";
+    '<li><a class="rx-link" href="' + base + '/library"><span class="icon">⌂</span><span>' +
+    (ar ? "كل المكتبة" : "Browse the library") + "</span></a></li></ul>";
+
+  const drawer =
+    '<aside class="rx-drawer" id="rx-drawer" aria-label="' + (ar ? "قائمة القارئ" : "Reader menu") + '">' +
+    '<div class="rx-top"><a class="rx-vol" href="' + base + "/library/" + esc(v.id) + '"><small>' +
+    esc(v.bookSeries || "") + "</small><b>" + esc((ar && v.titleAr) || v.part || v.title) + "</b></a>" +
+    '<button type="button" class="rx-pin" data-drawer-pin aria-pressed="false" title="' +
+    (ar ? "تثبيت القائمة" : "Keep the menu open") + '">📌</button>' +
+    '<button type="button" class="rx-close" data-drawer-close aria-label="' + (ar ? "إغلاق" : "Close") + '">×</button></div>' +
+    "<h3>" + (ar ? "هذه السورة في" : "This surah in") + '</h3><ul class="rx-books">' + books + "</ul>" +
+    '<div class="rx-index" hidden><h3>' + (ar ? "فهرس الدرس" : "Lesson contents") + "</h3><ol></ol></div>" +
+    "<h3>" + esc(name) + '</h3><div class="reader-progress" role="progressbar" aria-valuenow="' + pct +
+    '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + pct + '%"></span></div><small class="rx-count">' +
+    (ar ? "أنهيت " + finished + " من " + readable.length : finished + " of " + readable.length + " completed") +
+    '</small><ol class="rx-lessons">' + lessons + "</ol>" +
+    "<h3>" + (ar ? "المكتبة" : "Library") + "</h3>" + library + "</aside>";
+
   const tools =
-    '<div class="reader-bar"><div><small>' +
-    esc(name) +
-    "</small><h1>" +
-    esc(title(l, ar)) +
-    '</h1></div><div class="row">' +
-    (prev
-      ? '<a class="btn secondary" href="' +
-        base +
-        "/library/read/" +
-        esc(prev.id) +
-        '">' +
-        (ar ? "→ السابق" : "← Previous") +
-        "</a>"
-      : "") +
+    '<div class="rx-bar"><button type="button" class="rx-menu" data-drawer-open aria-controls="rx-drawer" aria-expanded="false">☰ <span>' +
+    (ar ? "القائمة" : "Menu") + "</span></button><div class=\"rx-title\"><small>" + esc(name) + "</small><h1>" +
+    esc(title(l, ar)) + '</h1></div><div class="row">' +
+    (prev ? '<a class="btn secondary" href="' + read(prev.id) + '">' + (ar ? "→ السابق" : "← Previous") + "</a>" : "") +
     (open && user
-      ? '<button type="button" class="btn' +
-        (isDone ? " secondary" : "") +
-        '" data-read-done="' +
-        esc(l.id) +
-        '" data-done="' +
-        (isDone ? "1" : "") +
-        '">' +
-        (isDone
-          ? ar
-            ? "✓ مكتمل"
-            : "✓ Completed"
-          : ar
-            ? "تحديد كمكتمل"
-            : "Mark complete") +
-        "</button>"
+      ? '<button type="button" class="btn' + (isDone ? " secondary" : "") + '" data-read-done="' + esc(l.id) +
+        '" data-done="' + (isDone ? "1" : "") + '">' +
+        (isDone ? (ar ? "✓ مكتمل" : "✓ Completed") : ar ? "تحديد كمكتمل" : "Mark complete") + "</button>"
       : "") +
-    (open
-      ? '<button type="button" class="btn secondary" data-full>' +
-        (ar ? "ملء الشاشة" : "Full screen") +
-        "</button>"
-      : "") +
-    (next
-      ? '<a class="btn secondary" href="' +
-        base +
-        "/library/read/" +
-        esc(next.id) +
-        '">' +
-        (ar ? "التالي ←" : "Next →") +
-        "</a>"
-      : "") +
+    (open ? '<button type="button" class="btn secondary" data-full>' + (ar ? "ملء الشاشة" : "Full screen") + "</button>" : "") +
+    (next ? '<a class="btn secondary" href="' + read(next.id) + '">' + (ar ? "التالي ←" : "Next →") + "</a>" : "") +
     "</div></div>";
   const body = open
-    ? '<div class="reader-frame"><iframe title="' +
-      esc(title(l, ar)) +
-      '" src="' +
-      img(l.file) +
+    ? '<div class="reader-frame"><iframe title="' + esc(title(l, ar)) + '" src="' + img(l.file) +
       '" sandbox="allow-scripts allow-forms allow-popups allow-modals" allow="fullscreen; autoplay" allowfullscreen></iframe></div>' +
       (user
         ? ""
@@ -329,54 +430,31 @@ export function readerPage(
           "</p>")
     : '<div class="reader-locked"><h2>' +
       (l.status === "Coming soon"
-        ? ar
-          ? "هذا الدرس قيد الإعداد"
-          : "This lesson is being prepared"
-        : ar
-          ? "هذا الدرس للمشتركين"
-          : "This lesson is for owners of the volume") +
+        ? ar ? "هذا الدرس قيد الإعداد" : "This lesson is being prepared"
+        : ar ? "هذا الدرس للمشتركين" : "This lesson is for owners of the volume") +
       "</h2><p>" +
       (l.status === "Coming soon"
-        ? ar
-          ? "سيظهر هنا عند نشره."
-          : "It will appear here when it is published."
+        ? ar ? "سيظهر هنا عند نشره." : "It will appear here when it is published."
         : ar
           ? "اشترِ الجزء لتفتح كل دروس كتبه، ومنها الدروس التي تُضاف لاحقًا."
           : "Buy the volume to open every lesson in its books, including lessons added later.") +
       "</p>" +
       (l.status === "Coming soon"
         ? ""
-        : '<a class="btn" href="' +
-          base +
-          "/library/" +
-          esc(v.id) +
-          '">' +
-          (ar ? "اشترِ الجزء" : "Buy the volume") +
-          "</a>" +
+        : '<a class="btn" href="' + base + "/library/" + esc(v.id) + '">' + (ar ? "اشترِ الجزء" : "Buy the volume") + "</a>" +
           (user
             ? ""
-            : ' <a class="btn secondary" href="/login?next=' +
-              encodeURIComponent(base + "/library/read/" + l.id) +
-              '">' +
-              (ar ? "تسجيل الدخول" : "Sign in") +
-              "</a>")) +
+            : ' <a class="btn secondary" href="/login?next=' + encodeURIComponent(base + "/library/read/" + l.id) + '">' +
+              (ar ? "تسجيل الدخول" : "Sign in") + "</a>")) +
       "</div>";
   return {
     title: title(l, ar) + " · " + name,
     description: (l.body || v.body || "").slice(0, 155),
     share: img(v.cover),
     html:
-      '<section class="wrap reader">' +
-      crumbs(ar, base, [
-        [v.title, base + "/library/" + v.id],
-        [name, base + "/library/" + v.id + "/book/" + n],
-        [title(l, ar), ""],
-      ]) +
-      '<div class="reader-grid">' +
-      side +
-      "<main>" +
-      tools +
-      body +
-      "</main></div></section>",
+      '<section class="rx" data-reader>' +
+      '<div class="rx-edge" data-drawer-edge aria-hidden="true"></div>' +
+      drawer +
+      '<main class="rx-main">' + tools + body + "</main></section>",
   };
 }

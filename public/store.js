@@ -410,3 +410,75 @@
     check();
   }
 })();
+
+// Reader drawer: hidden by default, opens from the start edge or the menu
+// button, closes on leaving it, Escape or ×; the pin keeps it open.
+(() => {
+  const rx = document.querySelector("[data-reader]");
+  if (!rx) return;
+  const drawer = rx.querySelector(".rx-drawer");
+  const menu = rx.querySelector("[data-drawer-open]");
+  const pin = rx.querySelector("[data-drawer-pin]");
+  const frame = rx.querySelector(".reader-frame iframe");
+  let timer = 0;
+  const key = "ala-reader-pin";
+  const set = (open) => {
+    rx.classList.toggle("open", open);
+    if (menu) menu.setAttribute("aria-expanded", String(open || rx.classList.contains("pinned")));
+  };
+  const pinned = (on) => {
+    rx.classList.toggle("pinned", on);
+    if (pin) pin.setAttribute("aria-pressed", String(on));
+    try {
+      localStorage.setItem(key, on ? "1" : "");
+    } catch {}
+  };
+  try {
+    if (localStorage.getItem(key) && innerWidth > 1000) pinned(true);
+  } catch {}
+  rx.querySelector("[data-drawer-edge]")?.addEventListener("mouseenter", () => set(true));
+  drawer.addEventListener("mouseenter", () => clearTimeout(timer));
+  drawer.addEventListener("mouseleave", () => {
+    timer = setTimeout(() => set(false), 350);
+  });
+  menu?.addEventListener("click", () => {
+    if (rx.classList.contains("pinned")) pinned(false);
+    set(!rx.classList.contains("open"));
+  });
+  pin?.addEventListener("click", () => {
+    pinned(!rx.classList.contains("pinned"));
+    set(false);
+  });
+  rx.querySelector("[data-drawer-close]")?.addEventListener("click", () => {
+    pinned(false);
+    set(false);
+  });
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape") set(false);
+  });
+  // The lesson sends its contents; the drawer lists them and moves the
+  // lesson to a section. Only the lesson frame's own messages count.
+  const index = rx.querySelector(".rx-index");
+  addEventListener("message", (e) => {
+    if (!frame || e.source !== frame.contentWindow) return;
+    const d = e.data || {};
+    if (d.type !== "ala-lesson" || !Array.isArray(d.sections) || !index) return;
+    const ol = index.querySelector("ol");
+    ol.textContent = "";
+    d.sections.slice(0, 60).forEach((label, i) => {
+      const li = document.createElement("li");
+      if (i === d.current) li.className = "here";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "rx-link";
+      b.textContent = String(label).slice(0, 80);
+      b.addEventListener("click", () => {
+        frame.contentWindow.postMessage({ type: "ala-go", index: i }, "*");
+        if (!rx.classList.contains("pinned")) set(false);
+      });
+      li.append(b);
+      ol.append(li);
+    });
+    index.hidden = false;
+  });
+})();

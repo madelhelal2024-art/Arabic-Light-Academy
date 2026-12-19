@@ -4,8 +4,10 @@ from common import *
 
 
 def model(text, ref, verse=None):
-    play = ('<div class="audio-row"><button type="button" class="play" data-verse="' + str(verse) + '">▷ Listen</button></div>') if verse else ""
-    return ('<figure class="verse"><div class="ayah" dir="rtl" lang="ar">' + e(text) + "</div><figcaption>" + e(ref) + "</figcaption>" + play + "</figure>")
+    """A Qur'anic model phrase: each word recites itself."""
+    play = ('<div class="audio-row"><button type="button" class="play say-verse" data-v="' + str(verse) + '">▷ Recite the verse</button></div>') if verse else ""
+    words = " ".join(qword(t, verse) for t in text.split(" "))
+    return '<figure class="model-ayah"><div class="ayah" dir="rtl" lang="ar">' + words + "</div><figcaption>" + e(ref) + "</figcaption>" + play + "</figure>"
 
 
 def shorts(items):
@@ -93,9 +95,9 @@ unit2 = (
           "أَعُوذُ has the meaning 'I seek refuge'. In this verb, the speaker 'I' is already built into the form; the independent pronoun أَنَا does not appear in the verse.",
           "يُوَسْوِسُ has the meaning 'he whispers'. The subject 'he' is understood from the verb form and context; the independent pronoun هُوَ is not written in the verse."])
     + h3("Observe the contrast")
-    + model("قُلْ أَعُوذُ", "Qur'an 114:1")
+    + model("قُلْ أَعُوذُ", "Qur'an 114:1", 1)
     + p("First comes the command to say, then the content of what is said. The distinction is grammatical, not just a difference in English translation.")
-    + model("ٱلَّذِي يُوَسْوِسُ", "Qur'an 114:5")
+    + model("ٱلَّذِي يُوَسْوِسُ", "Qur'an 114:5", 5)
     + p("The same present-tense category appears again, but with a different person: يُوَسْوِسُ is third-person masculine singular, whereas أَعُوذُ is first-person singular.")
     + h3("What not to overgeneralise")
     + ul(["Do not teach that every verb beginning in أ is always 'I' without examining the form. Here we learn the verified form أَعُوذُ.",
@@ -138,7 +140,7 @@ unit3 = (
           "Ask which noun the preposition governs: بِـ → رَبِّ; مِنْ → شَرِّ; فِي → صُدُورِ.",
           "Label the governed noun مَجْرُور. In our studied examples, notice the kasrah on its ending.",
           "Check whether that noun also begins an iḍāfah construction. One noun can participate in both relationships."])
-    + h3("One noun, two grammatical relationships") + model("بِرَبِّ ٱلنَّاسِ", "Qur'an 114:1")
+    + h3("One noun, two grammatical relationships") + model("بِرَبِّ ٱلنَّاسِ", "Qur'an 114:1", 1)
     + p("بِـ governs رَبِّ, making it genitive. Separately, رَبِّ is the first noun (مُضَاف) in the iḍāfah رَبِّ النَّاسِ. Therefore, 'preposition + noun' and 'iḍāfah' can overlap. We will unpack this again in Unit 4.")
     + h3("Read beyond the verse boundary")
     + p("The prepositional phrase مِن شَرِّ in verse 4 relates to أَعُوذُ in verse 1. The intervening verses continue the description of Allah. A verse ending is not always the end of a grammatical relation.")

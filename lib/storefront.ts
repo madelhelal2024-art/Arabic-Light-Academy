@@ -4,7 +4,7 @@ import { esc } from "./site";
 import { priceOf, ageGroups } from "./store";
 import type { Row, State } from "./domain";
 import { embedUrl } from "./embed";
-import { volumeBooks, lessonsOf } from "./reader";
+import { volumeBooks, lessonsOf, seriesSlug, seriesVolumes } from "./reader";
 
 type Lang = "en" | "ar";
 const ageAr: Record<string, string> = {
@@ -84,6 +84,49 @@ function priceTag(b: Row, ar: boolean) {
     ? money(now, b.currency) + " <s>" + money(b.amount!, b.currency) + "</s>"
     : money(now, b.currency);
 }
+// A series of interactive volumes (juz'), as one card in the catalogue.
+function seriesCard(s: State, b: Row, ar: boolean, base: string) {
+  const slug = seriesSlug(b.bookSeries!);
+  const parts = seriesVolumes(s, slug);
+  const ready = parts.filter((v) => v.status === "Published").length;
+  const href = base + "/library/series/" + encodeURIComponent(slug);
+  return (
+    '<article class="book-card series-card" data-format="interactive" data-age="' +
+    esc(b.ageGroup) +
+    '" data-level="' +
+    esc(b.level) +
+    '" data-series="' +
+    esc(b.bookSeries) +
+    '" data-part="" data-text="' +
+    esc((b.bookSeries + " " + parts.map((v) => v.part || v.title).join(" ")).toLowerCase()) +
+    '"><a class="book-cover" href="' +
+    href +
+    '">' +
+    (b.cover
+      ? '<img loading="lazy" alt="" src="' + img(b.cover) + '"/>'
+      : '<span aria-hidden="true">📖</span>') +
+    '</a><div class="book-body"><small>' +
+    (ar ? "كتب تفاعلية" : "Interactive books") +
+    " · " +
+    parts.length +
+    (ar ? " أجزاء" : parts.length === 1 ? " part" : " parts") +
+    '</small><h2><a href="' +
+    href +
+    '">' +
+    esc(b.bookSeries) +
+    "</a></h2><p>" +
+    esc(parts.map((v) => v.part || v.title).join(" · ")) +
+    "</p>" +
+    (ready < parts.length
+      ? '<p class="price">' + (ar ? "أجزاء أخرى قريبًا" : "More parts coming soon") + "</p>"
+      : "") +
+    '<a class="btn" href="' +
+    href +
+    '">' +
+    (ar ? "اختر الجزء" : "Choose a part") +
+    "</a></div></article>"
+  );
+}
 // A series volume: owners start reading; others buy it or try the free
 // preview lesson.
 function seriesButton(
@@ -151,6 +194,7 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
   const series = [...new Set(books.map((b) => b.bookSeries).filter(Boolean))];
   const parts = [...new Set(books.map((b) => b.part).filter(Boolean))];
   const ages = ageGroups.filter((a) => books.some((b) => b.ageGroup === a));
+  const shownSeries = new Set<string>();
   const select = (
     id: string,
     label: string,
@@ -219,8 +263,17 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
     "</p>" +
     '<div class="store-grid">' +
     books
-      .map(
-        (b) =>
+      .filter((b) => {
+        // Series volumes appear once, as their series' card.
+        if (b.format !== "series" || !b.bookSeries) return true;
+        if (shownSeries.has(b.bookSeries)) return false;
+        shownSeries.add(b.bookSeries);
+        return true;
+      })
+      .map((b) =>
+        b.format === "series" && b.bookSeries
+          ? seriesCard(s, b, ar, base)
+          :
           '<article class="book-card' +
           (b.format === "pack" ? " pack" : "") +
           '" data-format="' +

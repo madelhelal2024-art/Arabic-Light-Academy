@@ -27,8 +27,10 @@ export async function GET(
           (r.kind === "publication" &&
             JSON.stringify(r.page).includes("/api/files/" + id)) ||
           (r.kind === "book" &&
-            r.status === "Published" &&
+            (r.status === "Published" || r.status === "Coming soon") &&
             (r.cover === id || r.previews?.includes(id))) ||
+          // The picture of a lesson in a series volume's list.
+          (r.kind === "readlesson" && r.status !== "Draft" && r.cover === id) ||
           // Covers of published courses, bundles and learning paths show
           // in the public catalogue.
           (r.kind === "course" && r.status === "Published" && r.file === id) ||

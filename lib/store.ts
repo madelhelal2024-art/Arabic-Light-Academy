@@ -286,6 +286,7 @@ export function cleanBookStore(p: any, attachImage: (id: unknown) => string) {
     .slice(0, 8)
     .map(attachImage);
   return {
+    titleAr: str(p.titleAr, 160),
     bookSeries: str(p.bookSeries, 120),
     part: str(p.part, 120),
     ageGroup: p.ageGroup

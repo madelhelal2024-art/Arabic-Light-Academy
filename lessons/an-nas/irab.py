@@ -6,10 +6,10 @@ GEN_PREP = "Genitive noun after the preposition"
 MUDAF_ILAYH = "مُضَافٌ إِلَيْهِ: the genitive second member of an iḍāfah."
 
 
-def irab_table(rows):
+def irab_table(rows, n):
     body = ""
     for w, a, en in rows:
-        body += ('<tr data-w="' + e(w) + '"><td>' + ar(w) + '</td><td class="irab" dir="rtl" lang="ar"><span class="ar">' + e(a)
+        body += ('<tr><td>' + qword(w, n) + '</td><td class="irab" dir="rtl" lang="ar"><span class="ar">' + e(a)
                  + "</span></td><td>" + rich(en) + "</td></tr>")
     return ('<div class="tbl"><table><thead><tr><th>Qur\'anic word / part</th><th>Detailed Arabic iʿrāb · ' + ar("الإِعْرَابُ")
             + "</th><th>English reading guide</th></tr></thead><tbody>" + body + "</tbody></table></div>")
@@ -19,7 +19,7 @@ def verse(n, rows, reading=""):
     return (
         h2("Verse " + str(n) + " — Detailed Analysis", "الْآيَةُ " + ar_num(n)) + verse_block(n)
         + '<label class="toggle"><input type="checkbox"/> Self-test: hide the Arabic iʿrāb (tap a cell to reveal it)</label>'
-        + irab_table(rows) + (note(reading, "Reading note:") if reading else "")
+        + irab_table(rows, n) + (note(reading, "Reading note:") if reading else "")
     )
 
 

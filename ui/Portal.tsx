@@ -344,7 +344,7 @@ const statuses: Record<string, string[]> = {
   placement: ["New", "Contacted", "Assessed", "Closed"],
   contact: ["New", "Replied", "Closed"],
   course: ["Published", "Draft", "Archived"],
-  book: ["Published", "Draft", "Archived"],
+  book: ["Published", "Coming soon", "Draft", "Archived"],
   enrollment: ["Active", "Withdrawn"],
   guardian: ["Active", "Removed"],
   session: ["Scheduled", "Completed", "Cancelled"],

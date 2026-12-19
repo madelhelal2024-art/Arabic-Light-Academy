@@ -8,7 +8,7 @@ import {
 } from "../../lib/site";
 import { load, identify, stopwatch } from "../../lib/server";
 import { type State, type User, entitled } from "../../lib/domain";
-import { shelfPage, readerPage } from "../../lib/reader";
+import { shelfPage, readerPage, seriesPage } from "../../lib/reader";
 import {
   catalogue,
   product,
@@ -134,6 +134,18 @@ export async function GET(
       // One book of a series volume: its lessons.
       const [id, , n] = rest.split("/");
       const found = shelfPage(state, lang, id, Number(n), user || null);
+      if (found) {
+        store = found.html;
+        storePage = found;
+      }
+    } else if (/^series\/[^/]{1,120}$/.test(rest)) {
+      // A series of volumes: its parts (juz').
+      const found = seriesPage(
+        state,
+        lang,
+        decodeURIComponent(rest.slice(7)),
+        user || null,
+      );
       if (found) {
         store = found.html;
         storePage = found;

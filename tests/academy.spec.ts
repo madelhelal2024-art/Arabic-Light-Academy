@@ -3074,23 +3074,49 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   const free = lessons.find((r: any) => r.title.startsWith("Lesson 01"));
   const paid = lessons.find((r: any) => r.title.startsWith("Lesson 02"));
 
+  // The series: one card in the library, its parts on the series page, and
+  // a part announced as coming soon.
+  await act(page, {
+    action: "saveBook",
+    title: "Series QA next part",
+    bookSeries: "Qur'anic Arabic",
+    part: "Juz Tabarak",
+    series: true,
+    status: "Coming soon",
+  });
   // A visitor sees the four books, opens the free lesson only.
   const visitor = await browser.newPage();
+  await visitor.goto("/library/series/quranic-arabic");
+  await expect(visitor.locator(".part-card", { hasText: "Juz 'Amma" })).toHaveAttribute("href", "/library/" + volume.id);
+  await expect(visitor.locator(".part-card", { hasText: "Juz Tabarak" })).toContainText("Coming soon");
+  await visitor.goto("/library");
+  await expect(visitor.locator(".series-card", { hasText: "Qur'anic Arabic" })).toHaveCount(1);
   await visitor.goto("/library/" + volume.id);
   await expect(visitor.locator(".volume-book")).toHaveCount(4);
   await expect(visitor.getByRole("link", { name: "Try a free lesson" })).toBeVisible();
   await visitor.locator(".volume-book").first().click();
-  await expect(visitor.locator(".lesson-list li")).toHaveCount(3);
-  await expect(visitor.locator(".lesson-list li").nth(0)).toContainText("Free preview");
-  await expect(visitor.locator(".lesson-list li").nth(1)).toContainText("Locked");
-  await expect(visitor.locator(".lesson-list li").nth(2)).toContainText("Coming soon");
+  await expect(visitor.locator(".surah-grid li")).toHaveCount(3);
+  await expect(visitor.locator(".surah-grid li").nth(0)).toContainText("Free");
+  await expect(visitor.locator(".surah-grid li").nth(1)).toContainText("Locked");
+  await expect(visitor.locator(".surah-grid li").nth(2)).toContainText("Coming soon");
   await visitor.goto("/library/read/" + free.id);
   await expect(visitor.frameLocator(".reader-frame iframe").locator("h1")).toHaveText("Free lesson body");
+  // The drawer: hidden until opened, the same surah in the other books
+  // (coming soon there), and back to the library.
+  const drawer = visitor.locator(".rx-drawer");
+  await expect(drawer).not.toBeInViewport();
+  await visitor.getByRole("button", { name: /Menu/ }).click();
+  await expect(drawer).toBeInViewport();
+  await expect(drawer.locator(".rx-books li")).toHaveCount(4);
+  await expect(drawer.locator(".rx-books li").nth(1)).toContainText("Soon");
+  await expect(drawer.getByRole("link", { name: "Browse the library" })).toBeVisible();
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(drawer).not.toBeInViewport();
   expect((await visitor.request.get("/api/files/" + paidFile)).status()).toBe(403);
   await visitor.goto("/library/read/" + paid.id);
   await expect(visitor.locator(".reader-locked")).toContainText("Buy the volume to open");
   await visitor.goto("/ar/library/read/" + free.id);
-  await expect(visitor.locator(".reader-bar h1")).toHaveText("الدرس 01 · سورة الناس");
+  await expect(visitor.locator(".rx-title h1")).toHaveText("الدرس 01 · سورة الناس");
   await visitor.close();
 
   // A learner marks the free lesson complete, then buys the volume.
@@ -3099,7 +3125,7 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   await learner.goto("/library/read/" + free.id);
   await learner.getByRole("button", { name: "Mark complete" }).click();
   await expect(learner.getByRole("button", { name: "✓ Completed" })).toBeVisible();
-  await expect(learner.locator(".reader-side")).toContainText("1 of 2 completed");
+  await expect(learner.locator(".rx-drawer")).toContainText("1 of 2 completed");
   await act(learner, { action: "readDone", id: paid.id }, 403);
   await act(learner, { action: "create", kind: "order", ref: volume.id });
   const mine = await (await learner.request.get("/api/academy")).json();

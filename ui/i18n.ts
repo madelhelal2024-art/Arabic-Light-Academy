@@ -2364,6 +2364,9 @@ const ar: Record<string, string> = {
   "Coming soon": "قريبًا",
   "A juz' with its books, each made of interactive lessons":
     "جزء بكتبه، وكل كتاب مكوَّن من دروس تفاعلية",
+  "Title (Arabic)": "العنوان (بالعربية)",
+  "Lesson picture (optional)": "صورة الدرس (اختياري)",
+  "Shown beside the lesson in the book's list.": "تظهر بجانب الدرس في قائمة الكتاب.",
 };
 
 export function translate(lang: Lang, text: string) {

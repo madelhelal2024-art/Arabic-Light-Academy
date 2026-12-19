@@ -209,6 +209,7 @@ function BookEditor({
 }) {
   const [f, set] = useState({
     title: b?.title || "",
+    titleAr: b?.titleAr || "",
     body: b?.body || "",
     bookSeries: b?.bookSeries || "",
     part: b?.part || "",
@@ -327,6 +328,15 @@ function BookEditor({
           />
         </label>
         <label>
+          {tx("Title (Arabic)")}
+          <input
+            maxLength={160}
+            dir="rtl"
+            value={f.titleAr}
+            onChange={(e) => put({ titleAr: e.target.value })}
+          />
+        </label>
+        <label>
           {tx("Series")}
           <input
             maxLength={120}
@@ -386,7 +396,10 @@ function BookEditor({
             value={f.status}
             onChange={(e) => put({ status: e.target.value })}
           >
-            {["Published", "Draft", "Archived"].map((x) => (
+            {(kind === "series"
+              ? ["Published", "Coming soon", "Draft", "Archived"]
+              : ["Published", "Draft", "Archived"]
+            ).map((x) => (
               <option key={x} value={x}>
                 {tx(x)}
               </option>
@@ -784,6 +797,7 @@ function VolumeLessons({
     preview: false,
     status: "Published",
     file: "",
+    cover: "",
   };
   const [f, set] = useState<typeof blank | null>(null);
   const [loading, load] = useState(false);
@@ -823,6 +837,7 @@ function VolumeLessons({
               preview: f.preview,
               status: f.status,
               file: f.file,
+              cover: f.cover || undefined,
             });
             if (ok) set(null);
           }}
@@ -933,6 +948,31 @@ function VolumeLessons({
                   : tx("Up to 4 MB. Lessons open in a protected reader.")}
             </small>
           </label>
+          <label>
+            {tx("Lesson picture (optional)")}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                load(true);
+                fail("");
+                try {
+                  put({ cover: await upload(file) });
+                } catch (x: any) {
+                  fail(tx(x.message));
+                } finally {
+                  load(false);
+                }
+              }}
+            />
+            <small>
+              {f.cover
+                ? tx("Uploaded file attached")
+                : tx("Shown beside the lesson in the book's list.")}
+            </small>
+          </label>
           {problem && <p role="alert">{problem}</p>}
           <div className="row">
             <button className="primary" disabled={busy || loading}>
@@ -988,6 +1028,7 @@ function VolumeLessons({
                             preview: !!l.preview,
                             status: l.status,
                             file: l.file || "",
+                            cover: l.cover || "",
                           })
                         }
                       >

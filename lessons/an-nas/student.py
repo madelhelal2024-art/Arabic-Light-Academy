@@ -7,27 +7,57 @@ STUDY = "The listed forms are morphological study forms. Only the exact word sho
 WORD_HEAD = ["Qur'anic word", "Simple Arabic gloss", "Meaning in English"]
 CONJ_HEAD = ["Past", "Present", "Form in the lesson", "Meaning / note"]
 
+# The grammar map of each verse: (word, class, Arabic role, English role) and
+# the relations between the words.
+MAPS = {
+    1: ([("قُلْ", "V", "فِعْلُ أَمْرٍ", "Imperative · you"), ("أَعُوذُ", "V", "فِعْلٌ مُضَارِعٌ", "Present · I"),
+         ("بِـ", "P", "حَرْفُ جَرٍّ", "Preposition"), ("رَبِّ", "N", "اسْمٌ مَجْرُورٌ · مُضَافٌ", "Genitive · first of iḍāfah"),
+         ("ٱلنَّاسِ", "N", "مُضَافٌ إِلَيْهِ", "Second of iḍāfah")],
+        [("بِـ", "→", "رَبِّ", "The preposition makes رَبِّ genitive."), ("رَبِّ", "+", "ٱلنَّاسِ", "Iḍāfah: “the Lord of humankind”."),
+         ("قُلْ", "→", "أَعُوذُ", "The command, then the words to say.")]),
+    2: ([("مَلِكِ", "N", "تَابِعٌ مَجْرُورٌ · مُضَافٌ", "Genitive, continues رَبِّ"), ("ٱلنَّاسِ", "N", "مُضَافٌ إِلَيْهِ", "Second of iḍāfah")],
+        [("رَبِّ", "⟵", "مَلِكِ", "مَلِكِ follows رَبِّ in verse 1, so it is genitive too."), ("مَلِكِ", "+", "ٱلنَّاسِ", "Iḍāfah.")]),
+    3: ([("إِلَـٰهِ", "N", "تَابِعٌ مَجْرُورٌ · مُضَافٌ", "Genitive, continues the description"), ("ٱلنَّاسِ", "N", "مُضَافٌ إِلَيْهِ", "Second of iḍāfah")],
+        [("رَبِّ · مَلِكِ", "⟵", "إِلَـٰهِ", "The third description of Allah, genitive like the first two."), ("إِلَـٰهِ", "+", "ٱلنَّاسِ", "Iḍāfah.")]),
+    4: ([("مِن", "P", "حَرْفُ جَرٍّ", "Preposition"), ("شَرِّ", "N", "اسْمٌ مَجْرُورٌ · مُضَافٌ", "Genitive · first of iḍāfah"),
+         ("ٱلْوَسْوَاسِ", "N", "مُضَافٌ إِلَيْهِ", "Second of iḍāfah"), ("ٱلْخَنَّاسِ", "N", "نَعْتٌ مَجْرُورٌ", "Describes ٱلْوَسْوَاسِ")],
+        [("مِن", "→", "شَرِّ", "The preposition makes شَرِّ genitive."), ("شَرِّ", "+", "ٱلْوَسْوَاسِ", "Iḍāfah: “the evil of the whisperer”."),
+         ("أَعُوذُ", "⟵", "مِن شَرِّ", "This phrase completes أَعُوذُ in verse 1.")]),
+    5: ([("ٱلَّذِى", "N", "اسْمٌ مَوْصُولٌ", "Relative: “who”"), ("يُوَسْوِسُ", "V", "فِعْلٌ مُضَارِعٌ", "Present · he"),
+         ("فِى", "P", "حَرْفُ جَرٍّ", "Preposition"), ("صُدُورِ", "N", "اسْمٌ مَجْرُورٌ · مُضَافٌ", "Genitive · first of iḍāfah"),
+         ("ٱلنَّاسِ", "N", "مُضَافٌ إِلَيْهِ", "Second of iḍāfah")],
+        [("ٱلْوَسْوَاسِ", "⟵", "ٱلَّذِى", "Verse 5 describes the whisperer of verse 4."), ("فِى", "→", "صُدُورِ", "The preposition makes صُدُورِ genitive."),
+         ("صُدُورِ", "+", "ٱلنَّاسِ", "Iḍāfah: “the chests of people”.")]),
+    6: ([("مِنَ", "P", "حَرْفُ جَرٍّ", "Preposition"), ("ٱلْجِنَّةِ", "N", "اسْمٌ مَجْرُورٌ", "Genitive after مِنَ"),
+         ("وَ", "P", "حَرْفُ عَطْفٍ", "Conjunction “and”"), ("ٱلنَّاسِ", "N", "مَعْطُوفٌ مَجْرُورٌ", "Joined to ٱلْجِنَّةِ, genitive")],
+        [("مِنَ", "→", "ٱلْجِنَّةِ", "The preposition makes ٱلْجِنَّةِ genitive."), ("ٱلْجِنَّةِ", "وَ", "ٱلنَّاسِ", "Joined by “and”: the same case.")]),
+}
+
 
 def verse_page(n, words, meaning, grammar, conj, rhet, benefit):
+    k = "v" + str(n) + "-"
     out = h2("Verse " + str(n), "الْآيَةُ " + ar_num(n)) + verse_block(n)
-    out += p("Tap any word in the verse to highlight its row below.", "lead")
-    out += h3("Word-by-word meaning", "مَعَانِي الْكَلِمَاتِ") + table(WORD_HEAD, words, "words", word_col=0)
-    out += h3("Overall meaning", "الْمَعْنَى الْإِجْمَالِيُّ") + p(meaning)
-    out += h3("Grammar and morphology", "النَّحْوُ وَالصَّرْفُ") + ul(grammar)
-    out += h3("Verb conjugation", "تَصْرِيفُ الْأَفْعَالِ")
+    out += chips([(k + "video", "▶ Video"), (k + "words", "Word by word"), (k + "meaning", "Overall meaning"),
+                  (k + "grammar", "Grammar & morphology"), (k + "verbs", "Verb conjugation"), (k + "rhetoric", "Rhetoric"),
+                  (k + "benefit", "Language benefit")])
+    out += video(n)
+    out += h3("Word-by-word meaning", "مَعَانِي الْكَلِمَاتِ", k + "words")
+    out += p("Tap a Qur'anic word to hear it recited.", "lead")
+    out += table(WORD_HEAD, words, "words", word_col=0, verse=n)
+    out += card("Overall meaning", "الْمَعْنَى الْإِجْمَالِيُّ", meaning, "☰", k + "meaning")
+    out += h3("Grammar and morphology", "النَّحْوُ وَالصَّرْفُ", k + "grammar")
+    out += word_map(n, *MAPS[n])
+    out += '<div class="card-x"><div class="card-h"><span class="ic">✎</span><h3>Notes</h3>' + listen(" ".join(grammar)) + "</div>" + ul(grammar) + "</div>"
+    out += h3("Verb conjugation", "تَصْرِيفُ الْأَفْعَالِ", k + "verbs")
     out += (table(CONJ_HEAD, conj) + p(STUDY)) if conj else NO_VERB
-    out += h3("Rhetorical feature", "لَمْسَةٌ بَلَاغِيَّةٌ") + p(rhet)
-    out += h3("Language benefit", "فَائِدَةٌ لُغَوِيَّةٌ") + p(benefit)
+    out += card("Rhetorical feature", "لَمْسَةٌ بَلَاغِيَّةٌ", rhet, "❖", k + "rhetoric")
+    out += card("Language benefit", "فَائِدَةٌ لُغَوِيَّةٌ", benefit, "✧", k + "benefit")
     return out
 
 
 intro = (
     h2("Surah Introduction", "مُقَدِّمَةُ السُّورَةِ")
-    + '<div class="surah-bar"><button type="button" class="play" data-surah="1">▷ Listen to the whole surah</button>'
-    '<small>Mohamed Siddiq Al-Minshawi · محمد صديق المنشاوي</small></div>'
-    + '<div class="verse"><div class="ayah" dir="rtl" lang="ar">'
-    + " ".join(e(t) + ' <span class="end">﴿' + ar_num(i + 1) + "﴾</span>" for i, (t, _) in enumerate(VERSES))
-    + "</div></div>"
+    + SURAH_BAR + whole_surah()
     + table(["Item", "Information"], [
         ["Name and meaning", "سُورَةُ النَّاسِ — Sūrat al-Nās — Humankind"],
         ["Number and length", "Chapter 114, six verses; Juzʾ 30"],
@@ -131,7 +161,7 @@ vocab = [("قُلْ", "Say; a command"), ("أَعُوذُ", "I seek refuge"), ("
 review = (
     h2("Comprehensive Final Surah Review", "الْمُرَاجَعَةُ الْخِتَامِيَّةُ الشَّامِلَةُ")
     + p("This is a complete review of the six verses. Read the whole surah aloud first. Then connect its meaning, words, grammar, verb forms and rhetorical features before answering the 20 multiple-choice questions.")
-    + '<div class="surah-bar"><button type="button" class="play" data-surah="1">▷ Listen to the whole surah</button></div>'
+    + SURAH_BAR
     + h3("Surah identity and central message", "هُوِيَّةُ السُّورَةِ وَمَوْضُوعُهَا")
     + p("Sūrat al-Nās is chapter 114 of the Qur'an, with six verses in Juzʾ 30. It is one of the two al-Muʿawwidhatayn. The stronger classification is Makkan, though there is scholarly disagreement. No particular event should be taught as an undisputed occasion of its revelation. Its central message is to seek the protection of Allah — the Lord, Sovereign and God of humankind — from harmful suggestions associated with the whisperer, whether their source is among jinn or people.")
     + h3("The meaning of all six verses", "مُرَاجَعَةُ مَعَانِي الْآيَاتِ")
@@ -211,5 +241,5 @@ quizp = quiz("Multiple Choice Review", "عِشْرُونَ سُؤَالًا اخ
 refp = refs(REFS,
             "Also used: ʿAbdulWāḥid Ḥamīd, Access to Qur'anic Arabic, Selections, no. 110 (2003 revised edition). The Qur'anic text is primary. The English translation, examples, tasks and simplified explanations in these materials are original educational wording, informed by the listed sources. Where more than one iʿrāb analysis is recognized, the companion Iʿrāb Book records the alternatives.")
 
-sections = [("Introduction", intro)] + [("Verse " + str(i + 1), x) for i, x in enumerate(v)] + [("Final review", review), ("Final quiz · 20", quizp), ("References", refp)]
+sections = [("Introduction", intro)] + [("Verse " + str(i + 1), x) for i, x in enumerate(v)] + [("Review", review), ("Final quiz", quizp), ("References", refp)]
 open(sys.argv[1], "w").write(page("Student Book", "كِتَابُ الطَّالِبِ", "Meaning • Vocabulary • Grammar • Morphology • Rhetoric", sections, FOOT))
