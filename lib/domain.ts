@@ -165,6 +165,10 @@ export type Row = {
   bookSeries?: string;
   // A part of a series, such as one juz' with its own set of books.
   part?: string;
+  // A series volume (format "series"): the books inside it, such as the
+  // Student Book and the Workbook. Its lessons are "readlesson" rows whose
+  // `ref` is the volume, `unitIndex` the book and `preview` a free lesson.
+  shelves?: { en: string; ar: string; about?: string; aboutAr?: string }[];
   // How a book is read: "html" (sandboxed viewer), "pdf" or "link".
   format?: string;
   ageGroup?: string;
@@ -406,6 +410,46 @@ export function entitled(s: State, id: string, b: Row) {
       ))
   );
 }
+// A lesson of a series volume opens when it is published and free, or for
+// whoever is entitled to its volume. Administrators read everything.
+export function canRead(s: State, u: User | undefined, lesson: Row) {
+  const volume = s.rows.find(
+    (r) => r.kind === "book" && r.id === lesson.ref && r.format === "series",
+  );
+  if (!volume) return false;
+  if (u?.role === "admin") return true;
+  return (
+    lesson.status === "Published" &&
+    volume.status === "Published" &&
+    (!!lesson.preview || (!!u && entitled(s, u.id, volume)))
+  );
+}
+export const defaultShelves = [
+  {
+    en: "Student Book",
+    ar: "كتاب الطالب",
+    about: "Verse meanings, vocabulary and understanding.",
+    aboutAr: "معاني الآيات والمفردات والفهم.",
+  },
+  {
+    en: "Workbook",
+    ar: "كتاب التدريبات",
+    about: "Structured questions to practise and review each lesson.",
+    aboutAr: "أسئلة ممنهجة للتدريب على كل درس ومراجعته.",
+  },
+  {
+    en: "Grammar Book",
+    ar: "كتاب القواعد",
+    about: "The grammar of each verse, explained and practised.",
+    aboutAr: "قواعد كل آية بالشرح والتدريب.",
+  },
+  {
+    en: "I'rab Book",
+    ar: "كتاب الإعراب",
+    about: "The grammatical role of every word.",
+    aboutAr: "إعراب كل كلمة ووظيفتها في الجملة.",
+  },
+];
 export const controls = {
   teacher: {
     session: "Schedule and reschedule lessons",
@@ -654,6 +698,10 @@ export function view(s: State, u: User) {
       if (r.kind === "faq" && !r.course) return r.status === "Published";
       // Uploaded files: each person sees their own, in File storage.
       if (r.kind === "file") return r.author === u.id;
+      // Lessons of series volumes: listed when not a draft (their files only
+      // for those who may read them); reading marks are each reader's own.
+      if (r.kind === "readlesson") return r.status !== "Draft";
+      if (r.kind === "readmark") return r.student === u.id;
       if (!courses.includes(r.course!)) return false;
       if (r.kind === "quiz-key") return teacher;
       if (r.kind === "discussion") return true;
@@ -733,7 +781,9 @@ export function view(s: State, u: User) {
       return r;
     })
     .map((r) =>
-      r.kind === "book" && !admin && !entitled(s, u.id, r)
+      r.kind === "readlesson" && !canRead(s, u, r)
+        ? { ...r, file: "" }
+        : r.kind === "book" && !admin && !entitled(s, u.id, r)
         ? { ...r, url: "", file: "" }
         : // A learner sees that a quiz exists, not its questions, before it opens.
           r.kind === "quiz" &&
@@ -1279,7 +1329,10 @@ export function operate(s: State, u: User, p: any) {
       check(/^image\//.test(f.mode || ""), "Choose an image", 400);
       return f.id;
     };
-    const file = p.file && !p.pack?.length ? attach(p.file, old?.file) : "";
+    // A series volume holds lessons in several books instead of one file.
+    const series = p.series === true || (old?.format === "series" && p.series !== false);
+    const file =
+      p.file && !p.pack?.length && !series ? attach(p.file, old?.file) : "";
     if (file)
       check(
         ["application/pdf", "text/html"].includes(find(file).mode || ""),
@@ -1311,10 +1364,27 @@ export function operate(s: State, u: User, p: any) {
       400,
     );
     check(
-      !!pack.length || !!file || !!link,
+      series || !!pack.length || !!file || !!link,
       "Upload the book or give an interactive link",
       400,
     );
+    check(!series || !pack.length, "A series volume cannot be a package", 400);
+    const shelves = series
+      ? (() => {
+          const list = Array.isArray(p.shelves) ? p.shelves : defaultShelves;
+          check(
+            list.length >= 1 && list.length <= 8,
+            "A volume holds one to eight books",
+            400,
+          );
+          return list.map((x: any) => ({
+            en: str(x?.en, 80, true),
+            ar: str(x?.ar, 80, true),
+            about: str(x?.about, 200),
+            aboutAr: str(x?.aboutAr, 200),
+          }));
+        })()
+      : undefined;
     const paid = p.amount != null && p.amount !== "" && Number(p.amount) > 0;
     const amount = paid ? num(p.amount, 100000, 0.01) : 0;
     const salePrice =
@@ -1332,7 +1402,7 @@ export function operate(s: State, u: User, p: any) {
       body: body(),
       level: str(p.level, 90),
       file,
-      url: pack.length ? "" : link,
+      url: pack.length || series ? "" : link,
       amount,
       salePrice,
       saleStart:
@@ -1344,7 +1414,9 @@ export function operate(s: State, u: User, p: any) {
         "Draft",
         "Archived",
       ]),
-      format: pack.length
+      format: series
+        ? "series"
+        : pack.length
         ? "pack"
         : file
           ? find(file).mode === "text/html"
@@ -1352,6 +1424,7 @@ export function operate(s: State, u: User, p: any) {
             : "pdf"
           : "link",
       items: pack.length ? pack : undefined,
+      shelves,
       position:
         p.position == null || p.position === ""
           ? undefined
@@ -1362,6 +1435,78 @@ export function operate(s: State, u: User, p: any) {
     };
     if (old) patch(old, fields);
     else add("book", fields.title, fields.status, fields);
+    return;
+  }
+  if (p.action === "saveReadLesson") {
+    // A lesson in one of a series volume's books: an interactive HTML file,
+    // free as a preview or open to the volume's owners, or announced as
+    // coming soon.
+    check(admin);
+    const old = p.id ? find(p.id, "readlesson") : undefined;
+    const volume = find(p.book || old?.ref, "book");
+    check(volume.format === "series", "Choose a series volume", 400);
+    const shelf = num(p.shelf ?? old?.unitIndex ?? 0, 7, 0);
+    check(
+      Number.isInteger(shelf) && shelf < (volume.shelves || []).length,
+      "Choose one of the volume's books",
+      400,
+    );
+    const status = choice(p.status || "Published", [
+      "Published",
+      "Coming soon",
+      "Draft",
+    ]);
+    const lessonFile = p.file ? attach(p.file, old?.file) : "";
+    check(
+      !lessonFile || find(lessonFile).mode === "text/html",
+      "Upload the lesson as an HTML file",
+      400,
+    );
+    check(
+      status !== "Published" || !!lessonFile,
+      "Upload the lesson file before publishing it",
+      400,
+    );
+    const fields = {
+      title: str(p.title, 160, true),
+      titleAr: str(p.titleAr, 160),
+      body: str(p.body, 300),
+      ref: volume.id,
+      unitIndex: shelf,
+      position:
+        p.position == null || p.position === ""
+          ? (old?.position ?? 1)
+          : num(p.position, 999, 0),
+      preview: !!p.preview,
+      file: lessonFile || undefined,
+    };
+    if (old) patch(old, { ...fields, status });
+    else add("readlesson", fields.title, status, fields);
+    return;
+  }
+  if (p.action === "deleteReadLesson") {
+    check(admin);
+    const lesson = find(p.id, "readlesson");
+    s.rows = s.rows.filter(
+      (r) =>
+        r.id !== lesson.id && !(r.kind === "readmark" && r.ref === lesson.id),
+    );
+    return;
+  }
+  if (p.action === "readDone") {
+    // A reader marks a lesson complete, or not complete again.
+    const lesson = find(p.id, "readlesson");
+    check(canRead(s, u, lesson), "This lesson is not open for you", 403);
+    const mark = s.rows.find(
+      (r) => r.kind === "readmark" && r.ref === lesson.id && r.student === u.id,
+    );
+    if (p.done === false) {
+      if (mark) s.rows.splice(s.rows.indexOf(mark), 1);
+    } else if (!mark)
+      add("readmark", lesson.title, "Done", {
+        student: u.id,
+        ref: lesson.id,
+      });
     return;
   }
   if (p.action === "saveCoupon") {

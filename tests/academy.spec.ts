@@ -3028,6 +3028,91 @@ test("File storage: admin and teacher folders, level folders, large files for th
   await teacher.close();
 });
 
+test("Series volume: four books, a free lesson, locked lessons and progress", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const upload = async (name: string, body: string) => {
+    const r = await page.request.post("/api/academy", {
+      headers: { Origin: base, "X-Academy": "1" },
+      multipart: {
+        file: {
+          name,
+          mimeType: "text/html",
+          buffer: Buffer.from("<!doctype html><title>" + body + "</title><h1>" + body + "</h1>"),
+        },
+      },
+    });
+    expect(r.status()).toBe(200);
+    return (await r.json()).fileId as string;
+  };
+  await act(page, {
+    action: "saveBook",
+    title: "Series QA volume",
+    bookSeries: "Qur'anic Arabic",
+    part: "Juz 'Amma",
+    series: true,
+    amount: "30",
+    status: "Published",
+  });
+  let info = await (await page.request.get("/api/academy")).json();
+  const volume = info.rows.find(
+    (r: any) => r.kind === "book" && r.title === "Series QA volume",
+  );
+  expect(volume.format).toBe("series");
+  expect(volume.shelves).toHaveLength(4);
+  const freeFile = await upload("free.html", "Free lesson body");
+  const paidFile = await upload("paid.html", "Paid lesson body");
+  await act(page, { action: "saveReadLesson", book: volume.id, shelf: 0, title: "Lesson 01 · An-Nas", titleAr: "الدرس 01 · سورة الناس", position: 1, preview: true, status: "Published", file: freeFile });
+  await act(page, { action: "saveReadLesson", book: volume.id, shelf: 0, title: "Lesson 02 · Al-Falaq", position: 2, status: "Published", file: paidFile });
+  await act(page, { action: "saveReadLesson", book: volume.id, shelf: 0, title: "Lesson 03 · Al-Ikhlas", position: 3, status: "Coming soon" });
+  // A published lesson needs its file.
+  await act(page, { action: "saveReadLesson", book: volume.id, shelf: 1, title: "No file", status: "Published" }, 400);
+  info = await (await page.request.get("/api/academy")).json();
+  const lessons = info.rows.filter((r: any) => r.kind === "readlesson" && r.ref === volume.id);
+  const free = lessons.find((r: any) => r.title.startsWith("Lesson 01"));
+  const paid = lessons.find((r: any) => r.title.startsWith("Lesson 02"));
+
+  // A visitor sees the four books, opens the free lesson only.
+  const visitor = await browser.newPage();
+  await visitor.goto("/library/" + volume.id);
+  await expect(visitor.locator(".volume-book")).toHaveCount(4);
+  await expect(visitor.getByRole("link", { name: "Try a free lesson" })).toBeVisible();
+  await visitor.locator(".volume-book").first().click();
+  await expect(visitor.locator(".lesson-list li")).toHaveCount(3);
+  await expect(visitor.locator(".lesson-list li").nth(0)).toContainText("Free preview");
+  await expect(visitor.locator(".lesson-list li").nth(1)).toContainText("Locked");
+  await expect(visitor.locator(".lesson-list li").nth(2)).toContainText("Coming soon");
+  await visitor.goto("/library/read/" + free.id);
+  await expect(visitor.frameLocator(".reader-frame iframe").locator("h1")).toHaveText("Free lesson body");
+  expect((await visitor.request.get("/api/files/" + paidFile)).status()).toBe(403);
+  await visitor.goto("/library/read/" + paid.id);
+  await expect(visitor.locator(".reader-locked")).toContainText("Buy the volume to open");
+  await visitor.goto("/ar/library/read/" + free.id);
+  await expect(visitor.locator(".reader-bar h1")).toHaveText("الدرس 01 · سورة الناس");
+  await visitor.close();
+
+  // A learner marks the free lesson complete, then buys the volume.
+  const learner = await browser.newPage();
+  await sign(learner, "student");
+  await learner.goto("/library/read/" + free.id);
+  await learner.getByRole("button", { name: "Mark complete" }).click();
+  await expect(learner.getByRole("button", { name: "✓ Completed" })).toBeVisible();
+  await expect(learner.locator(".reader-side")).toContainText("1 of 2 completed");
+  await act(learner, { action: "readDone", id: paid.id }, 403);
+  await act(learner, { action: "create", kind: "order", ref: volume.id });
+  const mine = await (await learner.request.get("/api/academy")).json();
+  const order = mine.rows.find((r: any) => r.kind === "order" && r.ref === volume.id);
+  await act(page, { action: "status", id: order.id, status: "Approved" });
+  await learner.goto("/library/read/" + paid.id);
+  await expect(learner.frameLocator(".reader-frame iframe").locator("h1")).toHaveText("Paid lesson body");
+  expect((await learner.request.get("/api/files/" + paidFile)).status()).toBe(200);
+  await learner.goto("/library/" + volume.id);
+  await expect(learner.getByRole("link", { name: "Start reading" })).toBeVisible();
+  await learner.close();
+});
+
 test("Website help button: WhatsApp or the assistant", async ({ page }) => {
   await page.goto("/ar");
   await page.locator("#help-fab").click();

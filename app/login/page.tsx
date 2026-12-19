@@ -34,7 +34,7 @@ export default function Login() {
               // store paths on this site are accepted.
               const next = new URLSearchParams(location.search).get("next");
               location.assign(
-                next && /^\/(ar\/)?bookstore(\/[a-z0-9-]*)*$/.test(next)
+                next && /^\/(ar\/)?(bookstore|library)(\/[a-z0-9-]*)*$/.test(next)
                   ? next
                   : "/lms/" +
                       data.role +

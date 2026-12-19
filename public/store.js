@@ -43,6 +43,35 @@
     (Number(n) % 1 ? Number(n).toFixed(2) : Number(n)) + " " + c;
   count();
 
+  // Reader: mark a lesson complete (or not), and read it full screen.
+  document.addEventListener("click", async (e) => {
+    const full = e.target.closest("[data-full]");
+    if (full) {
+      const frame = $(".reader-frame");
+      if (frame && frame.requestFullscreen) frame.requestFullscreen();
+      return;
+    }
+    const b = e.target.closest("[data-read-done]");
+    if (!b) return;
+    b.disabled = true;
+    try {
+      const res = await fetch("/api/academy", {
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Academy": "1" },
+        body: JSON.stringify({
+          action: "readDone",
+          id: b.dataset.readDone,
+          done: !b.dataset.done,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      location.reload();
+    } catch {
+      b.disabled = false;
+      alert(t("Please try again.", "حاول مرة أخرى."));
+    }
+  });
+
   // Add to cart
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-add]");

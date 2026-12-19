@@ -4,6 +4,7 @@ import { esc } from "./site";
 import { priceOf, ageGroups } from "./store";
 import type { Row, State } from "./domain";
 import { embedUrl } from "./embed";
+import { volumeBooks, lessonsOf } from "./reader";
 
 type Lang = "en" | "ar";
 const ageAr: Record<string, string> = {
@@ -82,6 +83,43 @@ function priceTag(b: Row, ar: boolean) {
   return now < (b.amount || 0)
     ? money(now, b.currency) + " <s>" + money(b.amount!, b.currency) + "</s>"
     : money(now, b.currency);
+}
+// A series volume: owners start reading; others buy it or try the free
+// preview lesson.
+function seriesButton(
+  s: State,
+  b: Row,
+  ar: boolean,
+  base: string,
+  owned: boolean,
+) {
+  const first = (b.shelves || [])
+    .flatMap((_, n) => lessonsOf(s, b.id, n))
+    .filter((l) => l.status === "Published");
+  const free = first.find((l) => l.preview);
+  const open = owned ? first[0] : undefined;
+  return (
+    (open
+      ? '<a class="btn" href="' +
+        base +
+        "/library/read/" +
+        esc(open.id) +
+        '">' +
+        (ar ? "ابدأ القراءة" : "Start reading") +
+        "</a>"
+      : owned
+        ? ""
+        : addButton(b, ar, false)) +
+    (free && !owned
+      ? ' <a class="btn secondary" href="' +
+        base +
+        "/library/read/" +
+        esc(free.id) +
+        '">' +
+        (ar ? "جرّب درسًا مجانًا" : "Try a free lesson") +
+        "</a>"
+      : "")
+  );
 }
 function addButton(b: Row, ar: boolean, owned: boolean) {
   if (owned)
@@ -242,7 +280,9 @@ export function catalogue(s: State, lang: Lang, owned: Set<string>) {
           priceTag(b, ar) +
           "</p>" +
           savings(s, b, ar) +
-          addButton(b, ar, owned.has(b.id)) +
+          (b.format === "series"
+        ? seriesButton(s, b, ar, base, owned.has(b.id))
+        : addButton(b, ar, owned.has(b.id))) +
           "</div></article>",
       )
       .join("") +
@@ -279,7 +319,11 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
       [ar ? "المستوى" : "Level", b.level || ""],
       [
         ar ? "الصيغة" : "Format",
-        b.format === "pack"
+        b.format === "series"
+          ? ar
+            ? "كتب تفاعلية بدروس تُقرأ داخل المنصة"
+            : "Interactive books with lessons, read inside the platform"
+          : b.format === "pack"
           ? ar
             ? "مجموعة كتب رقمية تُقرأ داخل المنصة"
             : "A set of digital books, read inside the platform"
@@ -340,7 +384,9 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
       '</h1><p class="price">' +
       priceTag(b, ar) +
       "</p>" +
-      addButton(b, ar, owned.has(b.id)) +
+      (b.format === "series"
+        ? seriesButton(s, b, ar, base, owned.has(b.id))
+        : addButton(b, ar, owned.has(b.id))) +
       (course
         ? '<p class="bundle">' +
           (ar ? "يشمل التسجيل في دورة: " : "Includes enrolment in: ") +
@@ -367,6 +413,7 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
         ? "متجر رقمي: الكتاب يظهر في مكتبتك على المنصة بعد الدفع مباشرة، ويُقرأ بحسابك."
         : "Digital store: the book appears in your platform library right after payment and is read with your account.") +
       "</p></div></div>" +
+      (b.format === "series" ? volumeBooks(s, lang, b) : "") +
       related(s, b, ar, base, owned) +
       '<dialog id="page-view"><button type="button" class="close" aria-label="' +
       (ar ? "إغلاق" : "Close") +

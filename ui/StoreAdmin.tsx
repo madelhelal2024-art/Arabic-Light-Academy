@@ -8,10 +8,11 @@ import {
   Ticket,
   ExternalLink,
   X,
+  Trash2,
 } from "lucide-react";
 import { tx } from "./i18n";
 import { api } from "./api";
-import { currencies, type Row } from "../lib/domain";
+import { currencies, defaultShelves, type Row } from "../lib/domain";
 import { ageGroups, couponUses, priceOf } from "../lib/store";
 
 const money = (n: number, c = "USD") =>
@@ -31,7 +32,13 @@ async function upload(file: File) {
 // The kind of a book on the shelf: PDF, interactive (HTML book or link),
 // or a package of several books.
 const bookType = (b: Row) =>
-  b.format === "pack" ? "Package" : b.format === "pdf" ? "PDF" : "Interactive";
+  b.format === "series"
+    ? "Series volume"
+    : b.format === "pack"
+      ? "Package"
+      : b.format === "pdf"
+        ? "PDF"
+        : "Interactive";
 export function BooksAdmin({
   rows,
   busy,
@@ -95,7 +102,7 @@ export function BooksAdmin({
         </div>
       </div>
       <div className="row type-chips" role="group" aria-label={tx("Book type")}>
-        {["", "PDF", "Interactive", "Package"].map((t) => (
+        {["", "PDF", "Interactive", "Package", "Series volume"].map((t) => (
           <button
             key={t}
             type="button"
@@ -136,7 +143,15 @@ export function BooksAdmin({
                     {sold(b.id)} {tx("sold")}
                   </span>
                   <span>
-                    {b.format === "pack"
+                    {b.format === "series"
+                      ? tx("Series volume") +
+                        " · " +
+                        rows.filter(
+                          (r) => r.kind === "readlesson" && r.ref === b.id,
+                        ).length +
+                        " " +
+                        tx("lessons")
+                      : b.format === "pack"
                       ? tx("Series package") + " · " + (b.items?.length || 0)
                       : b.format === "html"
                         ? "HTML"
@@ -214,8 +229,11 @@ function BookEditor({
     position: b?.position != null ? String(b.position) : "",
     video: b?.video || "",
     pack: b?.format === "pack" ? b.items || [] : ([] as string[]),
+    shelves: (b?.shelves || defaultShelves).map((x) => ({ ...x })),
   });
-  const [kind, setKind] = useState(b?.format === "pack" ? "pack" : "book");
+  const [kind, setKind] = useState(
+    b?.format === "pack" ? "pack" : b?.format === "series" ? "series" : "book",
+  );
   const books = rows.filter(
     (r) => r.kind === "book" && r.format !== "pack" && r.id !== b?.id,
   );
@@ -240,6 +258,7 @@ function BookEditor({
     }
   };
   return (
+    <>
     <form
       className="panel stack store-admin"
       onSubmit={async (e) => {
@@ -250,8 +269,10 @@ function BookEditor({
           updated: b?.updated,
           ...f,
           pack: kind === "pack" ? f.pack : undefined,
-          file: kind === "pack" ? "" : f.file,
-          url: kind === "pack" ? "" : f.url,
+          file: kind !== "book" ? "" : f.file,
+          url: kind !== "book" ? "" : f.url,
+          series: kind === "series",
+          shelves: kind === "series" ? f.shelves : undefined,
           salePrice: f.amount ? f.salePrice : "",
           saleStart:
             f.salePrice && f.saleStart
@@ -276,6 +297,11 @@ function BookEditor({
             "pack",
             "Series package",
             "Several books sold together at a lower price",
+          ],
+          [
+            "series",
+            "Volume with lessons",
+            "A juz' with its books, each made of interactive lessons",
           ],
         ].map(([k, title, note]) => (
           <button
@@ -441,6 +467,83 @@ function BookEditor({
             {f.currency}
             {f.bookSeries ? " · " + tx("Showing books of this series") : ""}
           </small>
+        </fieldset>
+      ) : kind === "series" ? (
+        <fieldset className="stack">
+          <legend>{tx("Books in this volume")}</legend>
+          <small>
+            {tx(
+              "One purchase opens every lesson in these books. Add the lessons after saving the volume.",
+            )}
+          </small>
+          {f.shelves.map((x, i) => {
+            const edit = (patch: Partial<typeof x>) =>
+              put({
+                shelves: f.shelves.map((y, k) =>
+                  k === i ? { ...y, ...patch } : y,
+                ),
+              });
+            return (
+              <div className="columns shelf-edit" key={i}>
+                <label>
+                  {tx("Book name (English)")}
+                  <input
+                    required
+                    maxLength={80}
+                    value={x.en}
+                    onChange={(e) => edit({ en: e.target.value })}
+                  />
+                </label>
+                <label>
+                  {tx("Book name (Arabic)")}
+                  <input
+                    required
+                    maxLength={80}
+                    dir="rtl"
+                    value={x.ar}
+                    onChange={(e) => edit({ ar: e.target.value })}
+                  />
+                </label>
+                <label>
+                  {tx("About the book (English)")}
+                  <input
+                    maxLength={200}
+                    value={x.about || ""}
+                    onChange={(e) => edit({ about: e.target.value })}
+                  />
+                </label>
+                <label>
+                  {tx("About the book (Arabic)")}
+                  <input
+                    maxLength={200}
+                    dir="rtl"
+                    value={x.aboutAr || ""}
+                    onChange={(e) => edit({ aboutAr: e.target.value })}
+                  />
+                </label>
+              </div>
+            );
+          })}
+          <div className="row">
+            {f.shelves.length < 8 && (
+              <button
+                type="button"
+                onClick={() =>
+                  put({ shelves: [...f.shelves, { en: "", ar: "" }] })
+                }
+              >
+                <Plus /> {tx("Add a book")}
+              </button>
+            )}
+            {f.shelves.length > 1 && (
+              <button
+                type="button"
+                onClick={() => put({ shelves: f.shelves.slice(0, -1) })}
+              >
+                <X /> {tx("Remove the last book")}
+              </button>
+            )}
+          </div>
         </fieldset>
       ) : (
         <fieldset className="stack">
@@ -643,6 +746,276 @@ function BookEditor({
         </button>
       </div>
     </form>
+    {b?.format === "series" && kind === "series" && (
+      <VolumeLessons volume={b} rows={rows} busy={busy} send={send} />
+    )}
+    </>
+  );
+}
+
+// The lessons of a series volume, book by book: each an interactive HTML
+// file, a free preview or for owners, published or announced.
+function VolumeLessons({
+  volume,
+  rows,
+  busy,
+  send,
+}: {
+  volume: Row;
+  rows: Row[];
+  busy: boolean;
+  send: (p: any) => Promise<boolean>;
+}) {
+  const shelves = volume.shelves || [];
+  const all = rows
+    .filter((r) => r.kind === "readlesson" && r.ref === volume.id)
+    .sort(
+      (a, b) =>
+        (a.unitIndex ?? 0) - (b.unitIndex ?? 0) ||
+        (a.position ?? 999) - (b.position ?? 999),
+    );
+  const blank = {
+    id: "",
+    title: "",
+    titleAr: "",
+    body: "",
+    shelf: "0",
+    position: "",
+    preview: false,
+    status: "Published",
+    file: "",
+  };
+  const [f, set] = useState<typeof blank | null>(null);
+  const [loading, load] = useState(false);
+  const [problem, fail] = useState("");
+  const put = (patch: Partial<typeof blank>) =>
+    set((v) => ({ ...v!, ...patch }));
+  return (
+    <section className="panel stack store-admin volume-lessons">
+      <div className="row between">
+        <h3>{tx("Lessons")}</h3>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            fail("");
+            set({ ...blank });
+          }}
+        >
+          <Plus /> {tx("Add a lesson")}
+        </button>
+      </div>
+      {f && (
+        <form
+          className="stack lesson-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            fail("");
+            const ok = await send({
+              action: "saveReadLesson",
+              id: f.id || undefined,
+              book: volume.id,
+              shelf: Number(f.shelf),
+              title: f.title,
+              titleAr: f.titleAr,
+              body: f.body,
+              position: f.position,
+              preview: f.preview,
+              status: f.status,
+              file: f.file,
+            });
+            if (ok) set(null);
+          }}
+        >
+          <div className="columns">
+            <label>
+              {tx("Book")}
+              <select
+                value={f.shelf}
+                onChange={(e) => put({ shelf: e.target.value })}
+              >
+                {shelves.map((x, i) => (
+                  <option key={i} value={i}>
+                    {x.ar} · {x.en}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {tx("Lesson title (English)")}
+              <input
+                required
+                maxLength={160}
+                value={f.title}
+                placeholder="Lesson 01 · Surah An-Nas"
+                onChange={(e) => put({ title: e.target.value })}
+              />
+            </label>
+            <label>
+              {tx("Lesson title (Arabic)")}
+              <input
+                maxLength={160}
+                dir="rtl"
+                value={f.titleAr}
+                placeholder="الدرس 01 · سورة الناس"
+                onChange={(e) => put({ titleAr: e.target.value })}
+              />
+            </label>
+            <label>
+              {tx("Short note (optional)")}
+              <input
+                maxLength={300}
+                dir="auto"
+                value={f.body}
+                placeholder="6 verses · Interactive"
+                onChange={(e) => put({ body: e.target.value })}
+              />
+            </label>
+            <label>
+              {tx("Order")}
+              <input
+                type="number"
+                min={0}
+                max={999}
+                value={f.position}
+                placeholder="1"
+                onChange={(e) => put({ position: e.target.value })}
+              />
+            </label>
+            <label>
+              {tx("Status")}
+              <select
+                value={f.status}
+                onChange={(e) => put({ status: e.target.value })}
+              >
+                {["Published", "Coming soon", "Draft"].map((x) => (
+                  <option key={x} value={x}>
+                    {tx(x)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={f.preview}
+              onChange={(e) => put({ preview: e.target.checked })}
+            />{" "}
+            {tx("Free preview: open for every visitor")}
+          </label>
+          <label>
+            {tx("Lesson file (interactive HTML)")}
+            <input
+              type="file"
+              accept=".html,.htm,text/html"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                load(true);
+                fail("");
+                try {
+                  const id = await upload(file);
+                  put({ file: id });
+                } catch (x: any) {
+                  fail(tx(x.message));
+                } finally {
+                  load(false);
+                }
+              }}
+            />
+            <small>
+              {loading
+                ? tx("Uploading…")
+                : f.file
+                  ? tx("Uploaded file attached")
+                  : tx("Up to 4 MB. Lessons open in a protected reader.")}
+            </small>
+          </label>
+          {problem && <p role="alert">{problem}</p>}
+          <div className="row">
+            <button className="primary" disabled={busy || loading}>
+              {tx("Save lesson")}
+            </button>
+            <button type="button" onClick={() => set(null)}>
+              {tx("Cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+      {shelves.map((x, n) => {
+        const list = all.filter((l) => (l.unitIndex ?? 0) === n);
+        return (
+          <div className="stack" key={n}>
+            <h4>
+              {x.ar} · {x.en} <small>({list.length})</small>
+            </h4>
+            {list.length ? (
+              <ol className="lesson-admin-list">
+                {list.map((l) => (
+                  <li key={l.id} className="row between">
+                    <span>
+                      <b dir="auto">{l.titleAr || l.title}</b>{" "}
+                      <small>
+                        {tx(l.status)}
+                        {l.preview ? " · " + tx("Free preview") : ""}
+                        {l.file ? "" : " · " + tx("No file yet")}
+                      </small>
+                    </span>
+                    <span className="row">
+                      {l.status !== "Coming soon" && (
+                        <a
+                          className="button"
+                          href={"/library/read/" + l.id}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {tx("View")}
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          set({
+                            id: l.id,
+                            title: l.title,
+                            titleAr: l.titleAr || "",
+                            body: l.body || "",
+                            shelf: String(l.unitIndex ?? 0),
+                            position:
+                              l.position != null ? String(l.position) : "",
+                            preview: !!l.preview,
+                            status: l.status,
+                            file: l.file || "",
+                          })
+                        }
+                      >
+                        <Pencil /> {tx("Edit")}
+                      </button>
+                      <button
+                        type="button"
+                        className="plain danger"
+                        aria-label={tx("Delete") + " · " + l.title}
+                        disabled={busy}
+                        onClick={() => {
+                          if (confirm(tx("Delete this lesson?")))
+                            send({ action: "deleteReadLesson", id: l.id });
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <small>{tx("No lessons in this book yet.")}</small>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

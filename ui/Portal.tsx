@@ -1332,7 +1332,7 @@ export default function Portal({
   const match = (v: string) => v.toLowerCase().includes(query.toLowerCase());
   let list = by(kind).filter(
     (r) =>
-      (page !== "My library" || r.file || r.url) &&
+      (page !== "My library" || r.file || r.url || r.format === "series") &&
       (!status || r.status === status) &&
       match(
         [
@@ -1593,6 +1593,16 @@ export default function Portal({
         )}
         {r.kind === "lesson" && r.mode === "HTML" && r.file && (
           <HtmlLesson file={r.file} />
+        )}
+        {r.kind === "book" && r.format === "series" && (
+          <a
+            className="button primary"
+            href={"/library/" + r.id}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {tx("Open the books")} <ArrowUpRight />
+          </a>
         )}
         {r.kind === "book" && r.file && r.format === "html" && (
           <HtmlLesson file={r.file} />

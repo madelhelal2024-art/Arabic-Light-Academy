@@ -1,4 +1,4 @@
-import { check, view } from "../../../../lib/domain";
+import { check, view, canRead } from "../../../../lib/domain";
 import {
   load,
   identify,
@@ -36,8 +36,17 @@ export async function GET(
             r.status === "Published" &&
             (r.cover === id || r.banner === id)),
       );
+    // A lesson of a series volume: free lessons are public, the others open
+    // for the volume's owners.
+    const lessonOpen = state.rows.some(
+      (r) =>
+        r.kind === "readlesson" &&
+        r.file === id &&
+        canRead(state, u || undefined, r),
+    );
     check(
       isPublished ||
+        lessonOpen ||
         (u &&
           (u.role === "admin" ||
             file.author === u.id ||

@@ -8,6 +8,7 @@ import {
 } from "../../lib/site";
 import { load, identify, stopwatch } from "../../lib/server";
 import { type State, type User, entitled } from "../../lib/domain";
+import { shelfPage, readerPage } from "../../lib/reader";
 import {
   catalogue,
   product,
@@ -129,6 +130,21 @@ export async function GET(
         description: "",
         share: "",
       };
+    } else if (/^[0-9a-f-]{36}\/book\/[0-7]$/i.test(rest)) {
+      // One book of a series volume: its lessons.
+      const [id, , n] = rest.split("/");
+      const found = shelfPage(state, lang, id, Number(n), user || null);
+      if (found) {
+        store = found.html;
+        storePage = found;
+      }
+    } else if (/^read\/[0-9a-f-]{36}$/i.test(rest)) {
+      // The reader for one lesson.
+      const found = readerPage(state, lang, rest.slice(5), user || null);
+      if (found) {
+        store = found.html;
+        storePage = found;
+      }
     } else if (/^order\/[0-9a-f-]{36}$/i.test(rest)) {
       store = orderPage(lang, rest.slice(6));
       storePage = {

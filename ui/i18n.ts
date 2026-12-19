@@ -2339,6 +2339,31 @@ const ar: Record<string, string> = {
   "Enter the marks": "أدخل الدرجات",
   "This attempt has no question-by-question record":
     "لا يوجد سجل لكل سؤال في هذه المحاولة",
+  "About the book (Arabic)": "نبذة عن الكتاب (بالعربية)",
+  "About the book (English)": "نبذة عن الكتاب (بالإنجليزية)",
+  "Add a lesson": "إضافة درس",
+  "Book name (Arabic)": "اسم الكتاب (بالعربية)",
+  "Book name (English)": "اسم الكتاب (بالإنجليزية)",
+  Book: "الكتاب",
+  "Books in this volume": "الكتب في هذا المجلد",
+  "Delete this lesson?": "حذف هذا الدرس؟",
+  "Free preview: open for every visitor": "معاينة مجانية: متاح لكل زائر",
+  "Lesson file (interactive HTML)": "ملف الدرس (HTML تفاعلي)",
+  "Lesson title (Arabic)": "عنوان الدرس (بالعربية)",
+  "Lesson title (English)": "عنوان الدرس (بالإنجليزية)",
+  Lessons: "الدروس",
+  "No file yet": "لا يوجد ملف بعد",
+  "No lessons in this book yet.": "لا توجد دروس في هذا الكتاب بعد.",
+  "Open the books": "افتح الكتب",
+  Order: "الترتيب",
+  "Remove the last book": "حذف آخر كتاب",
+  "Series volume": "مجلد بسلسلة دروس",
+  "Volume with lessons": "مجلد بدروس",
+  "Short note (optional)": "ملاحظة قصيرة (اختياري)",
+  "Up to 4 MB. Lessons open in a protected reader.": "حتى 4 ميجابايت. تُفتح الدروس في قارئ محمي.",
+  "Coming soon": "قريبًا",
+  "A juz' with its books, each made of interactive lessons":
+    "جزء بكتبه، وكل كتاب مكوَّن من دروس تفاعلية",
 };
 
 export function translate(lang: Lang, text: string) {
