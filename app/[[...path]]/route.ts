@@ -392,7 +392,14 @@ function signupForm(lang: "en" | "ar", user: User | undefined, course: string) {
     '<input name="password" type="password" required minlength="12" autocomplete="new-password"/></label>' +
     '<p role="alert" id="signup-error" hidden></p><button class="btn">' +
     (ar ? "إنشاء الحساب" : "Create account") +
-    "</button><small>" +
+    "</button>" +
+    // Sign-up with Google makes a learner account in one step.
+    (process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN === "1"
+      ? '<a class="btn secondary google-signup" href="/api/auth/google">' +
+        (ar ? "أو سجّل بحساب Google (طالب)" : "Or sign up with Google (learner)") +
+        "</a>"
+      : "") +
+    "<small>" +
     (ar
       ? 'لديك حساب؟ <a href="/login">سجّل الدخول</a>. بإنشاء الحساب توافق على <a href="/ar/policies">السياسات والشروط</a>.'
       : 'Already have an account? <a href="/login">Sign in</a>. By creating an account you accept the <a href="/policies">policies and terms</a>.') +

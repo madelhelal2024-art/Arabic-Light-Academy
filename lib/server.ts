@@ -424,3 +424,92 @@ export function stopwatch() {
     header: () => parts.join(", "),
   };
 }
+
+// ——— Sign-in with Google (Supabase Auth's Google provider, PKCE) ———
+// The start step keeps what Supabase stores for the flow (its code verifier)
+// in a short-lived signed cookie; the return step puts it back to exchange
+// the code. An address that already has an account signs in to it (Supabase
+// links the Google identity to the same user); a new address becomes a
+// learner account. Staff accounts are never created this way.
+const oauthCookie = "ala_oauth";
+function oauthClient(store: Map<string, string>) {
+  return createClient(env.SUPABASE_URL!, env.SUPABASE_PUBLISHABLE_KEY!, {
+    auth: {
+      flowType: "pkce",
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: "ala",
+      storage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    },
+  });
+}
+export async function googleStart(origin: string, next: string) {
+  check(hosted && env.SUPABASE_PUBLISHABLE_KEY, "Google sign-in is not available here", 503);
+  const store = new Map<string, string>();
+  const { data, error } = await oauthClient(store).auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: origin + "/api/auth/google",
+      skipBrowserRedirect: true,
+      queryParams: { prompt: "select_account" },
+    },
+  });
+  check(!error && data?.url, "Google sign-in is not available now", 503);
+  const value = Buffer.from(
+    JSON.stringify({ store: [...store], next, until: Date.now() + 10 * 60000 }),
+  ).toString("base64url");
+  (await cookies()).set(oauthCookie, value + "." + sign("oauth:" + value), {
+    httpOnly: true,
+    secure: !local,
+    sameSite: "lax",
+    path: "/api/auth/google",
+    maxAge: 600,
+  });
+  return data.url as string;
+}
+export async function googleFinish(snapshot: Snapshot, code: string) {
+  const jar = await cookies();
+  const raw = jar.get(oauthCookie)?.value || "";
+  jar.delete({ name: oauthCookie, path: "/api/auth/google" });
+  const [value, mac] = raw.split(".");
+  const expired = "The Google sign-in took too long. Try again.";
+  check(value && mac && same(sign("oauth:" + value), mac), expired, 400);
+  const saved = JSON.parse(Buffer.from(value, "base64url").toString());
+  check(saved.until > Date.now(), expired, 400);
+  const store = new Map<string, string>(saved.store);
+  const { data, error } = await oauthClient(store).auth.exchangeCodeForSession(code);
+  check(!error && data.session && data.user, "Google sign-in failed. Try again.", 401);
+  const s = snapshot.state;
+  const email = (data.user.email || "").toLowerCase();
+  check(email && data.user.email_confirmed_at, "Your Google account has no confirmed email.", 401);
+  let u = s.users.find((x) => x.id === data.user.id);
+  // An account with this address made before the Google sign-in, under
+  // another Auth user, must sign in with its password and link Google there.
+  check(
+    u || !s.users.some((x) => x.email === email),
+    "This email already has an account. Sign in with your password.",
+    409,
+  );
+  if (!u) {
+    const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
+    const name = String(meta.full_name || meta.name || email.split("@")[0]).slice(0, 90);
+    u = { id: data.user.id, name, email, role: "student", enabled: true, epoch: 1 };
+    s.users.push(u);
+    await save(snapshot);
+  }
+  check(u.enabled, "Invalid credentials or inactive account", 401);
+  await writeSession({
+    id: u.id,
+    epoch: u.epoch,
+    until: Date.now() + sessionDays * 24 * 3600000,
+    jwt: data.session.access_token,
+    refresh: data.session.refresh_token,
+    expires: data.session.expires_at! * 1000,
+  });
+  return { role: u.role, next: saved.next as string };
+}

@@ -3281,6 +3281,20 @@ test("Learner courses: cards with progress, studying lessons, admin enrolment an
   void student;
 });
 
+test("Google sign-in: unavailable without setup, cancellations return to the login page", async ({
+  page,
+}) => {
+  await page.goto("/api/auth/google");
+  await expect(page).toHaveURL(/\/login\?error=/);
+  await expect(page.locator("form [role=alert]")).toContainText("Google sign-in is not available here");
+  await page.goto("/api/auth/google?error=access_denied&error_description=Cancelled%20by%20the%20user");
+  await expect(page.locator("form [role=alert]")).toContainText("Cancelled by the user");
+  // A return with a code but no sign-in started here is refused.
+  await page.goto("/api/auth/google?code=forged");
+  await expect(page).toHaveURL(/\/login\?error=/);
+  expect((await (await page.request.get("/api/academy")).json()).me ?? null).toBeFalsy();
+});
+
 test("Website help button: WhatsApp or the assistant", async ({ page }) => {
   await page.goto("/ar");
   await page.locator("#help-fab").click();
