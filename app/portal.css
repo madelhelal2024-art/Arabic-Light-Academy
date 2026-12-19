@@ -4695,3 +4695,6 @@ table.attempts td {
 .roster .roster-row { padding: 0.6rem 0; border-bottom: 1px solid var(--line, #e5e7eb); gap: 0.4rem; }
 .roster .attendance-choice { gap: 0.4rem; flex-wrap: wrap; }
 .roster .attendance-choice button { padding: 0.3rem 0.8rem; font-size: 0.85rem; }
+.by-teacher .teacher-block { padding: 0.8rem 0; border-top: 1px solid var(--line, #e5e7eb); }
+.by-teacher .teacher-block:first-of-type { border-top: 0; }
+.by-teacher .teacher-block h4 { margin: 0; }

@@ -2876,6 +2876,16 @@ test("Live classes: the teacher sets one link and messages learners; the learner
   await expect(learner.locator(".next-classes a")).toHaveCount(0);
 
   await page.reload();
+  await openPage(page, "Session statistics");
+  const block = page.locator(".by-teacher .teacher-block", {
+    hasText: "Link course",
+  });
+  await expect(block.locator("h4")).toHaveText(
+    info.users.find((u: any) => u.id === teacherId).name,
+  );
+  await expect(
+    block.locator("tr", { hasText: "Link course" }).locator("td").nth(1),
+  ).toHaveText("1");
   await openPage(page, "Teacher monitoring");
   await expect(
     page.locator(".monitor-card", { hasText: "Link course" }).first(),

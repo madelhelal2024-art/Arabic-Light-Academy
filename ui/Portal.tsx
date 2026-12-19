@@ -2673,6 +2673,7 @@ export default function Portal({
               <LiveSessions
                 rows={rows}
                 attendance={attendanceLog.rows}
+                users={users}
                 me={me}
                 busy={busy}
                 send={send}

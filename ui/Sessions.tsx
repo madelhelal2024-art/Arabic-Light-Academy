@@ -9,6 +9,8 @@ import {
   CalendarClock,
   CheckCircle2,
   Film,
+  Users,
+  UserRound,
 } from "lucide-react";
 import { tx } from "./i18n";
 import type { Row } from "../lib/domain";
@@ -44,12 +46,14 @@ const minutes = (r: Row) =>
 export function LiveSessions({
   rows,
   attendance,
+  users = [],
   me,
   busy,
   send,
 }: {
   rows: Row[];
   attendance: Row[];
+  users?: Person[];
   me: Person;
   busy: boolean;
   send: (p: any) => Promise<boolean>;
@@ -140,6 +144,14 @@ export function LiveSessions({
           </div>
         ))}
       </div>
+      {me.role === "admin" && (
+        <ByTeacher
+          rows={rows}
+          sessions={sessions}
+          attendance={attendance}
+          users={users}
+        />
+      )}
       <section className="panel stack">
         <h3>{tx("Sessions over the last six months")}</h3>
         <div
@@ -340,5 +352,111 @@ export function Recordings({ rows }: { rows: Row[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+// For the administration: each teacher, then their groups with the number
+// of learners and classes in each.
+function ByTeacher({
+  rows,
+  sessions,
+  attendance,
+  users,
+}: {
+  rows: Row[];
+  sessions: Row[];
+  attendance: Row[];
+  users: Person[];
+}) {
+  const now = Date.now();
+  const course = (id?: string) => rows.find((r) => r.id === id);
+  const teacherOf = (s: Row) => s.teacher || course(s.course)?.teacher || "";
+  const groups = new Map<string, Map<string, Row[]>>();
+  for (const s of sessions) {
+    const t = teacherOf(s);
+    if (!groups.has(t)) groups.set(t, new Map());
+    const g = groups.get(t)!;
+    g.set(s.course!, [...(g.get(s.course!) || []), s]);
+  }
+  const name = (id: string) =>
+    users.find((u) => u.id === id)?.name || tx("No teacher assigned");
+  const learners = (c: string) =>
+    rows.filter(
+      (e) => e.kind === "enrollment" && e.course === c && e.status === "Active",
+    ).length;
+  const teachers = [...groups.keys()].sort((a, b) =>
+    name(a).localeCompare(name(b)),
+  );
+  if (!teachers.length) return null;
+  return (
+    <section className="panel stack by-teacher">
+      <h3>
+        <UserRound /> {tx("By teacher")}
+      </h3>
+      {teachers.map((t) => {
+        const own = groups.get(t)!;
+        const list = [...own.values()].flat();
+        const ids = new Set(list.map((s) => s.id));
+        const marks = attendance.filter((a) => ids.has(a.ref!));
+        const present = marks.filter((a) => a.status === "Present").length;
+        const done = list.filter(
+          (s) => s.status === "Completed" || (s.status !== "Cancelled" && Date.parse(s.end!) <= now),
+        ).length;
+        const people = [...own.keys()].reduce((n, c) => n + learners(c), 0);
+        return (
+          <div className="teacher-block stack" key={t || "none"}>
+            <div className="row between">
+              <h4 dir="auto">{name(t)}</h4>
+              <div className="row">
+                <span className="tag">
+                  {own.size} {tx("groups")}
+                </span>
+                <span className="tag">
+                  <Users /> {people}
+                </span>
+                <span className="tag">
+                  {done} / {list.length} {tx("classes done")}
+                </span>
+                <span className="tag">
+                  {tx("Attendance rate")}:{" "}
+                  {marks.length
+                    ? Math.round((present * 100) / marks.length) + "%"
+                    : "—"}
+                </span>
+              </div>
+            </div>
+            <div className="table-scroll">
+              <table className="attempts">
+                <thead>
+                  <tr>
+                    <th>{tx("Group")}</th>
+                    <th>{tx("Learners")}</th>
+                    <th>{tx("Classes")}</th>
+                    <th>{tx("Next class")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...own.entries()].map(([c, ss]) => {
+                    const next = ss
+                      .filter(
+                        (s) => s.status !== "Cancelled" && Date.parse(s.end!) > now,
+                      )
+                      .sort((a, b) => a.start!.localeCompare(b.start!))[0];
+                    return (
+                      <tr key={c}>
+                        <td dir="auto">{course(c)?.title || "—"}</td>
+                        <td>{learners(c)}</td>
+                        <td>{ss.length}</td>
+                        <td>{next ? when(next.start) : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })}
+    </section>
   );
 }
