@@ -1190,6 +1190,8 @@ export default function Portal({
   const [studying, setStudying] = useState<{
     course: string;
     lesson?: string;
+    // Staff looking at the learner's view of a course.
+    preview?: boolean;
   } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // A parent with several children can focus on one of them.
@@ -1498,6 +1500,7 @@ export default function Portal({
       setCourseStatus(view && view !== "new" ? view : "");
       setPage(g ? (view == null ? label : "Courses") : "Dashboard");
       if (view === "new") build(null);
+      setStudying((x) => (x?.preview ? null : x));
       group(g?.[0] || "");
       toggle(false);
       dialog("");
@@ -2700,7 +2703,29 @@ export default function Portal({
             {page === "Class schedule" && student && (
               <StudentClasses rows={rows} />
             )}
-            {author && page === "Courses" && building !== undefined ? (
+            {studying?.preview &&
+            rows.some((r) => r.kind === "course" && r.id === studying.course) ? (
+              <CoursePlayer
+                key={"preview-" + studying.course}
+                course={rows.find((r) => r.kind === "course" && r.id === studying.course)!}
+                rows={rows}
+                me={me}
+                lessonId={studying.lesson}
+                busy={busy}
+                send={send}
+                preview
+                open={(lesson) => setStudying({ ...studying, lesson })}
+                back={() => {
+                  setStudying(null);
+                  if (innerWidth > 880) collapse(false);
+                }}
+                goTo={(label) => {
+                  setStudying(null);
+                  collapse(false);
+                  go(label);
+                }}
+              />
+            ) : author && page === "Courses" && building !== undefined ? (
               <CourseBuilder
                 key={(building?.id || "new") + (building?.updated || "")}
                 me={me.id}
@@ -2955,6 +2980,11 @@ export default function Portal({
                     }}
                     units={() => viewCourse({ mode: "units", id: c.id })}
                     announce={() => go("Announcements")}
+                    study={() => {
+                      setStudying({ course: c.id, preview: true });
+                      if (innerWidth > 880) collapse(true);
+                      window.scrollTo(0, 0);
+                    }}
                   />
                 );
               })()
@@ -2976,6 +3006,7 @@ export default function Portal({
                   lessonId={studying.lesson}
                   busy={busy}
                   send={send}
+                  take={(r) => show("submission", r)}
                   open={(lesson) => setStudying({ ...studying, lesson })}
                   back={() => {
                     setStudying(null);
@@ -3001,6 +3032,7 @@ export default function Portal({
                     )[page] || "All"
                   }
                   goTo={go}
+                  send={send}
                   rows={rows}
                   users={users}
                   me={me}
@@ -3012,6 +3044,11 @@ export default function Portal({
               )
             ) : page === "Courses" && staff ? (
               <CourseGallery
+                study={(r) => {
+                  setStudying({ course: r.id, preview: true });
+                  if (innerWidth > 880) collapse(true);
+                  window.scrollTo(0, 0);
+                }}
                 key={courseStatus}
                 initialStatus={courseStatus}
                 create={admin ? () => go("Create a new course") : undefined}

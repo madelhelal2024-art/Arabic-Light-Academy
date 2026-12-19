@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, ai } from "./api";
+import { FileView, PdfView } from "./PdfView";
+import { remotePdf } from "../lib/embed";
 import { useT, tx } from "./i18n";
 import {
   ArrowDown,
@@ -178,11 +180,12 @@ export function LessonBody({ l, locked }: { l: Lesson; locked?: boolean }) {
         )
       )}
       {l.file && l.mode === "HTML" && <HtmlLesson file={l.file} />}
-      {l.file && ["PDF", "Presentation"].includes(l.mode || "") && (
-        <iframe
-          className="pdf-frame"
-          src={"/api/files/" + l.file + (locked ? "#toolbar=0" : "")}
+      {l.file && ["PDF", "Presentation", "File"].includes(l.mode || "") && (
+        <FileView
+          file={l.file}
           title={l.title}
+          download={!locked}
+          print={l.mode === "File" || !locked}
         />
       )}
       {l.file && l.mode === "Audio" && (
@@ -202,40 +205,52 @@ export function LessonBody({ l, locked }: { l: Lesson; locked?: boolean }) {
         />
       )}
       <RichView html={l.rich} text={l.rich ? "" : l.body} />
+      {remotePdf(l.url) && (
+        <PdfView
+          src={"/api/files/remote?u=" + encodeURIComponent(l.url!)}
+          title={l.title}
+          download={!locked}
+          print={l.mode === "File" || !locked}
+        />
+      )}
       {l.url &&
         l.url.startsWith("https://") &&
         !frame &&
+        !remotePdf(l.url) &&
         l.mode !== "Video" &&
         l.mode !== "Audio" && (
           <a className="button" target="_blank" rel="noreferrer" href={l.url}>
             {l.mode === "Live" ? tx("Join live lesson") : tx("Open link")}
           </a>
         )}
-      {l.file && (l.mode === "File" || !locked) && l.mode !== "HTML" && (
-        <a
-          className="button"
-          href={"/api/files/" + l.file}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {l.mode === "File" ? tx("Download file") : tx("Open attachment")}
-        </a>
-      )}
-      {!!l.attachments?.length && (
-        <div className="row">
-          {l.attachments.map((f, i) => (
-            <a
-              key={f}
-              className="button"
-              href={"/api/files/" + f}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {tx("Attachment")} {i + 1}
-            </a>
-          ))}
-        </div>
-      )}
+      {l.file &&
+        !["PDF", "Presentation", "File", "HTML", "Audio"].includes(l.mode || "") && (
+          <FileView file={l.file} title={l.title} download={!locked} print />
+        )}
+      {!!l.attachments?.length && <Attachments files={l.attachments} download={!locked} />}
+    </div>
+  );
+}
+
+// Extra lesson files open one at a time in place.
+function Attachments({ files, download }: { files: string[]; download: boolean }) {
+  const [shown, show] = useState("");
+  return (
+    <div className="stack">
+      <div className="row">
+        {files.map((f, i) => (
+          <button
+            key={f}
+            type="button"
+            className={shown === f ? "primary" : "button"}
+            aria-expanded={shown === f}
+            onClick={() => show(shown === f ? "" : f)}
+          >
+            {tx("Attachment")} {i + 1}
+          </button>
+        ))}
+      </div>
+      {shown && <FileView key={shown} file={shown} title={tx("Attachment")} download={download} print />}
     </div>
   );
 }

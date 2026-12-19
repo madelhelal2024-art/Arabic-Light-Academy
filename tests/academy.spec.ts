@@ -3374,3 +3374,143 @@ test("Live-class plan: subscribe, pay at checkout, subscription opens", async ({
   expect(sub).toBeTruthy();
   await learner.close();
 });
+
+test("Study page: contents on the start side, worksheet in place, exam in the lesson, browsing and staff view", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const all = await (await page.request.get("/api/academy")).json();
+  const student = all.users.find((u: any) => u.role === "student").id;
+  const pdf =
+    "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
+  const up = await page.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    multipart: { file: { name: "worksheet.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) } },
+  });
+  const sheet = (await up.json()).fileId;
+  await act(page, {
+    action: "buildCourse",
+    title: "Layout course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    status: "Published",
+    noDownload: true,
+    units: [
+      {
+        title: "Layout unit",
+        lessons: [
+          { title: "Reading lesson", mode: "Text", status: "Published", body: "Read this" },
+          { title: "Worksheet lesson", mode: "File", status: "Published", file: sheet },
+          { title: "Exam lesson", mode: "Quiz", status: "Published", body: "The exam" },
+        ],
+      },
+    ],
+  });
+  for (const [title, amount] of [
+    ["Free catalogue course", 0],
+    ["Paid catalogue course", 20],
+  ] as const)
+    await act(page, {
+      action: "buildCourse",
+      title,
+      program: "Arabic Language",
+      mode: "Self-paced",
+      status: "Published",
+      amount,
+      units: [{ title: "Unit", lessons: [{ title: title + " lesson", mode: "Text", status: "Published", body: "x" }] }],
+    });
+  let data = await (await page.request.get("/api/academy")).json();
+  const course = data.rows.find((r: any) => r.kind === "course" && r.title === "Layout course");
+  const examLesson = data.rows.find((r: any) => r.kind === "lesson" && r.title === "Exam lesson");
+  await act(page, { action: "create", kind: "enrollment", course: course.id, student });
+  await act(page, {
+    action: "create",
+    kind: "quiz",
+    course: course.id,
+    lesson: examLesson.id,
+    title: "Layout exam",
+    body: "Answer",
+    questions: [{ type: "single", prompt: "Hello?", options: ["مرحبا", "شكرا"], correct: 0 }],
+  });
+
+  const learner = await browser.newPage({ baseURL: base });
+  await sign(learner, "student");
+  await learner.goto("/lms/student#Courses");
+  await learner.reload();
+  await learner
+    .locator(".learn-card", { hasText: "Layout course" })
+    .getByRole("button", { name: "Start the course" })
+    .click();
+  await expect(learner.locator(".study-head h1")).toHaveText("Reading lesson");
+  // Contents on the start side (left in English), the lesson beside it.
+  const panel = await learner.locator(".study-panel").boundingBox();
+  const main = await learner.locator(".study-main").boundingBox();
+  expect(panel!.x).toBeLessThan(main!.x);
+  // It folds to a slim bar and opens again.
+  await learner.locator(".study-panel-head button").click();
+  await expect(learner.locator(".study-panel")).toBeHidden();
+  await expect(learner.locator(".study-rail")).toBeVisible();
+  await learner.locator(".study-rail button").click();
+  await expect(learner.locator(".study-panel")).toBeVisible();
+  // The worksheet opens in place with Print, without Download (the course
+  // does not allow downloads).
+  await learner.locator(".study-lesson", { hasText: "Worksheet lesson" }).click();
+  await expect(learner.locator(".pdf-view canvas")).toBeVisible();
+  await expect(learner.locator(".pdf-view").getByRole("button", { name: "Print" })).toBeVisible();
+  await expect(learner.locator(".pdf-view").getByRole("link", { name: "Download" })).toHaveCount(0);
+  await learner.screenshot({ path: "test-results/study-worksheet.png" });
+  // The exam is taken from the lesson, and its result shows there.
+  await learner.locator(".study-lesson", { hasText: "Exam lesson" }).click();
+  const task = learner.locator(".task-card");
+  await expect(task).toContainText("Layout exam");
+  await task.getByRole("button", { name: "Start the exam" }).click();
+  const dialog = learner.getByRole("dialog");
+  await dialog.getByText("مرحبا").click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(task.locator(".task-result")).toContainText("100%");
+  await learner.screenshot({ path: "test-results/study-exam.png" });
+  // On a phone the contents are a drawer.
+  await learner.setViewportSize({ width: 390, height: 844 });
+  await expect(learner.locator(".study-panel")).toBeHidden();
+  await learner.locator(".study-top .contents-btn").click();
+  await expect(learner.locator(".study-panel")).toBeVisible();
+  await learner.waitForTimeout(400);
+  await learner.screenshot({ path: "test-results/study-phone-drawer.png" });
+  await learner.locator(".study-lesson", { hasText: "Reading lesson" }).click();
+  await expect(learner.locator(".study-panel")).toBeHidden();
+  await expect(learner.locator(".study-head h1")).toHaveText("Reading lesson");
+  await learner.setViewportSize({ width: 1280, height: 800 });
+  // Browsing courses stays in the dashboard: a free one starts at once, a
+  // paid one goes to the cart.
+  await learner.locator(".study-top").getByRole("button", { name: "My courses" }).click();
+  await learner.getByRole("button", { name: "Browse courses", exact: true }).first().click();
+  const paid = learner.locator(".cat-card", { hasText: "Paid catalogue course" });
+  await expect(paid).toContainText("$20");
+  await paid.getByRole("button", { name: "Add to cart" }).click();
+  await expect(paid.getByRole("button", { name: "Go to checkout" })).toBeVisible();
+  await expect(learner.locator(".cart-icon b")).toHaveText("1");
+  await learner.screenshot({ path: "test-results/browse.png" });
+  await learner
+    .locator(".cat-card", { hasText: "Free catalogue course" })
+    .getByRole("button", { name: "Start the course for free" })
+    .click();
+  await expect(learner.locator(".study-head h1")).toHaveText("Free catalogue course lesson");
+  await learner.locator("button.lang").click();
+  await learner.locator(".study-lesson", { hasText: "Free catalogue course lesson" }).click();
+  await learner.waitForTimeout(800);
+  await learner.screenshot({ path: "test-results/study-arabic.png" });
+  await learner.locator("button.lang").click();
+  // The catalogue carries no lessons of courses the learner is not in.
+  data = await (await learner.request.get("/api/academy")).json();
+  expect(data.rows.some((r: any) => r.kind === "lesson" && r.title === "Paid catalogue course lesson")).toBe(false);
+  await learner.close();
+  // Staff see the same study page as a preview, recording nothing.
+  await page.goto("/lms/admin#All%20courses");
+  await page.reload();
+  await page.locator(".course-card", { hasText: "Layout course" }).getByRole("button", { name: "Student view" }).click();
+  await expect(page.locator(".study-preview")).toBeVisible();
+  await expect(page.locator(".study-head h1")).toHaveText("Reading lesson");
+  await expect(page.getByRole("button", { name: "Mark complete and continue" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/staff-view.png" });
+});

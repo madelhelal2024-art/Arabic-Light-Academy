@@ -1168,6 +1168,22 @@ function SaveFirst({
   );
 }
 
+// Words of a title for matching: no diacritics, one form of alef, ya and ta
+// marbuta, lower case.
+function words(t: string) {
+  return new Set(
+    t
+      .normalize("NFKC")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length > 1 && !["the", "of", "and", "في", "من", "الى", "على"].includes(w)),
+  );
+}
+
 function QuizTab({
   lesson,
   course,
@@ -1186,12 +1202,42 @@ function QuizTab({
   linked: Row[];
 }) {
   const banks = rows.filter((r) => r.kind === "bank");
-  const [bank, setBank] = useState(banks[0]?.id || "");
+  // Banks ranked by how well their name matches this lesson and its course,
+  // so the likely bank is first among 150+.
+  const ranked = useMemo(() => {
+    const want = words(lesson.title + " " + (course?.title || ""));
+    const lw = words(lesson.title);
+    return banks
+      .map((b) => {
+        const bw = words(b.title);
+        let score = 0;
+        for (const w of bw) if (lw.has(w)) score += 3;
+          else if (want.has(w)) score += 1;
+        // The same number ("Unit 5", "الدرس 5") counts strongly.
+        const n = (lesson.title.match(/\d+/g) || []).filter((d) => b.title.match(new RegExp("(^|\\D)" + +d + "(\\D|$)")));
+        score += n.length * 2;
+        return { b, score };
+      })
+      .sort((x, y) => y.score - x.score);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [banks.length, lesson.title, course?.title]);
+  const suggested = ranked.filter((x) => x.score > 0).slice(0, 3).map((x) => x.b);
+  const first = suggested[0] || banks[0];
+  const [bank, setBank] = useState(first?.id || "");
+  const [find, setFind] = useState("");
   const [q, setQ] = useState("");
   // One bank is one exam: choosing a bank takes all of its questions.
   const [picked, pick] = useState<string[]>(() =>
-    (banks[0]?.bankItems || []).map((x) => x.id),
+    (first?.bankItems || []).map((x) => x.id),
   );
+  const choose = (id: string) => {
+    setBank(id);
+    pick((banks.find((b) => b.id === id)?.bankItems || []).map((x) => x.id));
+  };
+  const fw = words(find);
+  const listed = ranked
+    .map((x) => x.b)
+    .filter((b) => !fw.size || [...fw].every((w) => [...words(b.title)].some((t) => t.includes(w))) || b.id === bank);
   const [minutes, setMinutes] = useState("");
   const [pass, setPass] = useState("");
   const [reveal, setReveal] = useState(true);
@@ -1291,28 +1337,53 @@ function QuizTab({
         </p>
       ) : (
         <>
+          {!!suggested.length && (
+            <div className="bank-suggest">
+              <small>{tx("Suggested for this lesson")}</small>
+              <div className="row">
+                {suggested.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className={b.id === bank ? "primary" : "button"}
+                    onClick={() => choose(b.id)}
+                  >
+                    <bdi>{b.title}</bdi> ({b.bankItems?.length || 0})
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="columns">
             <label>
-              {tx("Question bank")}
-              <select
-                value={bank}
+              {tx("Find a bank")}
+              <input
+                dir="auto"
+                type="search"
+                value={find}
+                placeholder={tx("Type part of the bank's name")}
                 onChange={(e) => {
-                  setBank(e.target.value);
-                  pick(
-                    (
-                      banks.find((b) => b.id === e.target.value)?.bankItems ||
-                      []
-                    ).map((x) => x.id),
-                  );
+                  setFind(e.target.value);
+                  const w = words(e.target.value);
+                  const hit = ranked
+                    .map((x) => x.b)
+                    .find((b) => w.size && [...w].every((x) => [...words(b.title)].some((t) => t.includes(x))));
+                  if (hit) choose(hit.id);
                 }}
-              >
-                {banks.map((b) => (
+              />
+            </label>
+            <label>
+              {tx("Question bank")} ({listed.length}/{banks.length})
+              <select value={bank} onChange={(e) => choose(e.target.value)}>
+                {listed.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.title} ({b.bankItems?.length || 0})
                   </option>
                 ))}
               </select>
             </label>
+          </div>
+          <div className="columns">
             <label>
               {tx("Search questions")}
               <input

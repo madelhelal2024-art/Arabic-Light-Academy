@@ -29,6 +29,7 @@ import {
   LayoutGrid,
   List,
   Globe,
+  GraduationCap,
 } from "lucide-react";
 import { tx } from "./i18n";
 import { api } from "./api";
@@ -193,6 +194,7 @@ export function CourseDetails({
   edit,
   units,
   announce,
+  study,
 }: {
   course: Row;
   rows: Row[];
@@ -203,6 +205,7 @@ export function CourseDetails({
   edit: () => void;
   units: () => void;
   announce: () => void;
+  study?: () => void;
 }) {
   const [tab, setTab] = useState("Overview");
   const [menu, setMenu] = useState(false);
@@ -282,6 +285,11 @@ export function CourseDetails({
             <button type="button" className="ghost" onClick={units}>
               <Layers /> {tx("Manage content")}
             </button>
+            {study && (
+              <button type="button" className="ghost" onClick={study}>
+                <GraduationCap /> {tx("Student view")}
+              </button>
+            )}
             <div className="menu-wrap">
               <button
                 type="button"

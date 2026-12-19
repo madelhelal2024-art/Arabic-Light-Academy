@@ -34,6 +34,10 @@ import {
   Type,
   User as UserIcon,
   Zap,
+  Eye,
+  X,
+  ShoppingCart,
+  Layers,
 } from "lucide-react";
 import type { Row, User as FullUser } from "../lib/domain";
 type User = Omit<FullUser, "epoch">;
@@ -108,12 +112,245 @@ const FILTERS: [string, any][] = [
   ["Not started", CircleDashed],
 ];
 
+const money = (n: number, cur = "USD") => {
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency: cur, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+  } catch {
+    return cur + " " + n;
+  }
+};
+function priceNow(c: Row) {
+  const now = Date.now();
+  const sale =
+    c.salePrice != null &&
+    (!c.saleStart || Date.parse(c.saleStart) <= now) &&
+    (!c.saleEnd || Date.parse(c.saleEnd) > now);
+  return sale ? c.salePrice! : c.amount || 0;
+}
+function readCart(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem("ala-cart") || "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+const cartUrl = () => (document.documentElement.lang === "ar" || document.dir === "rtl" ? "/ar" : "") + "/library/cart";
+
+// Courses to join, inside the portal: free ones in one click, paid ones into
+// the same cart as the website, with the details in a window.
+function Catalogue({
+  list,
+  mine,
+  browse,
+  study,
+  send,
+  back,
+}: {
+  list: Row[];
+  mine: Row[];
+  browse: boolean;
+  study: (course: string, lesson?: string) => void;
+  send?: Send;
+  back: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [program, setProgram] = useState("");
+  const [cart, setCart] = useState<string[]>(() => readCart());
+  const [open, setOpen] = useState<Row | null>(null);
+  const [joining, setJoining] = useState("");
+  const programs = [...new Set(list.map((c) => c.program).filter(Boolean))] as string[];
+  const shown = list.filter(
+    (c) =>
+      (!program || c.program === program) &&
+      (!query || (c.title + " " + (c.titleAr || "") + " " + (c.summary || "")).toLowerCase().includes(query.toLowerCase())),
+  );
+  const add = (c: Row) => {
+    const next = [...readCart().filter((x) => x !== c.ref), c.ref!].slice(-20);
+    localStorage.setItem("ala-cart", JSON.stringify(next));
+    setCart(next);
+    // The top bar's cart count listens for focus.
+    window.dispatchEvent(new Event("focus"));
+  };
+  const join = async (c: Row) => {
+    if (!send) return;
+    setJoining(c.ref!);
+    const ok = await send({ action: "joinCourse", course: c.ref });
+    setJoining("");
+    if (ok) {
+      setOpen(null);
+      study(c.ref!);
+    }
+  };
+  const action = (c: Row) => {
+    const price = priceNow(c);
+    if (mine.some((m) => m.id === c.ref))
+      return (
+        <button type="button" className="primary" onClick={() => study(c.ref!)}>
+          <PlayCircle /> {tx("Continue learning")}
+        </button>
+      );
+    if (!price)
+      return (
+        <button type="button" className="primary" disabled={!!joining} onClick={() => join(c)}>
+          <PlayCircle /> {tx("Start the course for free")}
+        </button>
+      );
+    return cart.includes(c.ref!) ? (
+      <button type="button" className="primary" onClick={() => location.assign(cartUrl())}>
+        <ShoppingCart /> {tx("Go to checkout")}
+      </button>
+    ) : (
+      <button type="button" className="primary" onClick={() => add(c)}>
+        <ShoppingCart /> {tx("Add to cart")}
+      </button>
+    );
+  };
+  const priceTag = (c: Row) => {
+    const now = priceNow(c);
+    if (!now) return <b className="cat-price free">{tx("Free")}</b>;
+    return (
+      <b className="cat-price">
+        {money(now, c.currency)} {now < (c.amount || 0) && <s>{money(c.amount!, c.currency)}</s>}
+      </b>
+    );
+  };
+  return (
+    <div className="learn stack">
+      <div className="learn-bar">
+        <div className="learn-filters">
+          <button type="button" onClick={back}>
+            {document.dir === "rtl" ? <ChevronRight /> : <ChevronLeft />} {tx("My courses")}
+          </button>
+          <h3 className="cat-title">
+            <Sparkles /> {tx(browse ? "Courses you can join" : "Recommended for you")}
+          </h3>
+        </div>
+        <div className="learn-tools">
+          {programs.length > 1 && (
+            <select aria-label={tx("Category")} value={program} onChange={(e) => setProgram(e.target.value)}>
+              <option value="">{tx("All categories")}</option>
+              {programs.map((p) => (
+                <option key={p} value={p}>
+                  {tx(p)}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="search">
+            <Search />
+            <input placeholder={tx("Search courses")} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          {!!cart.length && (
+            <a className="button" href={cartUrl()}>
+              <ShoppingCart /> {tx("Cart")} ({cart.length})
+            </a>
+          )}
+        </div>
+      </div>
+      {shown.length ? (
+        <div className="learn-grid">
+          {shown.map((c) => (
+            <article className="learn-card cat-card" key={c.id}>
+              <button type="button" className="learn-cover" onClick={() => setOpen(c)} aria-label={tx("Course details")}>
+                {c.file ? <img src={cover(c.file)} alt="" loading="lazy" /> : <BookOpen />}
+                <span className="learn-state">{priceTag(c)}</span>
+              </button>
+              <div className="learn-body">
+                <div className="learn-meta">
+                  {c.program && (
+                    <span className="chip">
+                      <Folder /> {tx(c.program)}
+                    </span>
+                  )}
+                  {c.level && <span>{tx(c.level)}</span>}
+                </div>
+                <h3 dir="auto">{c.title}</h3>
+                {c.titleAr && c.titleAr !== c.title && <small dir="rtl">{c.titleAr}</small>}
+                <div className="learn-meta">
+                  <span>
+                    <Layers /> {c.units?.length || 0} {tx("units")}
+                  </span>
+                  <span>
+                    <FileText /> {c.lessonCount || 0} {tx("lessons")}
+                  </span>
+                  {!!c.minutes && (
+                    <span>
+                      <Clock /> {hours(c.minutes)}
+                    </span>
+                  )}
+                </div>
+                <div className="learn-actions">
+                  {action(c)}
+                  <button type="button" className="icon" title={tx("Course details")} aria-label={tx("Course details")} onClick={() => setOpen(c)}>
+                    <Info />
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="panel empty-state">
+          <BookOpen />
+          <p>{tx(list.length ? "No courses match this filter." : "You are enrolled in every course we offer now.")}</p>
+        </div>
+      )}
+      {open && (
+        <div className="overlay" onClick={() => setOpen(null)}>
+          <div className="dialog cat-dialog" role="dialog" aria-modal="true" aria-label={open.title} onClick={(e) => e.stopPropagation()}>
+            <div className="row between">
+              <h2 dir="auto">{open.title}</h2>
+              <button type="button" className="icon" aria-label={tx("Close")} onClick={() => setOpen(null)}>
+                <X />
+              </button>
+            </div>
+            {open.file && <img className="cat-hero" src={cover(open.file)} alt="" />}
+            <div className="learn-meta">
+              {open.program && <span className="chip">{tx(open.program)}</span>}
+              {open.level && <span>{tx(open.level)}</span>}
+              <span>
+                <FileText /> {open.lessonCount || 0} {tx("lessons")}
+              </span>
+              {!!open.minutes && (
+                <span>
+                  <Clock /> {hours(open.minutes)}
+                </span>
+              )}
+              {priceTag(open)}
+            </div>
+            {open.summary && (
+              <p dir="auto" className="cat-summary">
+                {open.summary}
+              </p>
+            )}
+            {!!open.units?.length && (
+              <>
+                <h4>{tx("Course content")}</h4>
+                <ol className="cat-units">
+                  {open.units.map((u, i) => (
+                    <li key={i} dir="auto">
+                      {u}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            <div className="row">{action(open)}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MyCourses({
   rows,
   users,
   me,
   study,
   goTo,
+  send,
   initial = "All",
 }: {
   rows: Row[];
@@ -121,6 +358,7 @@ export function MyCourses({
   me: User;
   study: (course: string, lesson?: string) => void;
   goTo: (page: string) => void;
+  send?: Send;
   initial?: string;
 }) {
   const [filter, setFilter] = useState(initial);
@@ -151,50 +389,24 @@ export function MyCourses({
       (!query || x.c.title.toLowerCase().includes(query.toLowerCase())),
   );
   const teacher = (id?: string) => users.find((u) => u.id === id)?.name || "";
-  // Courses of the same programmes the learner is not in yet.
+  // Courses the learner is not in yet (the catalogue entries the server
+  // adds), those of the same programmes first.
   const programs = new Set(mine.map((x) => x.c.program));
-  const suggested = rows
-    .filter(
-      (r) =>
-        r.kind === "course" &&
-        r.status === "Published" &&
-        !mine.some((x) => x.c.id === r.id) &&
-        (!programs.size || programs.has(r.program)),
-    )
+  const others = rows.filter((r) => r.kind === "catalog");
+  const suggested = others
+    .filter((r) => !programs.size || programs.has(r.program))
     .slice(0, filter === "Recommended" ? 12 : 3);
-  if (filter === "Recommended" || filter === "Browse") {
-    const list =
-      filter === "Browse"
-        ? rows.filter(
-            (r) => r.kind === "course" && r.status === "Published" && !mine.some((x) => x.c.id === r.id),
-          )
-        : suggested;
+  if (filter === "Recommended" || filter === "Browse")
     return (
-      <div className="learn stack">
-        <section className="learn-suggest">
-          <h3>
-            <Sparkles /> {tx(filter === "Browse" ? "Courses you can join" : "Recommended for you")}
-          </h3>
-          {list.length ? (
-            <div className="learn-suggest-grid">
-              {list.map((c) => (
-                <a key={c.id} href={"/courses/" + c.id} target="_blank" rel="noreferrer">
-                  {c.file ? <img src={cover(c.file)} alt="" loading="lazy" /> : <BookOpen />}
-                  <span dir="auto">{c.title}</span>
-                  {c.program && <small>{tx(c.program)}</small>}
-                </a>
-              ))}
-            </div>
-          ) : (
-            <p className="empty">{tx("You are enrolled in every course we offer now.")}</p>
-          )}
-          <a className="more" href="/library/courses" target="_blank" rel="noreferrer">
-            {tx("Open the full course catalogue")} →
-          </a>
-        </section>
-      </div>
+      <Catalogue
+        list={filter === "Browse" ? others : suggested}
+        mine={mine.map((x) => x.c)}
+        browse={filter === "Browse"}
+        study={study}
+        send={send}
+        back={() => setFilter("All")}
+      />
     );
-  }
   return (
     <div className="learn stack">
       <div className="learn-bar">
@@ -347,9 +559,9 @@ export function MyCourses({
               ? tx("No courses match this filter.")
               : tx("You are not enrolled in a course yet.")}
           </p>
-          <a className="button primary" href="/library/courses" target="_blank" rel="noreferrer">
+          <button type="button" className="primary" onClick={() => setFilter("Browse")}>
             {tx("Browse courses")}
-          </a>
+          </button>
         </div>
       )}
       {!!suggested.length && (
@@ -359,10 +571,10 @@ export function MyCourses({
           </h3>
           <div className="learn-suggest-grid">
             {suggested.map((c) => (
-              <a key={c.id} href={"/courses/" + c.id} target="_blank" rel="noreferrer">
+              <button key={c.id} type="button" onClick={() => setFilter("Recommended")}>
                 {c.file ? <img src={cover(c.file)} alt="" loading="lazy" /> : <BookOpen />}
                 <span dir="auto">{c.title}</span>
-              </a>
+              </button>
             ))}
           </div>
           <a className="more" href="/library/courses" target="_blank" rel="noreferrer">
@@ -376,7 +588,7 @@ export function MyCourses({
 
 // An embedded lesson (Canva, YouTube, Google, …): reload, full screen and
 // open in a new tab, with where it comes from.
-function Embedded({ src, title }: { src: string; title: string }) {
+function Embedded({ src, title, locked }: { src: string; title: string; locked?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [n, reload] = useState(0);
   let host = "";
@@ -407,11 +619,16 @@ function Embedded({ src, title }: { src: string; title: string }) {
           >
             <Maximize2 />
           </button>
-          <a className="button" href={src} target="_blank" rel="noreferrer">
-            <ExternalLink /> {tx("Open in a new tab")}
-          </a>
+          {!locked && (
+            <a className="button" href={src} target="_blank" rel="noreferrer">
+              <ExternalLink /> {tx("Open in a new tab")}
+            </a>
+          )}
         </div>
       </header>
+      {/* Covers Google Drive's "open in a new window" button when the
+          course does not allow downloads. */}
+      {locked && host === "drive.google.com" && <span className="embed-shield" aria-hidden />}
       <iframe
         key={n}
         src={src}
@@ -421,6 +638,90 @@ function Embedded({ src, title }: { src: string; title: string }) {
         sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
       />
     </div>
+  );
+}
+
+// The lesson's exam or assignment, taken right here: questions, time,
+// attempts and the latest result.
+function TaskCard({
+  row: q,
+  rows,
+  me,
+  preview,
+  take,
+  goTo,
+}: {
+  row: Row;
+  rows: Row[];
+  me: string;
+  preview: boolean;
+  take?: (row: Row) => void;
+  goTo: (page: string) => void;
+}) {
+  const quiz = q.kind === "quiz";
+  const mine = rows
+    .filter((x) => x.kind === "submission" && x.ref === q.id && x.student === me)
+    .sort((a, b) => b.created.localeCompare(a.created));
+  const limit = quiz ? (q.maxAttempts ?? 1) : 1;
+  const left = limit === 0 ? Infinity : Math.max(0, limit - mine.length);
+  const last = mine[0];
+  const closed = !!q.end && Date.parse(q.end) < Date.now();
+  const notYet = !!q.start && Date.parse(q.start) > Date.now();
+  return (
+    <section className="task-card">
+      <span className="ic">{quiz ? <HelpCircle /> : <ClipboardList />}</span>
+      <div className="stack">
+        <small className="section-label">{tx(quiz ? "Exam" : "Assignment")}</small>
+        <b dir="auto">{q.title}</b>
+        <div className="study-tags">
+          {quiz && !!q.questions?.length && (
+            <span>
+              {q.questions.length} {tx("questions")}
+            </span>
+          )}
+          {!!q.minutes && (
+            <span>
+              <Clock /> {q.minutes} {tx("min")}
+            </span>
+          )}
+          {quiz && (
+            <span>
+              {tx("Attempts")}: {mine.length}/{limit === 0 ? "∞" : limit}
+            </span>
+          )}
+          {q.pass != null && (
+            <span>
+              {tx("Pass mark")}: {q.pass}%
+            </span>
+          )}
+        </div>
+        {last && (
+          <p className={"task-result" + (/Not passed/.test(last.level || "") ? " fail" : "")}>
+            <CheckCircle2 /> {tx(last.status)}
+            {last.score != null ? " · " + last.score + "%" : ""}
+            {last.level ? " · " + last.level : ""}
+          </p>
+        )}
+      </div>
+      <div className="task-go">
+        {preview ? (
+          <small className="muted">{tx("Learners take it here.")}</small>
+        ) : closed ? (
+          <small className="muted">{tx("Due date passed")}</small>
+        ) : notYet ? (
+          <small className="muted">{tx("Not open yet")}</small>
+        ) : left > 0 && take ? (
+          <button type="button" className="primary" onClick={() => take(q)}>
+            {quiz ? <HelpCircle /> : <ClipboardList />}{" "}
+            {tx(!quiz ? "Submit answer" : mine.length ? "Retake the quiz" : "Start the exam")}
+          </button>
+        ) : last ? (
+          <button type="button" onClick={() => goTo(quiz ? "Quizzes" : "Assignments")}>
+            {tx("See my results")}
+          </button>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -434,7 +735,11 @@ export function CoursePlayer({
   open,
   back,
   goTo,
+  take,
+  preview = false,
 }: {
+  // Opens the quiz or assignment form over the lesson.
+  take?: (row: Row) => void;
   course: Row;
   rows: Row[];
   me: User;
@@ -444,6 +749,8 @@ export function CoursePlayer({
   open: (lesson: string) => void;
   back: () => void;
   goTo: (page: string) => void;
+  // Staff see the learner's view: nothing is locked and nothing is recorded.
+  preview?: boolean;
 }) {
   const p = courseProgress(c, rows, me.id);
   const l: Lesson | undefined =
@@ -455,7 +762,28 @@ export function CoursePlayer({
   const next = at >= 0 && at < p.lessons.length - 1 ? p.lessons[at + 1] : undefined;
   const unitOf = (x: Lesson) => p.units.findIndex((u) => u.lessons.includes(x));
   const [openUnits, setOpen] = useState<Set<number>>(() => new Set([l ? unitOf(l) : 0]));
-  const [panel, showPanel] = useState(true);
+  // Desktop: the contents panel on the start side folds to a slim bar (kept
+  // between visits). Phone: it is a drawer over the lesson.
+  const [panel, showPanel] = useState(() => {
+    try {
+      return localStorage.getItem("ala-study-panel") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const [drawer, setDrawer] = useState(false);
+  const phone = () => typeof matchMedia === "function" && matchMedia("(max-width: 900px)").matches;
+  const fold = (show: boolean) => {
+    showPanel(show);
+    try {
+      localStorage.setItem("ala-study-panel", show ? "1" : "0");
+    } catch {}
+  };
+  const toggleContents = () => (phone() ? setDrawer(!drawer) : fold(!panel));
+  const pick = (id: string) => {
+    open(id);
+    setDrawer(false);
+  };
   useEffect(() => {
     if (l) setOpen((s) => new Set([...s, unitOf(l)]));
     document.querySelector(".study-main")?.scrollTo?.(0, 0);
@@ -463,102 +791,27 @@ export function CoursePlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [l?.id]);
   const isDone = !!l?.id && p.done.has(l.id);
+  const locked = !!l?.locked && !preview;
   const frame = l?.url && l.mode !== "Audio" ? embedUrl(l.url) : "";
   const quiz = l && rows.find((r) => r.kind === "quiz" && r.ref === l.id);
   const task = l && rows.find((r) => r.kind === "assignment" && r.ref === l.id);
   return (
-    <div className={"study" + (panel ? "" : " no-panel")}>
-      <main className="study-main">
-        <div className="study-top">
-          <button type="button" className="button" onClick={back}>
-            {document.dir === "rtl" ? <ChevronRight /> : <ChevronLeft />} {tx("My courses")}
-          </button>
-          <button type="button" className="button" onClick={() => showPanel(!panel)}>
-            <ClipboardList /> {tx(panel ? "Hide course content" : "Show course content")}
-          </button>
-        </div>
-        {l ? (
-          <>
-            <header className="study-head">
-              <h1 dir="auto">{l.title}</h1>
-              <div className="study-tags">
-                <span className="chip">
-                  <KindIcon mode={l.mode} /> {tx(l.mode === "Text" ? "Text" : l.mode || "Text")}
-                </span>
-                {!!l.minutes && (
-                  <span>
-                    <Clock /> {l.minutes} {tx("min")}
-                  </span>
-                )}
-                {isDone && (
-                  <span className="done">
-                    <CheckCircle2 /> {tx("Completed")}
-                  </span>
-                )}
-              </div>
-            </header>
-            <div className="study-body">
-              {l.locked ? (
-                <div className="notice">
-                  <Lock /> {tx("This lesson opens on")}{" "}
-                  {l.opens ? new Date(l.opens).toLocaleDateString("en-GB") : ""}
-                </div>
-              ) : (
-                <>
-                  {frame && <Embedded src={frame} title={l.title} />}
-                  <LessonBody l={frame ? { ...l, url: "" } : l} locked={c.noDownload} />
-                  {quiz && (
-                    <button type="button" className="primary" onClick={() => goTo("Quizzes")}>
-                      <HelpCircle /> {tx("Go to the quiz")}
-                    </button>
-                  )}
-                  {task && (
-                    <button type="button" className="primary" onClick={() => goTo("Assignments")}>
-                      <ClipboardList /> {tx("Go to the assignment")}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-            <footer className="study-foot">
-              <button
-                type="button"
-                disabled={!prev}
-                onClick={() => prev?.id && open(prev.id)}
-              >
-                {document.dir === "rtl" ? <ChevronRight /> : <ChevronLeft />} {tx("Previous")}
-              </button>
-              {!l.locked && l.id && (
-                <button
-                  type="button"
-                  className={isDone ? "done-btn" : "primary"}
-                  disabled={busy}
-                  onClick={async () => {
-                    const ok = await send({ action: "lessonDone", id: l.id, done: !isDone });
-                    if (ok && !isDone && next?.id && !next.locked) open(next.id);
-                  }}
-                >
-                  <Check /> {tx(isDone ? "Completed · undo" : "Mark complete and continue")}
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={!next}
-                onClick={() => next?.id && open(next.id)}
-              >
-                {tx("Next")} {document.dir === "rtl" ? <ChevronLeft /> : <ChevronRight />}
-              </button>
-            </footer>
-          </>
-        ) : (
-          <div className="panel empty-state">
-            <BookOpen />
-            <p>{tx("This course has no lessons yet.")}</p>
+    <div className={"study" + (panel ? "" : " no-panel") + (drawer ? " drawer-open" : "") + (preview ? " preview" : "")}>
+      <aside className="study-panel" aria-label={tx("Course content")}>
+          <div className="study-panel-head">
+            <b>
+              <ClipboardList /> {tx("Course content")}
+            </b>
+            <button
+              type="button"
+              className="icon"
+              title={tx("Hide course content")}
+              aria-label={tx("Hide course content")}
+              onClick={() => (phone() ? setDrawer(false) : fold(false))}
+            >
+              {phone() ? <X /> : document.dir === "rtl" ? <ChevronRight /> : <ChevronLeft />}
+            </button>
           </div>
-        )}
-      </main>
-      {panel && (
-        <aside className="study-panel" aria-label={tx("Course content")}>
           <div className="study-course">
             <b dir="auto">{c.title}</b>
             <div className="row between">
@@ -606,7 +859,7 @@ export function CoursePlayer({
                             type="button"
                             className={"study-lesson" + (here ? " here" : "") + (fin ? " fin" : "")}
                             aria-current={here ? "page" : undefined}
-                            onClick={() => x.id && open(x.id)}
+                            onClick={() => x.id && pick(x.id)}
                           >
                             <span className="ic">
                               {fin ? <Check /> : x.locked ? <Lock /> : <KindIcon mode={x.mode} />}
@@ -629,7 +882,112 @@ export function CoursePlayer({
             );
           })}
         </aside>
+      {!panel && (
+        <nav className="study-rail" aria-label={tx("Course content")}>
+          <button
+            type="button"
+            className="icon"
+            title={tx("Show course content")}
+            aria-label={tx("Show course content")}
+            onClick={() => fold(true)}
+          >
+            {document.dir === "rtl" ? <ChevronLeft /> : <ChevronRight />}
+          </button>
+          <span className="rail-label">{tx("Course content")}</span>
+          <small>{p.pct}%</small>
+        </nav>
       )}
+      {drawer && <div className="study-backdrop" onClick={() => setDrawer(false)} />}
+      <main className="study-main">
+        <div className="study-top">
+          <button type="button" className="button" onClick={back}>
+            {document.dir === "rtl" ? <ChevronRight /> : <ChevronLeft />} {tx(preview ? "Back" : "My courses")}
+          </button>
+          <button type="button" className="button contents-btn" onClick={toggleContents}>
+            <ClipboardList /> {tx("Course content")}
+          </button>
+        </div>
+        {preview && (
+          <div className="notice study-preview">
+            <Eye /> {tx("Student view: this is what learners see. Nothing you open here is recorded.")}
+          </div>
+        )}
+        {l ? (
+          <>
+            <header className="study-head">
+              <h1 dir="auto">{l.title}</h1>
+              <div className="study-tags">
+                <span className="chip">
+                  <KindIcon mode={l.mode} /> {tx(l.mode === "Text" ? "Text" : l.mode || "Text")}
+                </span>
+                {!!l.minutes && (
+                  <span>
+                    <Clock /> {l.minutes} {tx("min")}
+                  </span>
+                )}
+                {isDone && (
+                  <span className="done">
+                    <CheckCircle2 /> {tx("Completed")}
+                  </span>
+                )}
+              </div>
+            </header>
+            <div className="study-body">
+              {locked ? (
+                <div className="notice">
+                  <Lock /> {tx("This lesson opens on")}{" "}
+                  {l.opens ? new Date(l.opens).toLocaleDateString("en-GB") : ""}
+                </div>
+              ) : (
+                <>
+                  {frame && <Embedded src={frame} title={l.title} locked={c.noDownload} />}
+                  <LessonBody l={frame ? { ...l, url: "" } : l} locked={c.noDownload} />
+                  {quiz && (
+                    <TaskCard row={quiz} rows={rows} me={me.id} preview={preview} take={take} goTo={goTo} />
+                  )}
+                  {task && (
+                    <TaskCard row={task} rows={rows} me={me.id} preview={preview} take={take} goTo={goTo} />
+                  )}
+                </>
+              )}
+            </div>
+            <footer className="study-foot">
+              <button
+                type="button"
+                disabled={!prev}
+                onClick={() => prev?.id && open(prev.id)}
+              >
+                {document.dir === "rtl" ? <ChevronRight /> : <ChevronLeft />} {tx("Previous")}
+              </button>
+              {!locked && !preview && l.id && (
+                <button
+                  type="button"
+                  className={isDone ? "done-btn" : "primary"}
+                  disabled={busy}
+                  onClick={async () => {
+                    const ok = await send({ action: "lessonDone", id: l.id, done: !isDone });
+                    if (ok && !isDone && next?.id && !next.locked) open(next.id);
+                  }}
+                >
+                  <Check /> {tx(isDone ? "Completed · undo" : "Mark complete and continue")}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!next}
+                onClick={() => next?.id && open(next.id)}
+              >
+                {tx("Next")} {document.dir === "rtl" ? <ChevronLeft /> : <ChevronRight />}
+              </button>
+            </footer>
+          </>
+        ) : (
+          <div className="panel empty-state">
+            <BookOpen />
+            <p>{tx("This course has no lessons yet.")}</p>
+          </div>
+        )}
+      </main>
     </div>
   );
 }

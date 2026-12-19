@@ -4762,8 +4762,21 @@ table.attempts td {
 .empty-state > svg { width: 40px; height: 40px; color: #c9a58b; }
 
 /* Studying a course: the lesson, with the course's units beside it. */
-.study { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
-.study.no-panel { grid-template-columns: minmax(0, 1fr); }
+/* Study page: contents on the start side (left in English, right in Arabic),
+   the lesson beside it; the panel folds to a slim bar, and is a drawer on phones. */
+.study { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; align-items: start; }
+.study.no-panel { grid-template-columns: 52px minmax(0, 1fr); }
+.study.no-panel .study-panel { display: none; }
+.study-panel-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 10px 16px; background: #fff; border-bottom: 1px solid var(--border); }
+[dir="rtl"] .study-panel-head { padding: 10px 16px 10px 10px; }
+.study-panel-head b { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.study-panel-head svg { width: 17px; height: 17px; }
+.study-rail { position: sticky; top: 16px; display: grid; justify-items: center; gap: 12px; padding: 10px 0 14px; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
+.study-rail .rail-label { writing-mode: vertical-rl; font-weight: 700; font-size: 13px; color: #3a4656; letter-spacing: .02em; }
+.study-rail small { color: #9d4017; font-weight: 700; font-size: 11px; }
+.study .contents-btn { display: none; }
+.study-preview { background: #eef4ff !important; color: #24427a; }
+.study-backdrop { display: none; }
 .study-main { min-width: 0; display: grid; gap: 16px; }
 .study-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .study-head { padding-bottom: 14px; border-bottom: 1px solid var(--border); }
@@ -4809,9 +4822,18 @@ table.attempts td {
 .study-lesson.fin .ic { background: #e3f6ec; color: #14915f; }
 .study-lesson.here { background: #fbf1e9; color: #9d4017; border-inline-start-color: #c56e32; }
 .study-lesson.here .ic { background: #f6e0cf; color: #9d4017; }
-@media (max-width: 1100px) {
-  .study { grid-template-columns: 1fr; }
-  .study-panel { position: static; max-height: none; order: -1; }
+@media (max-width: 1180px) and (min-width: 901px) {
+  .study { grid-template-columns: 290px minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 900px) {
+  .study, .study.no-panel { grid-template-columns: minmax(0, 1fr); }
+  .study-rail { display: none; }
+  .study .contents-btn { display: inline-flex; }
+  .study-top { position: sticky; top: 0; z-index: 5; background: var(--bg, #f7f5f2); padding: 6px 0; }
+  .study .study-panel, .study.no-panel .study-panel { display: block; position: fixed; z-index: 60; top: 0; bottom: 0; inset-inline-start: 0; width: min(86vw, 360px); max-height: none; border-radius: 0; transform: translateX(-105%); transition: transform .25s ease; visibility: hidden; }
+  [dir="rtl"] .study .study-panel { transform: translateX(105%); }
+  .study.drawer-open .study-panel, [dir="rtl"] .study.drawer-open .study-panel { transform: none; visibility: visible; }
+  .study-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(20, 26, 36, .45); }
 }
 .enrol-box { gap: 10px; }
 .enrol-list { display: grid; gap: 4px; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 6px; }
@@ -4858,3 +4880,51 @@ table.attempts td {
 .course-hero .menu-list button { color: var(--ink); }
 .course-hero .menu-list button.danger { color: #c0392b; }
 .course-hero .menu-list a:not(.button):not(.btn) { text-decoration: none; }
+
+/* PDFs and worksheets drawn inside the lesson. */
+.pdf-view { background: #fff; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.pdf-view > header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--border); background: #fafafa; }
+.pdf-view > header b { flex: 1; min-width: 140px; font-size: 14px; }
+.pdf-view > header small { color: var(--muted); }
+.pdf-view > header .row { gap: 6px; flex-wrap: wrap; }
+.pdf-view > header svg { width: 16px; height: 16px; }
+.pdf-pages { max-height: 78vh; overflow: auto; display: grid; justify-items: center; gap: 10px; padding: 12px; background: #eef0f3; }
+.pdf-view:fullscreen .pdf-pages { max-height: calc(100vh - 56px); }
+.pdf-pages canvas { max-width: none; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.pdf-pages .muted { display: flex; align-items: center; gap: 8px; }
+.pdf-view .file-image { display: block; max-width: 100%; margin: 0 auto; }
+.pdf-view .spin, .pdf-pages .spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.embed-card { position: relative; }
+.embed-shield { position: absolute; z-index: 2; right: 0; width: 72px; height: 64px; margin-top: 0; background: transparent; }
+
+/* A lesson's exam or assignment, taken inside the study page. */
+.task-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 16px 18px; background: linear-gradient(135deg, #fff, #fdf6f0); border: 1px solid #f0dccb; border-radius: 16px; }
+.task-card > .ic { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; background: #f6e0cf; color: #9d4017; }
+.task-card > .ic svg { width: 22px; height: 22px; }
+.task-card .stack { gap: 4px; }
+.task-card b { font-size: 16px; }
+.task-result { margin: 4px 0 0; display: inline-flex; align-items: center; gap: 6px; color: #1f7a3d; font-weight: 600; font-size: 13px; }
+.task-result.fail { color: #b3261e; }
+.task-result svg { width: 15px; height: 15px; }
+@media (max-width: 640px) {
+  .task-card { grid-template-columns: auto minmax(0, 1fr); }
+  .task-go { grid-column: 1 / -1; }
+  .task-go button { width: 100%; justify-content: center; }
+}
+.bank-suggest { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: #f3f8f7; border: 1px solid #d5e8e4; }
+.bank-suggest small { color: #2b6b62; font-weight: 700; }
+.bank-suggest .row { flex-wrap: wrap; gap: 6px; }
+.learn-suggest-grid button { display: grid; gap: 8px; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; font-size: 13px; text-align: start; cursor: pointer; }
+/* Course catalogue inside the portal. */
+.cat-title { display: inline-flex; align-items: center; gap: 8px; margin: 0 6px; font-size: 16px; }
+.cat-title svg { color: #c56e32; }
+.cat-price { font-size: 13px; color: #9d4017; }
+.cat-price.free { color: #1f7a3d; }
+.cat-price s { color: var(--muted); font-weight: 400; margin-inline-start: 4px; }
+.cat-card .learn-state { background: #fff; }
+.cat-card small[dir="rtl"] { color: var(--muted); }
+.cat-dialog { max-width: 640px; display: grid; gap: 12px; }
+.cat-hero { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; }
+.cat-summary { margin: 0; line-height: 1.7; white-space: pre-line; }
+.cat-units { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }

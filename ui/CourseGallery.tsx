@@ -13,6 +13,7 @@ import {
   Pencil,
   FileText,
   CircleCheck,
+  GraduationCap,
 } from "lucide-react";
 import { programs, type Row } from "../lib/domain";
 
@@ -46,6 +47,7 @@ export function CourseCard({
   minutes,
   open,
   edit,
+  study,
 }: {
   course: Row;
   lessons: number;
@@ -54,6 +56,7 @@ export function CourseCard({
   minutes?: number;
   open?: () => void;
   edit?: () => void;
+  study?: () => void;
 }) {
   return (
     <article className="course-card">
@@ -108,6 +111,11 @@ export function CourseCard({
                 <Eye /> {tx("View details")}
               </button>
             )}
+            {study && lessons > 0 && (
+              <button type="button" onClick={study}>
+                <GraduationCap /> {tx("Student view")}
+              </button>
+            )}
             {edit && (
               <button type="button" className="primary" onClick={edit}>
                 <Pencil /> {tx("Build")}
@@ -128,7 +136,9 @@ export default function CourseGallery({
   edit,
   initialStatus = "",
   create,
+  study,
 }: {
+  study?: (c: Row) => void;
   initialStatus?: string;
   create?: () => void;
   rows: Row[];
@@ -312,6 +322,7 @@ export default function CourseGallery({
                   minutes={lessons.reduce((n, l) => n + (l.minutes || 0), 0)}
                   open={() => open(c)}
                   edit={canEdit(c) ? () => edit(c) : undefined}
+                  study={study ? () => study(c) : undefined}
                 />
               );
             })}

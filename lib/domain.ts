@@ -30,6 +30,8 @@ export type Row = {
   teacher?: string;
   course?: string;
   ref?: string;
+  // A catalogue entry's number of lessons.
+  lessonCount?: number;
   // A quiz built from a question bank keeps the bank it came from.
   bank?: string;
   // Bundles and learning paths: banner image, sales cap.
@@ -511,10 +513,43 @@ export const pagedKinds = [
   "assignment",
   "attendance",
 ];
+// Published courses a learner is not in, as the public catalogue shows them
+// (no lessons or content), so they can browse and join inside the portal.
+export function catalog(s: State, u: User): Row[] {
+  return s.rows
+    .filter((c) => c.kind === "course" && c.status === "Published" && !active(s, u, c.id))
+    .map((c) => {
+      const lessons = courseLessons(s, c.id);
+      return {
+        id: "cat-" + c.id,
+        kind: "catalog",
+        ref: c.id,
+        title: c.title,
+        titleAr: c.titleAr,
+        status: c.status,
+        created: c.created,
+        updated: c.updated,
+        author: "",
+        summary: c.summary,
+        file: c.file,
+        program: c.program,
+        level: c.level,
+        amount: c.amount,
+        salePrice: c.salePrice,
+        saleStart: c.saleStart,
+        saleEnd: c.saleEnd,
+        currency: c.currency,
+        units: (c.units || []).filter((_, i) => !c.unitHidden?.[i]),
+        lessonCount: lessons.length,
+        minutes: lessons.reduce((n, l) => n + (l.minutes || 0), 0),
+      } as Row;
+    });
+}
 // Administrator view without the paged kinds. Quizzes carry `answered` so
 // the portal still knows which ones can no longer be edited.
 export function compactView(s: State, u: User) {
   const v = view(s, u);
+  if (u.role === "student") return { ...v, rows: [...v.rows, ...catalog(s, u)] };
   if (u.role !== "admin") return v;
   const answered = new Set(
     s.rows.filter((r) => r.kind === "submission").map((r) => r.ref),

@@ -65,3 +65,19 @@ export function embedUrl(url?: string) {
   }
   return "";
 }
+
+// PDFs on the original site, which lessons imported from it still link to;
+// /api/files/remote serves them so they open inside the lesson.
+export function remotePdf(url?: string) {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname === "arabiclightacademy.com" || u.hostname === "www.arabiclightacademy.com") &&
+      /\.pdf$/i.test(u.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
