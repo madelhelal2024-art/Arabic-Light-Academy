@@ -1179,8 +1179,12 @@ abbr[title] { text-decoration: none; border: 0; cursor: pointer; }
   .ala-audience .ala-card > img { height: 190px; }
 }
 
-/* End-of-page call to action in Arabic: the picture meets the right edge and
-   the space sits by the button, as it does in English. */
+/* Call-to-action banners in Arabic: the picture meets the right edge and the
+   space sits by the button, as it does in English. */
 @media (min-width: 951px) {
   html[dir="rtl"] .course-cta { padding: 0 0 0 24px; }
+}
+@media (min-width: 901px) {
+  html[dir="rtl"] .ref-cta { padding: 0 0 0 20px; }
+  html[dir="rtl"] .v7-cta { padding: 0 0 0 24px; }
 }
