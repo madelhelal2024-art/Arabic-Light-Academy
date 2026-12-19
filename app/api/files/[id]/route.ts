@@ -45,7 +45,10 @@ export async function GET(
         "Content-Type": file.mode!,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": "inline",
+        // Office documents download; everything else opens in the browser.
+        "Content-Disposition": file.mode!.startsWith("application/vnd.")
+          ? "attachment; filename*=UTF-8''" + encodeURIComponent(file.title)
+          : "inline",
         "Content-Security-Policy":
           file.mode === "text/html"
             ? // Lessons run scripts and may load libraries, fonts and media

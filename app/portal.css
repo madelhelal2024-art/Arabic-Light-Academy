@@ -4699,3 +4699,12 @@ table.attempts td {
 .by-teacher .teacher-block:first-of-type { border-top: 0; }
 .by-teacher .teacher-block h4 { margin: 0; }
 .by-teacher .teacher-block h4 { text-transform: none; letter-spacing: 0; font-size: 1.05rem; }
+.storage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.8rem; }
+.storage-folder { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; padding: 1rem; border-radius: 14px; background: #fff; border: 1px solid var(--line, #e5e7eb); text-align: start; cursor: pointer; }
+.storage-folder:hover { border-color: var(--accent, #b0602c); box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.storage-folder svg { width: 34px; height: 34px; color: var(--accent, #b0602c); }
+.storage-folder small { color: var(--muted, #6b7280); }
+.storage-crumbs { gap: 0.2rem; flex-wrap: wrap; }
+.storage-crumbs .crumb-sep { width: 16px; opacity: .5; }
+[dir="ltr"] .storage-crumbs .crumb-sep { transform: scaleX(-1); }
+.storage-table td svg { width: 16px; vertical-align: -3px; }

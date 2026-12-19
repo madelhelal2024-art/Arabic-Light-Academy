@@ -2957,6 +2957,46 @@ test("Class details: the teacher sees the learners, messages them and takes atte
   await teacher.close();
 });
 
+test("File storage: admin and teacher folders, each teacher in their own folder", async ({
+  page,
+  browser,
+}) => {
+  const pdf = (name: string) => ({
+    name,
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+  });
+  await sign(page, "admin");
+  await openPage(page, "File storage");
+  await page.locator(".storage-folder", { hasText: "Administration" }).click();
+  await page.getByLabel("Upload files").setInputFiles(pdf("admin-plan.pdf"));
+  await expect(page.locator(".storage-table")).toContainText("admin-plan.pdf");
+
+  const teacher = await browser.newPage();
+  await sign(teacher, "teacher");
+  await openPage(teacher, "File storage");
+  await teacher.getByLabel("Upload files").setInputFiles(pdf("teacher-notes.pdf"));
+  const mine = teacher.locator(".storage-table");
+  await expect(mine).toContainText("teacher-notes.pdf");
+  await expect(mine).not.toContainText("admin-plan.pdf");
+
+  const info = await (await page.request.get("/api/academy")).json();
+  const tName = info.users.find((u: any) => u.role === "teacher").name;
+  await page.reload();
+  await openPage(page, "File storage");
+  await page.locator(".storage-folder", { hasText: "Teachers" }).click();
+  await page.locator(".storage-folder", { hasText: tName }).click();
+  await expect(page.locator(".storage-table")).toContainText("teacher-notes.pdf");
+
+  teacher.once("dialog", (d) => d.accept());
+  await teacher
+    .locator("tr", { hasText: "teacher-notes.pdf" })
+    .getByRole("button", { name: /Delete/ })
+    .click();
+  await expect(teacher.getByText("This folder is empty")).toBeVisible();
+  await teacher.close();
+});
+
 test("Website help button: WhatsApp or the assistant", async ({ page }) => {
   await page.goto("/ar");
   await page.locator("#help-fab").click();

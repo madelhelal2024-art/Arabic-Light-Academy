@@ -73,6 +73,8 @@ export type Row = {
   score?: number;
   file?: string;
   mode?: string;
+  // Bytes of an uploaded file.
+  size?: number;
   level?: string;
   email?: string;
   country?: string;
@@ -648,6 +650,8 @@ export function view(s: State, u: User) {
       if (r.kind === "tally")
         return r.ref === u.id || (teacher && peers.has(r.ref!));
       if (r.kind === "faq" && !r.course) return r.status === "Published";
+      // Uploaded files: each person sees their own, in File storage.
+      if (r.kind === "file") return r.author === u.id;
       if (!courses.includes(r.course!)) return false;
       if (r.kind === "quiz-key") return teacher;
       if (r.kind === "discussion") return true;
@@ -904,6 +908,17 @@ export function operate(s: State, u: User, p: any) {
     check(item.author === u.id || admin);
     return item.id;
   };
+  if (p.action === "discardFile") {
+    const f = find(p.id, "file");
+    check(admin || (f.author === u.id && u.role === "teacher"));
+    // A file still used by a lesson, book, page or other record stays.
+    const used = s.rows.some(
+      (r) => r.id !== f.id && JSON.stringify(r).includes(f.id),
+    );
+    check(!used, "This file is in use and cannot be deleted", 409);
+    s.rows.splice(s.rows.indexOf(f), 1);
+    return;
+  }
   if (p.action === "assignTeacher") {
     check(admin);
     const c = find(p.course, "course"),

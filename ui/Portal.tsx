@@ -68,6 +68,7 @@ import { Profile } from "./Profile";
 import { Help } from "./Help";
 import { LiveSessions, Recordings } from "./Sessions";
 import { LiveCourses } from "./LiveCourses";
+import { FileStorage } from "./Storage";
 import {
   TeacherClasses,
   StudentClasses,
@@ -134,7 +135,7 @@ const nav: Record<Role, Section[]> = {
         "Certificates",
       ],
     ],
-    ["Library", LibraryBig, ["Books", "Add a book"]],
+    ["Library", LibraryBig, ["Books", "Add a book", "File storage"]],
     [
       "Enrollments & Progress",
       Layers3,
@@ -191,7 +192,13 @@ const nav: Record<Role, Section[]> = {
     [
       "Courses & Content",
       BookOpen,
-      ["Courses", "Curriculum", "Resources", "Teaching Studio"],
+      [
+        "Courses",
+        "Curriculum",
+        "Resources",
+        "File storage",
+        "Teaching Studio",
+      ],
     ],
     [
       "Live Sessions",
@@ -1526,7 +1533,9 @@ export default function Portal({
     try {
       // keepOpen: save without closing the open details (attendance).
       const keep = !!p?.keepOpen;
-      const data = await api(p ? { ...p, keepOpen: undefined } : p);
+      const data = await api(
+        p && !(p instanceof FormData) ? { ...p, keepOpen: undefined } : p,
+      );
       if (p?.action === "logout") {
         location.assign("/login");
         return true;
@@ -2665,6 +2674,14 @@ export default function Portal({
               <Board />
             ) : page === "Reports" || page === "Progress" ? (
               reports
+            ) : page === "File storage" && (admin || teacher) ? (
+              <FileStorage
+                rows={rows}
+                users={users}
+                me={me}
+                busy={busy}
+                send={send}
+              />
             ) : page === "Teacher monitoring" && admin ? (
               <TeacherMonitor rows={rows} users={users} />
             ) : page === "Live courses" && admin ? (

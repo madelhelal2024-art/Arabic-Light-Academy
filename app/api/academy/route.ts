@@ -241,9 +241,22 @@ export async function POST(req: NextRequest) {
                   ? "audio/mp4"
                   : null
             : null;
+          // Office documents for File storage: a ZIP package with the
+          // matching extension.
+          const office = magic.startsWith("504b0304")
+            ? (
+                {
+                  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                } as Record<string, string>
+              )[(/\.([a-z]+)$/i.exec(f.name)?.[1] || "").toLowerCase()] || null
+            : null;
           const allowed = html
             ? "text/html"
-            : audio
+            : office
+              ? office
+              : audio
               ? audio
               : magic.startsWith("255044462d")
                 ? "application/pdf"
@@ -255,12 +268,13 @@ export async function POST(req: NextRequest) {
                       ? "image/webp"
                       : null;
           check(
-            allowed && (f.type === allowed || !!audio),
-            "Choose a PDF, PNG, JPEG, WebP, HTML or audio file",
+            allowed && (f.type === allowed || !!audio || !!office),
+            "Choose a PDF, PNG, JPEG, WebP, HTML, audio, Word, Excel or PowerPoint file",
             400,
           );
           let r = record("file", str(f.name, 250, true), "Private", u.id, {
             mode: allowed,
+            size: f.size,
           });
           await storeFile(r.id, bytes, allowed);
           fileId = r.id;
