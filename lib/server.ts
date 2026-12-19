@@ -374,6 +374,18 @@ export async function storeFile(id: string, bytes: Buffer, mime: string) {
   } else if (local) await writeFile(".test-state-" + id, bytes);
   else throw new Failure("Storage unavailable", 503);
 }
+// Large files go straight between the browser and storage: a one-time
+// upload link, and a short-lived download link. Locally (tests) the file
+// route itself takes the upload.
+export async function signedUpload(id: string): Promise<string> {
+  if (hosted) return (await gateway("uploadUrl", { id })).url;
+  if (local) return "/api/files/" + id;
+  throw new Failure("Storage unavailable", 503);
+}
+export async function signedDownload(id: string, name?: string) {
+  if (hosted) return (await gateway("downloadUrl", { id, name })).url as string;
+  return null;
+}
 export async function fetchFile(id: string) {
   if (hosted) {
     return await gateway("download", { id });

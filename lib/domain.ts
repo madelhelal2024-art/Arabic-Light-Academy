@@ -75,6 +75,8 @@ export type Row = {
   mode?: string;
   // Bytes of an uploaded file.
   size?: number;
+  // A large file uploaded straight to storage (administration only).
+  direct?: boolean;
   level?: string;
   email?: string;
   country?: string;
@@ -908,12 +910,23 @@ export function operate(s: State, u: User, p: any) {
     check(item.author === u.id || admin);
     return item.id;
   };
+  if (p.action === "fileFolder") {
+    // Move a file into a level folder ("" for the top of the folder).
+    const f = find(p.id, "file");
+    check(admin || (f.author === u.id && u.role === "teacher"));
+    patch(f, { level: str(p.level, 90) || undefined });
+    return;
+  }
   if (p.action === "discardFile") {
     const f = find(p.id, "file");
     check(admin || (f.author === u.id && u.role === "teacher"));
     // A file still used by a lesson, book, page or other record stays.
+    // The action log and notices only mention it.
     const used = s.rows.some(
-      (r) => r.id !== f.id && JSON.stringify(r).includes(f.id),
+      (r) =>
+        r.id !== f.id &&
+        !["audit", "notice"].includes(r.kind) &&
+        JSON.stringify(r).includes(f.id),
     );
     check(!used, "This file is in use and cannot be deleted", 409);
     s.rows.splice(s.rows.indexOf(f), 1);

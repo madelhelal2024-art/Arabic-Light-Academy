@@ -2957,37 +2957,67 @@ test("Class details: the teacher sees the learners, messages them and takes atte
   await teacher.close();
 });
 
-test("File storage: admin and teacher folders, each teacher in their own folder", async ({
+test("File storage: admin and teacher folders, level folders, large files for the administration", async ({
   page,
   browser,
 }) => {
-  const pdf = (name: string) => ({
+  const pdf = (name: string, size = 0) => ({
     name,
     mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+    buffer: Buffer.concat([
+      Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+      Buffer.alloc(size, 32),
+    ]),
   });
   await sign(page, "admin");
-  await openPage(page, "File storage");
-  await page.locator(".storage-folder", { hasText: "Administration" }).click();
+  await openPage(page, "Administration files");
+  await page.getByLabel("Level folder", { exact: true }).fill("Level One");
   await page.getByLabel("Upload files").setInputFiles(pdf("admin-plan.pdf"));
+  // The upload opens the level folder it created.
+  await expect(page.locator(".storage-crumbs")).toContainText("Level One");
   await expect(page.locator(".storage-table")).toContainText("admin-plan.pdf");
+  // A 5 MB file goes straight to storage and opens again.
+  await page
+    .getByLabel("Upload files")
+    .setInputFiles(pdf("admin-big.pdf", 5000000));
+  const big = page.locator("tr", { hasText: "admin-big.pdf" });
+  await expect(big).toContainText("MB");
+  const href = (await big.getByRole("link", { name: /Open/ }).getAttribute("href"))!;
+  const got = await page.request.get(href);
+  expect(got.status()).toBe(200);
+  expect((await got.body()).length).toBeGreaterThan(5000000);
 
   const teacher = await browser.newPage();
   await sign(teacher, "teacher");
-  await openPage(teacher, "File storage");
+  await openPage(teacher, "My files");
   await teacher.getByLabel("Upload files").setInputFiles(pdf("teacher-notes.pdf"));
   const mine = teacher.locator(".storage-table");
   await expect(mine).toContainText("teacher-notes.pdf");
   await expect(mine).not.toContainText("admin-plan.pdf");
+  // Teachers stay at 4 MB.
+  await teacher
+    .getByLabel("Upload files")
+    .setInputFiles(pdf("teacher-big.pdf", 5000000));
+  await expect(teacher.locator(".storage p.error")).toContainText("4 MB");
+  // Move the file into a level folder.
+  teacher.once("dialog", (d) => d.accept("Level Two"));
+  await teacher
+    .locator("tr", { hasText: "teacher-notes.pdf" })
+    .getByRole("button", { name: /Move to a level folder/ })
+    .click();
+  await expect(
+    teacher.locator(".storage-folder", { hasText: "Level Two" }),
+  ).toBeVisible();
 
   const info = await (await page.request.get("/api/academy")).json();
   const tName = info.users.find((u: any) => u.role === "teacher").name;
   await page.reload();
-  await openPage(page, "File storage");
-  await page.locator(".storage-folder", { hasText: "Teachers" }).click();
+  await openPage(page, "Teachers' files");
   await page.locator(".storage-folder", { hasText: tName }).click();
+  await page.locator(".storage-folder", { hasText: "Level Two" }).click();
   await expect(page.locator(".storage-table")).toContainText("teacher-notes.pdf");
 
+  await teacher.locator(".storage-folder", { hasText: "Level Two" }).click();
   teacher.once("dialog", (d) => d.accept());
   await teacher
     .locator("tr", { hasText: "teacher-notes.pdf" })

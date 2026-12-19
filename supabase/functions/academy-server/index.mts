@@ -53,6 +53,18 @@ Deno.serve(async req=>{
    const {data,error}=await bucket.download(payload.id)
    return error?deny(404):new Response(data,{headers:{'cache-control':'no-store'}})
   }
+  // Large files (administration only, checked by the academy server) go
+  // straight between the browser and storage through short-lived links.
+  if(action==='uploadUrl'||action==='downloadUrl'){
+   if(!/^[0-9a-f-]{36}$/i.test(payload.id))return deny(400)
+   const bucket=db.storage.from('academy')
+   if(action==='uploadUrl'){
+    const {data,error}=await bucket.createSignedUploadUrl(payload.id)
+    return error?deny(409):Response.json({url:data.signedUrl})
+   }
+   const {data,error}=await bucket.createSignedUrl(payload.id,600,typeof payload.name==='string'?{download:payload.name}:undefined)
+   return error?deny(404):Response.json({url:data.signedUrl})
+  }
   return deny(400)
  }catch{return deny(400)}
 })

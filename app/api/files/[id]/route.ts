@@ -4,7 +4,10 @@ import {
   identify,
   errorResponse,
   fetchFile,
+  signedDownload,
+  local,
 } from "../../../../lib/server";
+import { writeFile, access } from "node:fs/promises";
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -40,6 +43,18 @@ export async function GET(
             file.author === u.id ||
             view(state, u).rows.some((r) => r.file === id))),
     );
+    // A large file is read straight from storage through a short-lived link.
+    if (file.direct) {
+      const link = await signedDownload(
+        id,
+        file.mode!.startsWith("application/vnd.") ? file.title : undefined,
+      );
+      if (link)
+        return new Response(null, {
+          status: 302,
+          headers: { Location: link, "Cache-Control": "private, no-store" },
+        });
+    }
     return new Response(await fetchFile(id), {
       headers: {
         "Content-Type": file.mode!,
@@ -58,6 +73,32 @@ export async function GET(
             : "default-src 'none'; frame-ancestors 'self'",
       },
     });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
+
+// Local runs only (tests): the upload a hosted academy sends to storage.
+export async function PUT(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    check(local, "Not found", 404);
+    const { id } = await params,
+      { state } = await load(),
+      u = await identify(state),
+      file = state.rows.find((r) => r.id === id && r.kind === "file");
+    check(u?.role === "admin" && file?.direct, "Not allowed", 403);
+    const there = await access(".test-state-" + id).then(
+      () => true,
+      () => false,
+    );
+    check(!there, "Already uploaded", 409);
+    const bytes = Buffer.from(await req.arrayBuffer());
+    check(bytes.length <= 50000000, "Files must be under 50 MB", 413);
+    await writeFile(".test-state-" + id, bytes);
+    return Response.json({ ok: true });
   } catch (e) {
     return errorResponse(e);
   }

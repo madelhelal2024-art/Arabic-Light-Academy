@@ -8,6 +8,7 @@ import {
   personal,
   history,
   storeFile,
+  signedUpload,
   limit,
   errorResponse,
   passwordToken,
@@ -200,7 +201,8 @@ export async function POST(req: NextRequest) {
         { rows: await history(historyScope(s, u), p.before) },
         { headers: { "Cache-Control": "private, no-store" } },
       );
-    let fileId = "";
+    let fileId = "",
+      uploadUrl = "";
     const mails: (() => Promise<unknown>)[] = [];
     // Every save checks one global revision, so two people saving at the same
     // moment make the later save fail. Changes that are safe to repeat are
@@ -212,7 +214,9 @@ export async function POST(req: NextRequest) {
         if (fileMode) {
           check(u.role !== "student");
           ensureAllowed(s, u, "resource");
-          let f = (await req.formData()).get("file");
+          const form = await req.formData();
+          let f = form.get("file");
+          const level = form.get("level");
           check(
             f instanceof File && f.size > 0 && f.size < 4000000,
             "Files must be under 4 MB",
@@ -275,8 +279,57 @@ export async function POST(req: NextRequest) {
           let r = record("file", str(f.name, 250, true), "Private", u.id, {
             mode: allowed,
             size: f.size,
+            level:
+              typeof level === "string" && level.trim()
+                ? str(level, 90)
+                : undefined,
           });
           await storeFile(r.id, bytes, allowed);
+          fileId = r.id;
+          s.rows.unshift(r);
+        } else if (p.action === "bigUpload") {
+          // The administration's large files: the record first, then a
+          // one-time link the browser uploads to directly.
+          check(u.role === "admin");
+          const name = str(p.name, 250, true);
+          const ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] || "").toLowerCase();
+          const mime = (
+            {
+              pdf: "application/pdf",
+              png: "image/png",
+              jpg: "image/jpeg",
+              jpeg: "image/jpeg",
+              webp: "image/webp",
+              mp3: "audio/mpeg",
+              wav: "audio/wav",
+              m4a: "audio/mp4",
+              mp4: "video/mp4",
+              docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+              xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            } as Record<string, string>
+          )[ext];
+          check(
+            mime,
+            "Choose a PDF, picture, audio, MP4 video, Word, Excel or PowerPoint file",
+            400,
+          );
+          const size = Number(p.size);
+          check(
+            Number.isSafeInteger(size) && size > 0 && size <= 50000000,
+            "Files must be under 50 MB",
+            400,
+          );
+          const r = record("file", name, "Private", u.id, {
+            mode: mime,
+            size,
+            direct: true,
+            level:
+              typeof p.level === "string" && p.level.trim()
+                ? str(p.level, 90)
+                : undefined,
+          });
+          uploadUrl = await signedUpload(r.id);
           fileId = r.id;
           s.rows.unshift(r);
         } else if (p.action === "account") {
@@ -368,7 +421,7 @@ export async function POST(req: NextRequest) {
           e instanceof Failure &&
           e.status === 409 &&
           e.message.startsWith("Concurrent change");
-        if (!conflict || attempt === 8 || fileMode || p.action === "account")
+        if (!conflict || attempt === 8 || fileMode || p.action === "account" || p.action === "bigUpload")
           throw e;
         mails.length = 0;
         // A random, growing pause, so retries do not collide again.
@@ -380,7 +433,7 @@ export async function POST(req: NextRequest) {
       }
     }
     for (const send of mails) after(send);
-    return Response.json({ ...compactView(s, u), fileId });
+    return Response.json({ ...compactView(s, u), fileId, uploadUrl });
   } catch (e) {
     return errorResponse(e);
   }

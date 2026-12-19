@@ -4708,3 +4708,6 @@ table.attempts td {
 .storage-crumbs .crumb-sep { width: 16px; opacity: .5; }
 .storage-crumbs button:disabled { opacity: 1; color: inherit; font-weight: 700; cursor: default; }
 .storage-table td svg { width: 16px; vertical-align: -3px; }
+.storage-upload { gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; }
+.storage-upload label { gap: 0.2rem; min-width: 200px; flex: 1; }
+.storage-upload input[list] { width: 100%; }

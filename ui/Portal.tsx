@@ -34,6 +34,7 @@ import {
   Inbox,
   CheckCircle,
   LibraryBig,
+  FolderOpen,
   BookOpenCheck,
   Layers3,
   FileBadge,
@@ -135,7 +136,8 @@ const nav: Record<Role, Section[]> = {
         "Certificates",
       ],
     ],
-    ["Library", LibraryBig, ["Books", "Add a book", "File storage"]],
+    ["Library", LibraryBig, ["Books", "Add a book"]],
+    ["File storage", FolderOpen, ["Administration files", "Teachers' files"]],
     [
       "Enrollments & Progress",
       Layers3,
@@ -192,19 +194,14 @@ const nav: Record<Role, Section[]> = {
     [
       "Courses & Content",
       BookOpen,
-      [
-        "Courses",
-        "Curriculum",
-        "Resources",
-        "File storage",
-        "Teaching Studio",
-      ],
+      ["Courses", "Curriculum", "Resources", "Teaching Studio"],
     ],
     [
       "Live Sessions",
       CalendarDays,
       ["Class schedule", "Session statistics", "Recordings", "Attendance"],
     ],
+    ["File storage", FolderOpen, ["My files"]],
     ["My earnings", Wallet, ["Earnings"]],
     [
       "Students & Progress",
@@ -2674,8 +2671,18 @@ export default function Portal({
               <Board />
             ) : page === "Reports" || page === "Progress" ? (
               reports
-            ) : page === "File storage" && (admin || teacher) ? (
+            ) : (page === "Administration files" && admin) ||
+              (page === "Teachers' files" && admin) ||
+              (page === "My files" && teacher) ? (
               <FileStorage
+                key={page}
+                root={
+                  page === "Administration files"
+                    ? "admin"
+                    : page === "Teachers' files"
+                      ? "teachers"
+                      : "mine"
+                }
                 rows={rows}
                 users={users}
                 me={me}
