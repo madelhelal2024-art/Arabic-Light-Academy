@@ -153,7 +153,7 @@ export function FileStorage({
           const put = await fetch(d.uploadUrl, {
             method: "PUT",
             headers: {
-              "content-type": f.type || "application/octet-stream",
+              "content-type": d.uploadType || f.type,
               "x-upsert": "false",
             },
             body: f,

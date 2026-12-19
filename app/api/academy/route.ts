@@ -202,7 +202,8 @@ export async function POST(req: NextRequest) {
         { headers: { "Cache-Control": "private, no-store" } },
       );
     let fileId = "",
-      uploadUrl = "";
+      uploadUrl = "",
+      uploadType = "";
     const mails: (() => Promise<unknown>)[] = [];
     // Every save checks one global revision, so two people saving at the same
     // moment make the later save fail. Changes that are safe to repeat are
@@ -330,6 +331,7 @@ export async function POST(req: NextRequest) {
                 : undefined,
           });
           uploadUrl = await signedUpload(r.id);
+          uploadType = mime;
           fileId = r.id;
           s.rows.unshift(r);
         } else if (p.action === "account") {
@@ -433,7 +435,12 @@ export async function POST(req: NextRequest) {
       }
     }
     for (const send of mails) after(send);
-    return Response.json({ ...compactView(s, u), fileId, uploadUrl });
+    return Response.json({
+      ...compactView(s, u),
+      fileId,
+      uploadUrl,
+      uploadType,
+    });
   } catch (e) {
     return errorResponse(e);
   }
