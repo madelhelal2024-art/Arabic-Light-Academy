@@ -881,6 +881,7 @@ export function render(
     "</section></main>" +
     footer +
     '<script src="/website.js"></script>' +
+    (editing ? "" : '<script src="/assistant.js" defer></script>') +
     (!editing ? '<script src="/v18/motion.js"></script>' : "") +
     "</body></html>"
   );

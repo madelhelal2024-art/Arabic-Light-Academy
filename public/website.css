@@ -960,3 +960,85 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
   border-radius: 16px;
   margin-top: 18px;
 }
+/* Help button: WhatsApp or the AI assistant */
+.help-fab {
+  position: fixed;
+  bottom: 20px;
+  inset-inline-end: 20px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 18px 12px 14px;
+  background: linear-gradient(135deg, #b86a3f, #8f4a26);
+  color: #fff;
+  font: 700 15px/1 Arial, sans-serif;
+  box-shadow: 0 10px 28px rgba(80, 40, 20, 0.28);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.help-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(80, 40, 20, 0.34); }
+.help-fab svg { width: 24px; height: 24px; }
+@media (max-width: 560px) { .help-fab-label { display: none; } .help-fab { padding: 14px; } }
+.help-panel {
+  position: fixed;
+  bottom: 86px;
+  inset-inline-end: 20px;
+  z-index: 61;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(600px, calc(100vh - 120px));
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(30, 20, 15, 0.25);
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  animation: help-in 0.18s ease-out;
+}
+@keyframes help-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.help-panel[hidden] { display: none; }
+.help-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; background: #2f2f3a; color: #fff; }
+.help-head b { flex: 1; font-size: 16px; }
+.help-head button { background: none; border: 0; color: #fff; font-size: 15px; cursor: pointer; }
+.help-x { font-size: 24px !important; line-height: 1; }
+.help-choose { display: grid; gap: 10px; padding: 16px; }
+.help-option {
+  display: grid;
+  gap: 4px;
+  text-align: start;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #eee;
+  background: #faf7f5;
+  color: #2f2f3a;
+  text-decoration: none;
+  cursor: pointer;
+  font: inherit;
+}
+.help-option b { font-size: 15px; }
+.help-option small { color: #6b6b75; }
+.help-wa { border-color: #25d36655; background: #effcf3; }
+.help-wa b { color: #128c4a; }
+.help-ai b { color: #9e512c; }
+.help-option:hover { border-color: #b86a3f; }
+.help-chat { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.help-chat[hidden] { display: none; }
+.help-log { flex: 1; overflow-y: auto; padding: 14px; display: grid; gap: 8px; align-content: start; background: #f7f5f3; min-height: 260px; }
+.help-msg { max-width: 86%; padding: 10px 12px; border-radius: 14px; line-height: 1.6; font-size: 14.5px; white-space: pre-wrap; }
+.help-msg.assistant { background: #fff; border: 1px solid #eee; justify-self: start; }
+.help-msg.visitor { background: #9e512c; color: #fff; justify-self: end; }
+.help-msg.typing { color: #888; font-style: italic; }
+.help-msg a { color: #9e512c; }
+.help-continue { display: inline-block; margin-top: 6px; font-weight: 700; color: #128c4a !important; }
+.help-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #eee; }
+.help-form input { flex: 1; padding: 10px 12px; border: 1px solid #ddd; border-radius: 10px; font: inherit; }
+.help-send { border: 0; border-radius: 10px; padding: 0 14px; background: #9e512c; color: #fff; font-weight: 700; cursor: pointer; }
+.help-send:disabled { opacity: 0.5; }
+.help-note { padding: 0 12px 10px; color: #8a8a93; font-size: 11.5px; }
+.help-choose[hidden], .help-back[hidden] { display: none; }
+.help-fab { z-index: 1000; }
+.help-panel { z-index: 1001; max-height: min(560px, calc(100vh - 110px)); }
+abbr[title] { text-decoration: none; border: 0; cursor: pointer; }

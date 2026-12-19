@@ -2882,3 +2882,46 @@ test("Live classes: the teacher sets one link and messages learners; the learner
   await teacher.close();
   await learner.close();
 });
+
+test("Website help button: WhatsApp or the assistant", async ({ page }) => {
+  await page.goto("/ar");
+  const fab = page.locator("#help-fab");
+  await fab.click();
+  const panel = page.locator("#help-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".help-wa")).toHaveAttribute(
+    "href",
+    /^https:\/\/wa\.me\/201098171277\?text=/,
+  );
+  await expect(panel.locator(".help-wa")).toHaveAttribute("target", "_blank");
+  await panel.locator(".help-ai").click();
+  await panel.getByLabel("اكتب سؤالك…").fill("كم سعر الحصة؟");
+  await panel.getByRole("button", { name: "إرسال" }).click();
+  // Without an AI key the assistant says so and offers WhatsApp.
+  await expect(panel.locator(".help-msg.assistant").last()).toContainText(
+    "واتساب",
+  );
+  await expect(panel.locator(".help-continue").last()).toHaveAttribute(
+    "href",
+    /wa\.me/,
+  );
+  await page.screenshot({ path: "test-results/help-widget.png" });
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  // The endpoint checks what it is sent.
+  const origin = new URL(page.url()).origin;
+  const bad = await page.request.post("/api/assistant", {
+    headers: { origin },
+    data: { conversation: [] },
+  });
+  expect(bad.status()).toBe(400);
+  const foreign = await page.request.post("/api/assistant", {
+    headers: { origin: "https://example.com" },
+    data: { conversation: [{ role: "visitor", text: "hi" }] },
+  });
+  expect(foreign.status()).toBe(403);
+  // Not shown inside the dashboard.
+  expect(await (await page.request.get("/lms")).text()).not.toContain(
+    "assistant.js",
+  );
+});
