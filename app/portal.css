@@ -4706,5 +4706,5 @@ table.attempts td {
 .storage-folder small { color: var(--muted, #6b7280); }
 .storage-crumbs { gap: 0.2rem; flex-wrap: wrap; }
 .storage-crumbs .crumb-sep { width: 16px; opacity: .5; }
-[dir="ltr"] .storage-crumbs .crumb-sep { transform: scaleX(-1); }
+.storage-crumbs button:disabled { opacity: 1; color: inherit; font-weight: 700; cursor: default; }
 .storage-table td svg { width: 16px; vertical-align: -3px; }

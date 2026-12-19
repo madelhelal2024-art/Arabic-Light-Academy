@@ -16,6 +16,7 @@ import {
   Trash2,
   ArrowUpRight,
   ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { tx, activeLocale } from "./i18n";
 import type { Row } from "../lib/domain";
@@ -75,6 +76,8 @@ export function FileStorage({
   send: (p: any) => Promise<boolean>;
 }) {
   const admin = me.role === "admin";
+  // The path reads in the page's direction.
+  const Sep = activeLocale().startsWith("ar") ? ChevronLeft : ChevronRight;
   const files = rows
     .filter((r) => r.kind === "file")
     .sort((a, b) => b.created.localeCompare(a.created));
@@ -144,7 +147,7 @@ export function FileStorage({
         <div className="row storage-crumbs" role="group" aria-label={tx("Folders")}>
           {crumbs.map(([k, label], i) => (
             <span key={k + i} className="row">
-              {i > 0 && <ChevronLeft className="crumb-sep" />}
+              {i > 0 && <Sep className="crumb-sep" />}
               <button
                 type="button"
                 className="plain"
