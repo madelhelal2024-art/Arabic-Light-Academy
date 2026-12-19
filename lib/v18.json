@@ -2274,15 +2274,17 @@
       "label": "Learn Arabic, the Qur’an and Islamic Studies in a supportive"
     },
     "quranic-arabic-1": {
-      "html": "<div class=\"ala-section wrap\"><div class=\"heading\"><h2>__T0__</h2></div><div class=\"ala-grid cols3\"><article class=\"ala-card\"><div class=\"ala-card-body\"><h3>__T1__</h3><p>__T2__</p></div></article><article class=\"ala-card\"><div class=\"ala-card-body\"><h3>__T3__</h3><p>__T4__</p></div></article><article class=\"ala-card\"><div class=\"ala-card-body\"><h3>__T5__</h3><p>__T6__</p></div></article></div></div>",
+      "html": "<div class=\"ala-section wrap\"><div class=\"heading\"><h2>__T0__</h2></div><div class=\"ala-grid cols4\"><article class=\"ala-card\"><div class=\"ala-card-body\"><h3>__T1__</h3><p>__T2__</p></div></article><article class=\"ala-card\"><div class=\"ala-card-body\"><h3>__T3__</h3><p>__T4__</p></div></article><article class=\"ala-card\"><div class=\"ala-card-body\"><h3>__T5__</h3><p>__T6__</p></div></article><article class=\"ala-card\"><div class=\"ala-card-body\"><h3>__T7__</h3><p>__T8__</p></div></article></div></div>",
       "texts": [
         "What you’ll study",
-        "Vocabulary",
-        "Learn the meanings of the Qur'an's recurring words and connect them with the verses in which they appear.",
-        "Grammar",
-        "Learn the rules of grammar and morphology you need to understand the verses.",
-        "I'rab (grammatical analysis)",
-        "Practise analysing the words of the verses and understand the role of each word in its sentence."
+        "Student Book",
+        "Covers the vocabulary of the Qur'an: the meanings of its words, studied in the verses where they appear.",
+        "Workbook",
+        "Covers structured questions that practise and review what you learn in each lesson.",
+        "Grammar Book",
+        "Covers the rules of grammar you need to understand the verses.",
+        "I'rab Book",
+        "Covers the grammatical analysis of the verses: the role of each word in its sentence."
       ],
       "links": [],
       "images": [],
