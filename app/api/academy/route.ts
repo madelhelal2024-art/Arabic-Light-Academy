@@ -25,6 +25,7 @@ import {
   storeReceipt,
 } from "../../../lib/mail";
 import { savePage } from "../../../lib/site";
+import { remotePdf } from "../../../lib/embed";
 import {
   check,
   Failure,
@@ -204,6 +205,31 @@ export async function POST(req: NextRequest) {
     let fileId = "",
       uploadUrl = "",
       uploadType = "";
+    // A lesson PDF still read from the original site: copied into storage
+    // once (before the retry loop), then the lesson points at the copy.
+    let imported: { id: string; size: number; name: string } | undefined;
+    if (p.action === "importRemote" && !fileMode) {
+      check(u.role === "admin", "Access denied", 403);
+      const lesson = s.rows.find((r) => r.kind === "lesson" && r.id === p.id);
+      check(lesson && remotePdf(lesson.url), "This lesson has no file on the original site", 409);
+      const res = await fetch(lesson!.url!, { signal: AbortSignal.timeout(60000) });
+      check(res.ok, "The original site did not send the file", 502);
+      const bytes = Buffer.from(await res.arrayBuffer());
+      check(bytes.subarray(0, 5).toString() === "%PDF-", "The file is not a PDF", 422);
+      check(bytes.length <= 50000000, "Files must be under 50 MB", 400);
+      const id = crypto.randomUUID();
+      const name = decodeURIComponent(new URL(lesson!.url!).pathname.split("/").pop() || "lesson.pdf");
+      if (bytes.length < 4000000) await storeFile(id, bytes, "application/pdf");
+      else {
+        const put = await fetch(await signedUpload(id), {
+          method: "PUT",
+          headers: { "content-type": "application/pdf", "x-upsert": "false" },
+          body: bytes,
+        });
+        check(put.ok, "Storage did not take the file", 502);
+      }
+      imported = { id, size: bytes.length, name };
+    }
     const mails: (() => Promise<unknown>)[] = [];
     // Every save checks one global revision, so two people saving at the same
     // moment make the later save fail. Changes that are safe to repeat are
@@ -288,6 +314,22 @@ export async function POST(req: NextRequest) {
           await storeFile(r.id, bytes, allowed);
           fileId = r.id;
           s.rows.unshift(r);
+        } else if (imported) {
+          const lesson = s.rows.find((r) => r.kind === "lesson" && r.id === p.id);
+          check(lesson && remotePdf(lesson.url), "This lesson changed. Reload and try again.", 409);
+          const r = {
+            ...record("file", str(lesson!.title + " · " + imported.name, 250, true), "Private", u.id, {
+              mode: "application/pdf",
+              size: imported.size,
+              direct: imported.size >= 4000000 ? true : undefined,
+            }),
+            id: imported.id,
+          };
+          s.rows.unshift(r);
+          lesson!.file = r.id;
+          lesson!.url = "";
+          lesson!.updated = new Date().toISOString();
+          fileId = r.id;
         } else if (p.action === "bigUpload") {
           // The administration's large files: the record first, then a
           // one-time link the browser uploads to directly.

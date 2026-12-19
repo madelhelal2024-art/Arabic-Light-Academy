@@ -3505,6 +3505,14 @@ test("Study page: contents on the start side, worksheet in place, exam in the le
   data = await (await learner.request.get("/api/academy")).json();
   expect(data.rows.some((r: any) => r.kind === "lesson" && r.title === "Paid catalogue course lesson")).toBe(false);
   await learner.close();
+  // Copying an original-site PDF into storage: administrators only, and only
+  // for a lesson that still links to one.
+  const reading = data.rows.find((r: any) => r.kind === "lesson" && r.title === "Free catalogue course lesson");
+  await act(page, { action: "importRemote", id: reading.id }, 409);
+  const teacherPage = await browser.newPage({ baseURL: base });
+  await sign(teacherPage, "teacher");
+  await act(teacherPage, { action: "importRemote", id: reading.id }, 403);
+  await teacherPage.close();
   // Staff see the same study page as a preview, recording nothing.
   await page.goto("/lms/admin#All%20courses");
   await page.reload();
