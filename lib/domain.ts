@@ -717,6 +717,7 @@ export function view(s: State, u: User) {
           "evaluation",
           "attempt",
           "violation",
+          "lessondone",
         ].includes(r.kind)
       )
         return teacher
@@ -1501,6 +1502,32 @@ export function operate(s: State, u: User, p: any) {
       (r) =>
         r.id !== lesson.id && !(r.kind === "readmark" && r.ref === lesson.id),
     );
+    return;
+  }
+  if (p.action === "lessonDone") {
+    // A learner marks a course lesson complete, or not complete again. Only
+    // lessons of a course they study, open to them now, can be marked.
+    check(student);
+    const lesson = find(p.id, "lesson");
+    check(
+      lesson.status !== "Draft" &&
+        active(s, u, lesson.course) &&
+        !hiddenUnit(s, lesson) &&
+        !opening(s, lesson, u.id),
+      "This lesson is not open for you",
+      403,
+    );
+    const mark = s.rows.find(
+      (r) => r.kind === "lessondone" && r.ref === lesson.id && r.student === u.id,
+    );
+    if (p.done === false) {
+      if (mark) s.rows.splice(s.rows.indexOf(mark), 1);
+    } else if (!mark)
+      add("lessondone", lesson.title, "Done", {
+        student: u.id,
+        course: lesson.course,
+        ref: lesson.id,
+      });
     return;
   }
   if (p.action === "readDone") {

@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   PanelLeft,
+  ShoppingCart,
   Search,
   Globe,
   Bell,
@@ -61,6 +62,7 @@ import {
   LevelResults,
 } from "./QuizAdmin";
 import QuestionBank from "./QuestionBank";
+import { MyCourses, CoursePlayer } from "./Learn";
 import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
 import { OffersManager } from "./OfferAdmin";
 import { Discussions, Reviews, Faq } from "./Community";
@@ -1155,6 +1157,30 @@ export default function Portal({
     staff = admin || teacher,
     sections = nav[me.role];
   const person = users.find((x) => x.id === memberId);
+  // Items in the website's cart (kept in this browser), for the top bar.
+  const [cartCount, setCartCount] = useState(0);
+  useEffect(() => {
+    const read = () => {
+      try {
+        const v = JSON.parse(localStorage.getItem("ala-cart") || "[]");
+        setCartCount(Array.isArray(v) ? v.length : 0);
+      } catch {
+        setCartCount(0);
+      }
+    };
+    read();
+    addEventListener("storage", read);
+    addEventListener("focus", read);
+    return () => {
+      removeEventListener("storage", read);
+      removeEventListener("focus", read);
+    };
+  }, []);
+  // The course a learner is studying, and the lesson open in it.
+  const [studying, setStudying] = useState<{
+    course: string;
+    lesson?: string;
+  } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // A parent with several children can focus on one of them.
   const kids = rows.filter((x) => x.kind === "guardian"),
@@ -2465,6 +2491,17 @@ export default function Portal({
               >
                 <LibraryBig />
               </a>
+              {!staff && (
+                <a
+                  href={(lang === "ar" ? "/ar" : "") + "/library/cart"}
+                  className="icon cart-icon"
+                  title={tx("Cart")}
+                  aria-label={tx("Cart") + (cartCount ? " · " + cartCount : "")}
+                >
+                  <ShoppingCart />
+                  {!!cartCount && <b>{cartCount}</b>}
+                </a>
+              )}
               <button
                 title={tx("Refresh")}
                 className="icon refresh-btn"
@@ -2911,6 +2948,39 @@ export default function Portal({
                   />
                 );
               })()
+            ) : (page === "Courses" || page === "Curriculum") && student ? (
+              studying &&
+              rows.some((r) => r.kind === "course" && r.id === studying.course) ? (
+                <CoursePlayer
+                  key={studying.course}
+                  course={rows.find((r) => r.kind === "course" && r.id === studying.course)!}
+                  rows={rows}
+                  me={me}
+                  lessonId={studying.lesson}
+                  busy={busy}
+                  send={send}
+                  open={(lesson) => setStudying({ ...studying, lesson })}
+                  back={() => {
+                    setStudying(null);
+                    if (innerWidth > 880) collapse(false);
+                  }}
+                  goTo={(label) => {
+                    setStudying(null);
+                    collapse(false);
+                    go(label);
+                  }}
+                />
+              ) : (
+                <MyCourses
+                  rows={rows}
+                  users={users}
+                  me={me}
+                  study={(course, lesson) => {
+                    setStudying({ course, lesson });
+                    if (innerWidth > 880) collapse(true);
+                  }}
+                />
+              )
             ) : page === "Courses" && staff ? (
               <CourseGallery
                 key={courseStatus}

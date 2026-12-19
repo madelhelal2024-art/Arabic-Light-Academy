@@ -507,31 +507,9 @@ export function CourseDetails({
                 ) : (
                   <p className="empty">{tx("No units yet.")}</p>
                 ))}
-              {tab === "Students" &&
-                (roster.length ? (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{tx("Student")}</th>
-                        <th>{tx("Email")}</th>
-                        <th>{tx("Enrolled")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {roster.map((r) => (
-                        <tr key={r.id}>
-                          <td dir="auto">{name(r.student)}</td>
-                          <td>
-                            {users.find((u) => u.id === r.student)?.email}
-                          </td>
-                          <td>{day(r.created)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <p className="empty">{tx("No students enrolled yet.")}</p>
-                ))}
+              {tab === "Students" && (
+                <Roster course={c} rows={rows} users={users} roster={roster} busy={busy} send={send} />
+              )}
               {tab === "Reviews" && (
                 <p className="empty">
                   {c.reviews
@@ -1402,6 +1380,152 @@ export function LessonsManager({
             openDrawer(null);
           }}
         />
+      )}
+    </div>
+  );
+}
+
+// The course's learners: add students by hand, withdraw one, and see each
+// learner's progress through the lessons.
+function Roster({
+  course: c,
+  rows,
+  users,
+  roster,
+  busy,
+  send,
+}: {
+  course: Row;
+  rows: Row[];
+  users: Omit<User, "epoch">[];
+  roster: Row[];
+  busy: boolean;
+  send: (p?: any) => Promise<unknown>;
+}) {
+  const [adding, add] = useState(false);
+  const [query, setQuery] = useState("");
+  const [picked, pick] = useState<string[]>([]);
+  const inCourse = new Set(roster.map((r) => r.student));
+  const lessons = rows.filter(
+    (r) => r.kind === "lesson" && r.course === c.id && r.status !== "Draft",
+  ).length;
+  const doneBy = (id?: string) =>
+    rows.filter((r) => r.kind === "lessondone" && r.course === c.id && r.student === id).length;
+  const q = query.trim().toLowerCase();
+  const candidates = users
+    .filter(
+      (u) =>
+        u.role === "student" &&
+        !inCourse.has(u.id) &&
+        (!q || u.name.toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q)),
+    )
+    .slice(0, 50);
+  const person = (id?: string) => users.find((u) => u.id === id);
+  return (
+    <div className="stack roster">
+      <div className="row between">
+        <b>
+          {roster.length} {tx("enrolled students")}
+        </b>
+        <button type="button" className="primary" onClick={() => add(!adding)}>
+          <Plus /> {tx("Add students")}
+        </button>
+      </div>
+      {adding && (
+        <div className="panel stack enrol-box">
+          <div className="search">
+            <Search />
+            <input
+              autoFocus
+              placeholder={tx("Search students by name or email")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          {candidates.length ? (
+            <div className="enrol-list">
+              {candidates.map((u) => (
+                <label key={u.id} className="check">
+                  <input
+                    type="checkbox"
+                    style={{ width: "auto" }}
+                    checked={picked.includes(u.id)}
+                    onChange={(e) =>
+                      pick(e.target.checked ? [...picked, u.id] : picked.filter((x) => x !== u.id))
+                    }
+                  />
+                  <span dir="auto">{u.name}</span>
+                  <small>{u.email}</small>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="empty">{tx("No other students match.")}</p>
+          )}
+          <div className="row">
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || !picked.length}
+              onClick={async () => {
+                const ok = await send({ action: "enrollMany", course: c.id, students: picked });
+                if (ok) {
+                  pick([]);
+                  setQuery("");
+                  add(false);
+                }
+              }}
+            >
+              <Users /> {tx("Enrol")} {picked.length ? "(" + picked.length + ")" : ""}
+            </button>
+            <button type="button" onClick={() => add(false)}>
+              {tx("Cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+      {roster.length ? (
+        <table>
+          <thead>
+            <tr>
+              <th>{tx("Student")}</th>
+              <th>{tx("Email")}</th>
+              <th>{tx("Enrolled")}</th>
+              <th>{tx("Progress")}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {roster.map((r) => {
+              const done = doneBy(r.student);
+              const pct = lessons ? Math.round((done * 100) / lessons) : 0;
+              return (
+                <tr key={r.id}>
+                  <td dir="auto">{person(r.student)?.name || ""}</td>
+                  <td>{person(r.student)?.email}</td>
+                  <td>{new Date(r.created).toLocaleDateString("en-GB")}</td>
+                  <td>
+                    {pct}% <small>({done}/{lessons})</small>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (confirm(tx("Withdraw this student from the course?")))
+                          send({ action: "status", id: r.id, status: "Withdrawn" });
+                      }}
+                    >
+                      {tx("Withdraw from course")}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p className="empty">{tx("No students enrolled yet.")}</p>
       )}
     </div>
   );

@@ -1141,11 +1141,10 @@ test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, pub
     .first()
     .click();
   await learner
-    .getByRole("row")
-    .filter({ hasText: "My Arabic course" })
-    .getByText("View")
+    .locator(".learn-card", { hasText: "My Arabic course" })
+    .locator(".learn-actions .primary")
     .click();
-  await learner.getByText("Greetings", { exact: true }).click();
+  await learner.locator(".study-lesson", { hasText: "Greetings" }).first().click();
   await expect(learner.getByText("مَرْحَبًا", { exact: true })).toBeVisible();
   await learner.close();
 });
@@ -1429,11 +1428,10 @@ test("HTML lessons run sandboxed: no cookies, no portal access", async ({
     .first()
     .click();
   await learner
-    .getByRole("row")
-    .filter({ hasText: "HTML course" })
-    .getByText("View")
+    .locator(".learn-card", { hasText: "HTML course" })
+    .locator(".learn-actions .primary")
     .click();
-  await learner.locator("summary", { hasText: "Interactive" }).first().click();
+  await learner.locator(".study-lesson", { hasText: "Interactive" }).first().click();
   const frame = learner.frameLocator(".html-lesson iframe");
   await expect(frame.locator("#t")).toHaveText("Interactive lesson");
   const body = frame.locator("body");
@@ -3137,6 +3135,89 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   await learner.goto("/library/" + volume.id);
   await expect(learner.getByRole("link", { name: "Start reading" })).toBeVisible();
   await learner.close();
+});
+
+test("Learner courses: cards with progress, studying lessons, admin enrolment and the cart", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const all = await (await page.request.get("/api/academy")).json();
+  const student = all.users.find((u: any) => u.role === "student").id;
+  await act(page, {
+    action: "buildCourse",
+    title: "Study page course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    status: "Published",
+    units: [
+      {
+        title: "Opening unit",
+        lessons: [
+          { title: "First reading", mode: "Text", status: "Published", body: "First body", minutes: 5 },
+          { title: "Second reading", mode: "Text", status: "Published", body: "Second body", minutes: 5 },
+        ],
+      },
+    ],
+  });
+  const course = (await (await page.request.get("/api/academy")).json()).rows.find(
+    (r: any) => r.kind === "course" && r.title === "Study page course",
+  );
+  // The administrator adds the learner from the course's own page.
+  await page.goto("/lms/admin#All%20courses");
+  await page.reload();
+  await page.locator(".course-card", { hasText: "Study page course" }).getByText("View details").click();
+  await page.locator("nav.tabs button", { hasText: "Students" }).click();
+  await page.getByRole("button", { name: "Add students" }).click();
+  await page.locator(".enrol-list label").filter({ hasText: "student@academy.test" }).locator("input").check();
+  await page.getByRole("button", { name: "Enrol (1)" }).click();
+  await expect(page.locator(".roster tbody tr")).toHaveCount(1);
+  await expect(page.locator(".roster tbody tr")).toContainText("0%");
+
+  const learner = await browser.newPage({ baseURL: base });
+  await sign(learner, "student");
+  await learner.evaluate(() => localStorage.setItem("ala-cart", JSON.stringify(["x", "y"])));
+  await learner.goto("/lms/student#Courses");
+  await learner.reload();
+  // The cart in the top bar, with what the website's cart holds.
+  await expect(learner.locator(".cart-icon b")).toHaveText("2");
+  const card = learner.locator(".learn-card", { hasText: "Study page course" });
+  await expect(card).toContainText("Not started");
+  await expect(card).toContainText("0 / 2");
+  await card.getByRole("button", { name: "Start the course" }).click();
+  await expect(learner.locator(".study-head h1")).toHaveText("First reading");
+  await expect(learner.locator(".study-body")).toContainText("First body");
+  await expect(learner.locator(".study-unit-head")).toContainText("(0/2)");
+  await learner.getByRole("button", { name: "Mark complete and continue" }).click();
+  await expect(learner.locator(".study-head h1")).toHaveText("Second reading");
+  await expect(learner.locator(".study-unit-head")).toContainText("(1/2)");
+  await expect(learner.locator(".study-course")).toContainText("50%");
+  // Another learner's lesson cannot be marked from here; a course the learner
+  // is not in cannot either.
+  await act(page, {
+    action: "buildCourse",
+    title: "Course the learner is not in",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    status: "Published",
+    units: [{ title: "Unit", lessons: [{ title: "Closed lesson", mode: "Text", status: "Published", body: "x" }] }],
+  });
+  const closed = (await (await page.request.get("/api/academy")).json()).rows.find(
+    (r: any) => r.kind === "lesson" && r.title === "Closed lesson",
+  );
+  await act(learner, { action: "lessonDone", id: closed.id }, 403);
+  await learner.getByRole("button", { name: "My courses" }).click();
+  await expect(card).toContainText("In progress");
+  await expect(card).toContainText("50%");
+  await learner.locator(".learn-filters button", { hasText: "Completed" }).click();
+  await expect(learner.locator(".learn-card", { hasText: "Study page course" })).toHaveCount(0);
+  await learner.close();
+  // The administrator sees the learner's progress.
+  await page.reload();
+  await page.locator(".course-card", { hasText: "Study page course" }).getByText("View details").click();
+  await page.locator("nav.tabs button", { hasText: "Students" }).click();
+  await expect(page.locator(".roster tbody tr")).toContainText("50%");
+  void student;
 });
 
 test("Website help button: WhatsApp or the assistant", async ({ page }) => {
