@@ -606,8 +606,8 @@ export function render(
             ? menu
             : tag === "LANG"
               ? rtl
-                ? "EN"
-                : "عربي"
+                ? '<abbr title="English" lang="en">E</abbr>'
+                : '<abbr title="العربية" lang="ar">ع</abbr>'
               : tag === "LOCALE"
                 ? (rtl ? "" : "/ar") +
                   (slug === "home" ? "/" : "/" + esc(publicPath(slug)))

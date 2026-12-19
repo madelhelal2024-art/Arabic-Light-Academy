@@ -4,7 +4,6 @@ import {
   published,
   pageLangs,
   esc,
-  categoriesMenu,
   programsMenu,
 } from "../../lib/site";
 import { load, identify, stopwatch } from "../../lib/server";
@@ -19,7 +18,6 @@ import {
 import {
   courseCatalogue,
   coursePage,
-  courseCategories,
   libraryTabs,
 } from "../../lib/courses";
 export const dynamic = "force-dynamic";
@@ -170,11 +168,11 @@ export async function GET(
       title:
         libraryTab === "books"
           ? "Library · Books"
-          : "Library · Recorded courses",
+          : "Library · Courses",
       arTitle:
         libraryTab === "books"
           ? "المكتبة · الكتب"
-          : "المكتبة · الدورات المسجلة",
+          : "المكتبة · الدورات",
     };
   if (page && (storePage || course)) {
     const head = (storePage || course)!;
@@ -309,10 +307,6 @@ export async function GET(
           esc((lang === "ar" ? "" : "/ar") + "/" + (parts.join("/") || "")) +
           b,
       )
-      .replace(
-        '<nav aria-label="Main navigation" class="links" id="nav">',
-        (m) => m + categoriesMenu(courseCategories(state), lang),
-      )
       .replace(/<nav aria-label="Main navigation"[\s\S]*?<\/nav>/, (nav) =>
         programsMenu(nav, lang),
       )
@@ -373,8 +367,8 @@ function signupForm(lang: "en" | "ar", user: User | undefined, course: string) {
     (ar ? "ماذا يحدث بعد التسجيل؟" : "What happens next?") +
     "</h2><ol>" +
     (ar
-      ? '<li>تدخل منصتك مباشرة.</li><li>تختار دورة من <a href="/ar/library/courses">الدورات المسجلة</a>، أو تطلب <a href="/ar/placement">تحديد المستوى مجانًا</a> لنقترح عليك المسار المناسب.</li><li>الحصص المباشرة تظهر في جدول حصصك، والكتب في مكتبتك.</li>'
-      : '<li>You go straight to your platform.</li><li>Choose a course from <a href="/library/courses">Recorded courses</a>, or request a <a href="/placement">free placement test</a> and we suggest the right path.</li><li>Live classes appear in your schedule, and books in your library.</li>') +
+      ? '<li>تدخل منصتك مباشرة.</li><li>تختار دورة من <a href="/ar/library/courses">الدورات</a>، أو تطلب <a href="/ar/placement">تحديد المستوى مجانًا</a> لنقترح عليك المسار المناسب.</li><li>الحصص المباشرة تظهر في جدول حصصك، والكتب في مكتبتك.</li>'
+      : '<li>You go straight to your platform.</li><li>Choose a course from <a href="/library/courses">Courses</a>, or request a <a href="/placement">free placement test</a> and we suggest the right path.</li><li>Live classes appear in your schedule, and books in your library.</li>') +
     "</ol></aside></section>"
   );
 }

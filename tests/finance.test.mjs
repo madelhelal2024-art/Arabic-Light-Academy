@@ -320,3 +320,32 @@ test("live courses: teacher, learners, generated classes and included books", ()
   assert.equal(a.teacher, main.id);
   assert.deepEqual(a.team, [helper.id]);
 });
+
+test("live classes: one meeting link for every upcoming class; teachers see how to reach learners", () => {
+  const { s, run, admin, main, helper, learner } = world();
+  const hour = (h) => new Date(Date.now() + h * 3600000).toISOString();
+  run(admin, {
+    action: "planLive",
+    teacher: helper.id,
+    title: "Evening group",
+    program: "Arabic Language",
+    students: [learner.id],
+    slots: [1, 2, 3].map((d) => ({ start: hour(24 * d), end: hour(24 * d + 1) })),
+  });
+  const c = s.rows.find((r) => r.kind === "course" && r.title === "Evening group");
+  const classes = () => s.rows.filter((r) => r.kind === "session" && r.course === c.id);
+  // Someone who does not teach the course cannot set its link.
+  assert.throws(() => run(main, { action: "meetingLink", course: c.id, url: "https://zoom.us/j/1" }));
+  assert.throws(() => run(helper, { action: "meetingLink", course: c.id, url: "javascript:alert(1)" }));
+  run(helper, { action: "meetingLink", course: c.id, url: "https://zoom.us/j/123456789" });
+  assert.ok(classes().every((x) => x.url === "https://zoom.us/j/123456789"));
+  // The learner's phone and time zone reach the teacher, nothing more.
+  run(learner, { action: "saveProfile", name: learner.name, phone: "+20 100 000 0000", zone: "Africa/Cairo", city: "Cairo", summary: "Private note" });
+  const seen = view(s, helper).rows.find((r) => r.kind === "profile" && r.ref === learner.id);
+  assert.equal(seen.phone, "+20 100 000 0000");
+  assert.equal(seen.zone, "Africa/Cairo");
+  assert.equal(seen.city, undefined);
+  assert.equal(seen.summary, undefined);
+  // A teacher of another course does not see it.
+  assert.ok(!view(s, main).rows.some((r) => r.kind === "profile" && r.ref === learner.id));
+});

@@ -633,7 +633,14 @@ export function view(s: State, u: User) {
         return r.student === u.id || r.author === u.id;
       if (r.kind === "earning" || r.kind === "payout")
         return r.teacher === u.id;
-      if (r.kind === "profile") return r.ref === u.id;
+      // Teachers see their own learners' profiles, for contact and time zone.
+      if (r.kind === "profile")
+        return (
+          r.ref === u.id ||
+          (teacher &&
+            peers.has(r.ref!) &&
+            s.users.some((x) => x.id === r.ref && x.role === "student"))
+        );
       if (r.kind === "affiliate" || r.kind === "commission") return false;
       // Archived totals: own, and for teachers those of people they teach.
       if (r.kind === "tally")
@@ -675,6 +682,24 @@ export function view(s: State, u: User) {
     .map((r) =>
       // Proctoring notes are for staff only.
       r.kind === "proctor" && !admin && !teacher ? { ...r, notes: "" } : r,
+    )
+    .map((r) =>
+      // A learner's profile, as a teacher sees it: how to reach them.
+      r.kind === "profile" && r.ref !== u.id && !admin
+        ? ({
+            id: r.id,
+            kind: r.kind,
+            ref: r.ref,
+            title: r.title,
+            status: r.status,
+            created: r.created,
+            updated: r.updated,
+            author: r.author,
+            phone: r.phone,
+            zone: r.zone,
+            country: r.country,
+          } as Row)
+        : r,
     )
     .map((r) => {
       // Scheduled lessons stay closed to learners until they open.
@@ -1625,6 +1650,38 @@ export function operate(s: State, u: User, p: any) {
     for (const id of roster)
       notify(id, "New classes · " + c.title, plan.length + " · " + name);
     notify(teacherId, "New classes · " + c.title, plan.length + " · " + name);
+    return;
+  }
+  if (p.action === "meetingLink") {
+    // A teacher sets the meeting link once (Zoom, Google Meet, Teams…) and it
+    // goes on every upcoming class of the course that they teach; learners
+    // see it with each class.
+    const c = find(p.course, "course");
+    check(admin || (teacher && active(s, u, c.id)), "Access denied", 403);
+    const url = safeUrl(p.url, false);
+    check(url, "Enter the meeting link", 400);
+    const now = Date.now();
+    const classes = s.rows.filter(
+      (x) =>
+        x.kind === "session" &&
+        x.course === c.id &&
+        x.status === "Scheduled" &&
+        Date.parse(x.end || x.start!) > now &&
+        (admin || !x.teacher || x.teacher === u.id),
+    );
+    check(classes.length, "No upcoming classes in this course", 409);
+    for (const x of classes) patch(x, { url });
+    const learners = new Set(
+      s.rows
+        .filter(
+          (x) =>
+            x.kind === "enrollment" &&
+            x.course === c.id &&
+            x.status === "Active",
+        )
+        .map((x) => x.student!),
+    );
+    for (const id of learners) notify(id, "Class link · " + c.title, url);
     return;
   }
   if (p.action === "saveRecording") {

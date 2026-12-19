@@ -151,7 +151,7 @@ export function BooksAdmin({
                 <div className="row actions">
                   <a
                     className="button"
-                    href={"/bookstore/" + b.id}
+                    href={"/library/" + b.id}
                     target="_blank"
                     rel="noreferrer"
                   >

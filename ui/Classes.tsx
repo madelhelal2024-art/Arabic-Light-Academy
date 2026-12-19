@@ -1,0 +1,474 @@
+"use client";
+// Live classes as each person needs them:
+// - a teacher sees their schedule per course, sets the meeting link once for
+//   every upcoming class, and can message each learner on WhatsApp;
+// - a learner sees the next classes in their own time zone, with the link
+//   opening shortly before each class;
+// - an administrator watches the classes running now and those coming up,
+//   per teacher, and can join any of them.
+import { useEffect, useState } from "react";
+import {
+  CalendarClock,
+  Clock,
+  Link2,
+  MessageCircle,
+  Radio,
+  Users,
+  Video,
+  ArrowUpRight,
+} from "lucide-react";
+import { tx, activeLocale } from "./i18n";
+import { platformOf } from "./Sessions";
+import type { Row } from "../lib/domain";
+
+type Person = { id: string; name: string; role: string; enabled?: boolean };
+// The join link opens this long before a class starts.
+export const EARLY = 15 * 60000;
+
+const zoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+function when(v: string, zone?: string) {
+  try {
+    return new Date(v).toLocaleString(activeLocale(), {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: zone || undefined,
+    });
+  } catch {
+    return new Date(v).toLocaleString(activeLocale());
+  }
+}
+const minutes = (r: Row) =>
+  Math.max(0, Math.round((Date.parse(r.end!) - Date.parse(r.start!)) / 60000));
+const hours = (m: number) =>
+  m >= 60
+    ? (m / 60).toFixed(m % 60 ? 1 : 0) + " " + tx("h")
+    : m + " " + tx("min");
+function useNow(every = 30000) {
+  const [now, set] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => set(Date.now()), every);
+    return () => clearInterval(t);
+  }, [every]);
+  return now;
+}
+// Class number within its course, counting every class in date order.
+function numbering(sessions: Row[]) {
+  const n = new Map<string, number>();
+  const byCourse = new Map<string, Row[]>();
+  for (const s of sessions) {
+    const list = byCourse.get(s.course!) || [];
+    list.push(s);
+    byCourse.set(s.course!, list);
+  }
+  for (const list of byCourse.values())
+    list
+      .filter((s) => s.status !== "Cancelled")
+      .sort((a, b) => a.start!.localeCompare(b.start!))
+      .forEach((s, i) => n.set(s.id, i + 1));
+  return n;
+}
+// A WhatsApp link with the class reminder written for the learner.
+export function whatsapp(
+  phone: string,
+  o: {
+    name: string;
+    course: string;
+    number: number;
+    time: string;
+    url: string;
+  },
+  ar: boolean,
+) {
+  const digits = phone.replace(/[^\d]/g, "").replace(/^00/, "");
+  const text = ar
+    ? `السلام عليكم ${o.name}،\nتذكير بالحصة رقم ${o.number} من «${o.course}»\nالموعد: ${o.time} (بتوقيتك)\nرابط الحصة: ${o.url || "سيُرسل قريبًا"}\nأكاديمية Arabic Light`
+    : `Hello ${o.name},\nA reminder of class ${o.number} of "${o.course}"\nTime: ${o.time} (your time)\nClass link: ${o.url || "coming soon"}\nArabic Light Academy`;
+  return "https://wa.me/" + digits + "?text=" + encodeURIComponent(text);
+}
+
+export function TeacherClasses({
+  rows,
+  users,
+  me,
+  busy,
+  send,
+}: {
+  rows: Row[];
+  users: Person[];
+  me: Person;
+  busy: boolean;
+  send: (p: any) => Promise<boolean>;
+}) {
+  const now = useNow();
+  const ar = activeLocale().startsWith("ar");
+  const sessions = rows.filter(
+    (r) =>
+      r.kind === "session" &&
+      !r.archived &&
+      (me.role === "admin" || !r.teacher || r.teacher === me.id),
+  );
+  const number = numbering(sessions);
+  const courses = rows.filter(
+    (c) => c.kind === "course" && sessions.some((s) => s.course === c.id),
+  );
+  const profile = (id: string) =>
+    rows.find((r) => r.kind === "profile" && r.ref === id);
+  const [links, setLinks] = useState<Record<string, string>>({});
+  if (!courses.length)
+    return (
+      <section className="panel empty-state">
+        <CalendarClock />
+        <p>
+          {tx("No live classes yet. The administration adds your classes.")}
+        </p>
+      </section>
+    );
+  return (
+    <div className="stack my-classes">
+      <p className="muted-note">
+        <Clock /> {tx("Times are shown in your time zone")}:{" "}
+        <b dir="ltr">{zoneName()}</b>
+      </p>
+      {courses.map((c) => {
+        const mine = sessions
+          .filter((s) => s.course === c.id && s.status !== "Cancelled")
+          .sort((a, b) => a.start!.localeCompare(b.start!));
+        const upcoming = mine.filter((s) => Date.parse(s.end!) > now);
+        const next = upcoming[0];
+        const total = mine.reduce((m, s) => m + minutes(s), 0);
+        const done = mine.filter((s) => Date.parse(s.end!) <= now).length;
+        const learners = rows
+          .filter(
+            (e) =>
+              e.kind === "enrollment" &&
+              e.course === c.id &&
+              e.status === "Active",
+          )
+          .map((e) => users.find((u) => u.id === e.student))
+          .filter(Boolean) as Person[];
+        const current = next?.url || "";
+        const link = links[c.id] ?? current;
+        return (
+          <section className="panel stack class-course" key={c.id}>
+            <div className="row between">
+              <h3 dir="auto">
+                <Video /> {c.title}
+              </h3>
+              <div className="row">
+                <span className="tag">
+                  {mine.length} {tx("classes")} · {hours(total)}
+                </span>
+                <span className="tag">
+                  {done} / {mine.length} {tx("done")}
+                </span>
+                <span className="tag">
+                  <Users /> {learners.length}
+                </span>
+              </div>
+            </div>
+            <form
+              className="row link-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (
+                  await send({ action: "meetingLink", course: c.id, url: link })
+                )
+                  setLinks({ ...links, [c.id]: undefined as any });
+              }}
+            >
+              <label className="grow">
+                <Link2 />{" "}
+                {tx(
+                  "Meeting link for all upcoming classes (Zoom, Google Meet, Teams)",
+                )}
+                <input
+                  dir="ltr"
+                  type="url"
+                  required
+                  placeholder="https://"
+                  value={link}
+                  onChange={(e) =>
+                    setLinks({ ...links, [c.id]: e.target.value })
+                  }
+                />
+              </label>
+              {link && <span className="tag">{platformOf(link)}</span>}
+              <button
+                className="primary"
+                disabled={busy || !upcoming.length || !link || link === current}
+              >
+                {tx("Save for all classes")}
+              </button>
+            </form>
+            {upcoming.length ? (
+              <table className="classes-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>{tx("Time")}</th>
+                    <th>{tx("Duration")}</th>
+                    <th>{tx("Link")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {upcoming.slice(0, 12).map((s) => {
+                    const live =
+                      Date.parse(s.start!) - EARLY <= now &&
+                      now < Date.parse(s.end!);
+                    return (
+                      <tr key={s.id} className={live ? "live" : ""}>
+                        <td>{number.get(s.id)}</td>
+                        <td>
+                          {when(s.start!)}{" "}
+                          {live && (
+                            <span className="tag Published">
+                              <Radio /> {tx("Now")}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {minutes(s)} {tx("min")}
+                        </td>
+                        <td>
+                          {s.url ? (
+                            <a href={s.url} target="_blank" rel="noreferrer">
+                              {platformOf(s.url)} <ArrowUpRight />
+                            </a>
+                          ) : (
+                            <small className="warn">{tx("No link yet")}</small>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <p className="empty">{tx("No upcoming classes")}</p>
+            )}
+            {!!learners.length && (
+              <div className="stack">
+                <h4>{tx("Learners")}</h4>
+                <ul className="learner-list">
+                  {learners.map((l) => {
+                    const pr = profile(l.id);
+                    const phone = pr?.phone || "";
+                    const zone = pr?.zone || "";
+                    const time = next ? when(next.start!, zone) : "";
+                    return (
+                      <li key={l.id} className="row between">
+                        <span>
+                          <b dir="auto">{l.name}</b>
+                          {next && (
+                            <small>
+                              {" · "}
+                              {tx("Next class at their time")}: {time}
+                              {zone && <span dir="ltr"> ({zone})</span>}
+                            </small>
+                          )}
+                        </span>
+                        {phone && next ? (
+                          <a
+                            className="button whatsapp"
+                            href={whatsapp(
+                              phone,
+                              {
+                                name: l.name,
+                                course: c.title,
+                                number: number.get(next.id) || 1,
+                                time,
+                                url: next.url || "",
+                              },
+                              ar,
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={
+                              tx("Message on WhatsApp") + " · " + l.name
+                            }
+                          >
+                            <MessageCircle /> {tx("WhatsApp")}
+                          </a>
+                        ) : (
+                          <small className="muted-note">
+                            {phone
+                              ? tx("No upcoming class")
+                              : tx("No phone number in the learner's profile")}
+                          </small>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+export function StudentClasses({ rows }: { rows: Row[] }) {
+  const now = useNow();
+  const sessions = rows
+    .filter(
+      (r) =>
+        r.kind === "session" &&
+        !r.archived &&
+        r.status === "Scheduled" &&
+        Date.parse(r.end!) > now,
+    )
+    .sort((a, b) => a.start!.localeCompare(b.start!));
+  const number = numbering(rows.filter((r) => r.kind === "session"));
+  if (!sessions.length) return null;
+  const course = (id?: string) =>
+    rows.find((r) => r.kind === "course" && r.id === id)?.title || "";
+  return (
+    <section className="panel stack my-classes">
+      <div className="row between">
+        <h3>
+          <CalendarClock /> {tx("My next classes")}
+        </h3>
+        <small className="muted-note">
+          {tx("Your time zone")}: <b dir="ltr">{zoneName()}</b>
+        </small>
+      </div>
+      <ul className="next-classes">
+        {sessions.slice(0, 6).map((s) => {
+          const start = Date.parse(s.start!);
+          const open = start - EARLY <= now;
+          const live = start <= now;
+          return (
+            <li key={s.id} className={"row between" + (live ? " live" : "")}>
+              <span>
+                <b dir="auto">
+                  {course(s.course)} · {tx("Class")} {number.get(s.id)}
+                </b>
+                <small>
+                  {when(s.start!)} · {minutes(s)} {tx("min")}
+                </small>
+              </span>
+              {s.url && open ? (
+                <a
+                  className="button primary"
+                  href={s.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Video /> {tx("Join the class")} ({platformOf(s.url)})
+                </a>
+              ) : (
+                <small className="muted-note">
+                  {s.url
+                    ? tx("The link opens 15 minutes before the class")
+                    : tx("The teacher will add the class link")}
+                </small>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+export function TeacherMonitor({
+  rows,
+  users,
+}: {
+  rows: Row[];
+  users: Person[];
+}) {
+  const now = useNow(20000);
+  const day = 24 * 3600000;
+  const sessions = rows
+    .filter(
+      (r) =>
+        r.kind === "session" &&
+        !r.archived &&
+        r.status === "Scheduled" &&
+        Date.parse(r.end!) > now &&
+        Date.parse(r.start!) < now + day,
+    )
+    .sort((a, b) => a.start!.localeCompare(b.start!));
+  const course = (id?: string) =>
+    rows.find((r) => r.kind === "course" && r.id === id);
+  const teacherOf = (s: Row) =>
+    users.find((u) => u.id === (s.teacher || course(s.course)?.teacher));
+  const live = sessions.filter((s) => Date.parse(s.start!) <= now);
+  const soon = sessions.filter((s) => Date.parse(s.start!) > now);
+  const learners = (s: Row) =>
+    rows.filter(
+      (e) =>
+        e.kind === "enrollment" &&
+        e.course === s.course &&
+        e.status === "Active",
+    ).length;
+  const card = (s: Row, isLive: boolean) => {
+    const t = teacherOf(s);
+    return (
+      <article
+        className={"quiz-card monitor-card" + (isLive ? " live" : "")}
+        key={s.id}
+      >
+        <div className="quiz-title">
+          <i>{isLive ? <Radio /> : <Clock />}</i>
+          <span>
+            <b dir="auto">{t?.name || tx("No teacher")}</b>
+            <small dir="auto">
+              {course(s.course)?.title} · {s.title}
+            </small>
+          </span>
+        </div>
+        <small>
+          {when(s.start!)} · {minutes(s)} {tx("min")} · <Users /> {learners(s)}
+        </small>
+        {s.url ? (
+          <a
+            className={"button" + (isLive ? " primary" : "")}
+            href={s.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Video />{" "}
+            {isLive ? tx("Join the live class") : tx("Open the class link")} (
+            {platformOf(s.url)})
+          </a>
+        ) : (
+          <small className="warn">
+            {tx("The teacher has not added a link")}
+          </small>
+        )}
+      </article>
+    );
+  };
+  return (
+    <div className="stack teacher-monitor">
+      <section className="panel stack">
+        <h3>
+          <Radio /> {tx("Live now")} <span className="tag">{live.length}</span>
+        </h3>
+        {live.length ? (
+          <div className="quiz-grid">{live.map((s) => card(s, true))}</div>
+        ) : (
+          <p className="empty">{tx("No class is running now")}</p>
+        )}
+      </section>
+      <section className="panel stack">
+        <h3>
+          <Clock /> {tx("Next 24 hours")}{" "}
+          <span className="tag">{soon.length}</span>
+        </h3>
+        {soon.length ? (
+          <div className="quiz-grid">{soon.map((s) => card(s, false))}</div>
+        ) : (
+          <p className="empty">{tx("No classes in the next 24 hours")}</p>
+        )}
+      </section>
+    </div>
+  );
+}

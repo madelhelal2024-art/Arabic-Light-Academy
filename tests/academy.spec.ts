@@ -1670,15 +1670,15 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
   await expect(visitor).toHaveURL(/\/ar\/library\/courses$/);
   await expect(visitor.locator(".library-tabs a")).toHaveText([
     "📚 الكتب",
-    "🎓 الدورات المسجلة",
+    "🎓 الدورات",
   ]);
   await expect(
     visitor.locator('.library-tabs a[aria-current="page"]'),
-  ).toHaveText("🎓 الدورات المسجلة");
+  ).toHaveText("🎓 الدورات");
   const old = await visitor.request.get("/bookstore/cart", { maxRedirects: 0 });
   expect(old.status()).toBe(301);
   expect(old.headers()["location"]).toBe("/library/cart");
-  // The header follows the original site: categories, then the main pages.
+  // The header: the main pages and the programs menu, no categories menu.
   const nav = visitor.locator("#nav");
   await expect(nav.locator(":scope > a")).toHaveText([
     "الرئيسية",
@@ -1689,7 +1689,6 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
     "تواصل معنا",
   ]);
   await expect(nav.locator(":scope > details > summary")).toHaveText([
-    /التصنيفات/,
     /البرامج/,
   ]);
   // Programs open a dropdown of the academy's programs.
@@ -1702,9 +1701,8 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
     "القرآن والتجويد",
   ]);
   await nav.locator(".programs-menu summary").click();
-  await nav.locator(".cats:not(.programs-menu) summary").click();
-  await nav.locator(".cats:not(.programs-menu) a").first().click();
-  await expect(visitor).toHaveURL(/courses\?category=/);
+  // A category filter still works from the courses page address.
+  await visitor.goto("/ar/library/courses?category=Arabic%20Language");
   await expect(visitor.locator("#store-series")).toHaveValue("Arabic Language");
   await expect(
     visitor.locator(".course-pub", { hasText: "Catalogue free course" }),
@@ -2821,4 +2819,66 @@ test("Blog: an Arabic-only post is offered in Arabic only; old blog addresses mo
   expect(old.headers().location).toBe("/arabic-only-post");
   const list = await page.request.get("/blogs", { maxRedirects: 0 });
   expect(list.headers().location).toBe("/blog");
+});
+
+test("Live classes: the teacher sets one link and messages learners; the learner and the admin see the classes", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.role === "teacher").id;
+  const studentId = info.users.find((u: any) => u.role === "student").id;
+  const at = (h: number) => new Date(Date.now() + h * 3600000).toISOString();
+  await act(page, {
+    action: "planLive",
+    teacher: teacherId,
+    title: "Link course",
+    program: "Arabic Language",
+    students: [studentId],
+    slots: [
+      { start: at(5), end: at(6) },
+      { start: at(29), end: at(30) },
+    ],
+    name: "Group class",
+  });
+  const learner = await browser.newPage();
+  await sign(learner, "student");
+  await act(learner, {
+    action: "saveProfile",
+    name: info.users.find((u: any) => u.id === studentId).name,
+    phone: "+20 100 123 4567",
+    zone: "Africa/Cairo",
+  });
+
+  const teacher = await browser.newPage();
+  await sign(teacher, "teacher");
+  await openPage(teacher, "Class schedule");
+  const card = teacher.locator(".class-course", { hasText: "Link course" });
+  await card
+    .getByLabel(/Meeting link for all upcoming classes/)
+    .fill("https://zoom.us/j/987654321");
+  await card.getByRole("button", { name: "Save for all classes" }).click();
+  await expect(card.locator(".classes-table a").first()).toContainText("Zoom");
+  await expect(card.locator(".classes-table a")).toHaveCount(2);
+  const wa = card.getByRole("link", { name: /Message on WhatsApp/ });
+  const href = (await wa.getAttribute("href"))!;
+  expect(href).toContain("https://wa.me/201001234567?text=");
+  expect(decodeURIComponent(href)).toContain("https://zoom.us/j/987654321");
+
+  await learner.reload();
+  await openPage(learner, "Class schedule");
+  const next = learner.locator(".next-classes li", { hasText: "Link course" });
+  await expect(next.first()).toContainText(
+    "The link opens 15 minutes before the class",
+  );
+  await expect(learner.locator(".next-classes a")).toHaveCount(0);
+
+  await page.reload();
+  await openPage(page, "Teacher monitoring");
+  await expect(
+    page.locator(".monitor-card", { hasText: "Link course" }),
+  ).toContainText("Zoom");
+  await teacher.close();
+  await learner.close();
 });

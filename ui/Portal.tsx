@@ -68,6 +68,12 @@ import { Profile } from "./Profile";
 import { Help } from "./Help";
 import { LiveSessions, Recordings } from "./Sessions";
 import { LiveCourses } from "./LiveCourses";
+import {
+  TeacherClasses,
+  StudentClasses,
+  TeacherMonitor,
+  EARLY,
+} from "./Classes";
 import Builder from "./Builder";
 import Board from "./Board";
 import Member from "./Member";
@@ -134,6 +140,7 @@ const nav: Record<Role, Section[]> = {
       [
         "Enrollments",
         "Live courses",
+        "Teacher monitoring",
         "Class schedule",
         "Session statistics",
         "Recordings",
@@ -1553,17 +1560,23 @@ export default function Portal({
           </small>
         )}
         <div className="row">
-          {r.url && r.status !== "Cancelled" && (
-            <a
-              className="button primary"
-              href={r.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {r.kind === "session" ? tx("Join session") : tx("Open link")}{" "}
-              <ArrowUpRight />
-            </a>
-          )}
+          {r.url &&
+            r.status !== "Cancelled" &&
+            !(
+              student &&
+              r.kind === "session" &&
+              Date.parse(r.start!) - EARLY > Date.now()
+            ) && (
+              <a
+                className="button primary"
+                href={r.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {r.kind === "session" ? tx("Join session") : tx("Open link")}{" "}
+                <ArrowUpRight />
+              </a>
+            )}
           {r.file && r.kind !== "book" && (
             <a
               className="button primary"
@@ -2143,7 +2156,7 @@ export default function Portal({
                 {tx("You are not enrolled in a course yet.")}{" "}
                 <a
                   className="button primary"
-                  href={(lang === "ar" ? "/ar" : "") + "/courses"}
+                  href={(lang === "ar" ? "/ar" : "") + "/library/courses"}
                 >
                   {tx("Browse courses")}
                 </a>
@@ -2153,9 +2166,9 @@ export default function Portal({
             <p>
               <a
                 className="button primary"
-                href={(lang === "ar" ? "/ar" : "") + "/bookstore"}
+                href={(lang === "ar" ? "/ar" : "") + "/library"}
               >
-                {tx("Visit the bookstore")}
+                {tx("Visit the library")}
               </a>
             </p>
           )}
@@ -2253,14 +2266,12 @@ export default function Portal({
           </nav>
           {["student", "parent"].includes(me.role) && (
             <div className="site-links">
-              <a href={(lang === "ar" ? "/ar" : "") + "/courses"}>
+              <a
+                href={(lang === "ar" ? "/ar" : "") + "/library/courses"}
+                target="_blank"
+                rel="noreferrer"
+              >
                 <GraduationCap /> {tx("Browse courses")}
-              </a>
-              <a href={(lang === "ar" ? "/ar" : "") + "/bookstore"}>
-                <LibraryBig /> {tx("Bookstore")}
-              </a>
-              <a href={lang === "ar" ? "/ar" : "/"}>
-                <Globe /> {tx("Academy website")}
               </a>
             </div>
           )}
@@ -2317,7 +2328,12 @@ export default function Portal({
                   speak(next);
                 }}
               >
-                {lang === "ar" ? tx("English") : "العربية"}
+                <abbr
+                  className="lang-letter"
+                  title={lang === "ar" ? "English" : "العربية"}
+                >
+                  {lang === "ar" ? "E" : "ع"}
+                </abbr>
               </button>
               <a
                 href="/"
@@ -2327,6 +2343,16 @@ export default function Portal({
                 rel="noreferrer"
               >
                 <Globe />
+              </a>
+              <a
+                href={lang === "ar" ? "/ar/library" : "/library"}
+                className="icon"
+                title={tx("Library")}
+                aria-label={tx("Library")}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <LibraryBig />
               </a>
               <button
                 title={tx("Refresh")}
@@ -2442,14 +2468,6 @@ export default function Portal({
                         <Icon /> {tx(label)}
                       </button>
                     ))}
-                    <a
-                      role="menuitem"
-                      href="/"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <Globe /> {tx("Visit website")}
-                    </a>
                     <button
                       role="menuitem"
                       className="danger"
@@ -2512,6 +2530,18 @@ export default function Portal({
               )}
             </div>
             {error && !modal && <p role="alert">{error}</p>}
+            {page === "Class schedule" && teacher && (
+              <TeacherClasses
+                rows={rows}
+                users={users}
+                me={me}
+                busy={busy}
+                send={send}
+              />
+            )}
+            {page === "Class schedule" && student && (
+              <StudentClasses rows={rows} />
+            )}
             {author && page === "Courses" && building !== undefined ? (
               <CourseBuilder
                 key={(building?.id || "new") + (building?.updated || "")}
@@ -2540,6 +2570,8 @@ export default function Portal({
               <Board />
             ) : page === "Reports" || page === "Progress" ? (
               reports
+            ) : page === "Teacher monitoring" && admin ? (
+              <TeacherMonitor rows={rows} users={users} />
             ) : page === "Live courses" && admin ? (
               <LiveCourses rows={rows} users={users} busy={busy} send={send} />
             ) : page === "Session statistics" && staff ? (

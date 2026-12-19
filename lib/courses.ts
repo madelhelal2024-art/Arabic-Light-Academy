@@ -565,7 +565,7 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
     '<p class="crumbs"><a href="' +
     base +
     '/library/courses">' +
-    (ar ? "المكتبة · الدورات المسجلة" : "Library · Recorded courses") +
+    (ar ? "المكتبة · الدورات" : "Library · Courses") +
     "</a> · " +
     esc(c.title) +
     ' <a class="cart-link" href="' +
@@ -678,7 +678,7 @@ export function libraryTabs(lang: Lang, current: "books" | "courses") {
     tab(
       "courses",
       "/library/courses",
-      ar ? "🎓 الدورات المسجلة" : "🎓 Recorded courses",
+      ar ? "🎓 الدورات" : "🎓 Courses",
     ) +
     "</nav>"
   );

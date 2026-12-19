@@ -4573,3 +4573,23 @@ table.attempts td {
   border: 1px solid #e3ddd8;
   border-radius: 10px;
 }
+.lang-letter{text-decoration:none;font-weight:800;font-size:16px}
+/* Live classes: teacher, learner and monitoring views */
+.my-classes .muted-note svg,
+.my-classes h3 svg,
+.my-classes h4 svg { width: 18px; height: 18px; vertical-align: -3px; }
+.class-course .link-form { align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+.class-course .link-form .grow { flex: 1 1 340px; }
+.classes-table { width: 100%; border-collapse: collapse; }
+.classes-table th, .classes-table td { padding: 8px 10px; border-bottom: 1px solid #eee; text-align: start; }
+.classes-table tr.live td { background: #eef8f1; }
+.classes-table a { display: inline-flex; gap: 4px; align-items: center; }
+.classes-table svg, .monitor-card svg { width: 15px; height: 15px; vertical-align: -2px; }
+.learner-list, .next-classes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.learner-list li, .next-classes li { padding: 10px 12px; border: 1px solid #eee; border-radius: 10px; gap: 10px; flex-wrap: wrap; }
+.next-classes li span { display: grid; gap: 2px; }
+.next-classes li.live { border-color: #2f7a4a; background: #eef8f1; }
+.button.whatsapp { background: #25d366; color: #fff; border-color: #25d366; }
+.button.whatsapp:hover { background: #1ebe5b; }
+.warn { color: #a0473b; }
+.monitor-card.live { border-color: #2f7a4a; box-shadow: 0 0 0 2px #2f7a4a22; }
