@@ -23,6 +23,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import ArticleWriter from "./ArticleWriter";
+import PostEditor from "./PostEditor";
 import {
   builtins,
   initialPage,
@@ -57,7 +58,8 @@ export default function Builder({ rows, update, posts }: Props) {
     [full, expand] = useState(false),
     [filter, filterBy] = useState("All"),
     [create, creating] = useState(false),
-    [writer, writing] = useState(false);
+    [writer, writing] = useState(false),
+    [designer, setDesigner] = useState(false);
   const iframe = useRef<HTMLIFrameElement>(null),
     canvas = useRef<HTMLDivElement>(null);
   const docs = rows.filter((x) => x.page),
@@ -118,6 +120,7 @@ export default function Builder({ rows, update, posts }: Props) {
     msg("");
     creating(false);
     expand(false);
+    setDesigner(false);
   }
   function edit(state: Page) {
     if (p) past([...undo.slice(-49), p]);
@@ -227,7 +230,10 @@ export default function Builder({ rows, update, posts }: Props) {
                 if (slugs.includes(slug)) throw Error("Path is already used");
                 let page = initialPage(slug, posts);
                 page.title = String(fd.get("title"));
-                page.blocks[0].en[0] = page.title;
+                if (posts) {
+                  page.arTitle = page.title;
+                  page.blocks = [];
+                } else page.blocks[0].en[0] = page.title;
                 open(slug, page);
               } catch (e: any) {
                 msg(tx(e.message));
@@ -351,6 +357,22 @@ export default function Builder({ rows, update, posts }: Props) {
       msg("");
     }
   };
+  if (p.post && !designer)
+    return (
+      <PostEditor
+        page={p}
+        layout={layout}
+        busy={busy}
+        message={err}
+        published={docs.some(
+          (x) => x.slug === p.slug && x.kind === "publication",
+        )}
+        edit={edit}
+        save={save}
+        back={back}
+        classic={() => setDesigner(true)}
+      />
+    );
   const title = lang === "ar" ? "arTitle" : "title",
     desc = lang === "ar" ? "arDescription" : "description";
   const history = docs.filter((x) => x.slug === p.slug);

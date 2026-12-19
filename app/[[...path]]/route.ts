@@ -249,8 +249,10 @@ export async function GET(
               "/" +
               esc(key) +
               '">' +
-              (p.share
-                ? '<img alt="" loading="lazy" src="' + esc(p.share) + '"/>'
+              ((ar && p.arShare) || p.share
+                ? '<img alt="" loading="lazy" src="' +
+                  esc((ar && p.arShare) || p.share) +
+                  '"/>'
                 : "") +
               "<small>" +
               esc(category(p)) +

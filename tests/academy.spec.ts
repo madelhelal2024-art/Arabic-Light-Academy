@@ -290,21 +290,35 @@ test("Mobile page creation, SEO, Arabic and draft conflict", async ({
   await page.locator("[name=title]").fill("Learning letters");
   await page.locator("[name=slug]").fill("learn-letters");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await page.getByText("SEO", { exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "Description", exact: true })
-    .fill("Lesson on letters");
-  await page.getByLabel("Author name").fill("Academy editor");
-  await page.getByLabel("Category", { exact: true }).fill("Arabic practice");
-  await page.getByRole("button", { name: "AR", exact: true }).click();
-  await page
-    .locator(".inspector:not(.left) textarea")
-    .first()
-    .fill("تعلّم الحروف");
-  await page.getByLabel("Search title").fill("تعلّم الحروف");
-  const canvas = page.frameLocator("iframe").locator("main h2");
-  await expect(canvas).toContainText("تعلّم الحروف");
-  await expect(canvas).toBeVisible();
+  // The article editor: each language has its own title, summary and text.
+  const editor = page.locator(".post-editor");
+  const write = async (heading: string, para: string) => {
+    const area = editor.locator(".rich-area");
+    await area.click();
+    await page.keyboard.type(heading);
+    await editor.getByLabel("Paragraph format").selectOption("h2");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await editor.getByLabel("Paragraph format").selectOption("p");
+    await page.keyboard.type(para + " ");
+    await page.keyboard.press("Control+b");
+    await page.keyboard.type("bold");
+    await page.keyboard.press("Control+b");
+  };
+  await editor.getByRole("tab", { name: /English/ }).click();
+  await editor.getByLabel(/Article title/).fill("Learning letters");
+  await editor.getByLabel(/Summary for search/).fill("Lesson on letters");
+  await write("Letters step by step", "Start with the sounds.");
+  await editor.getByLabel("Author", { exact: true }).fill("Academy editor");
+  await editor.getByLabel(/Category/).fill("Arabic practice");
+  await editor.getByRole("tab", { name: /العربية/ }).click();
+  await editor.getByLabel(/Article title/).fill("تعلّم الحروف");
+  await write("تعلّم الحروف", "ابدأ بالأصوات.");
+  await editor.getByRole("button", { name: "Preview" }).click();
+  await expect(
+    page.getByRole("dialog").frameLocator("iframe").locator("main h2").first(),
+  ).toContainText("تعلّم الحروف");
+  await page.getByRole("dialog").getByTitle("Close").click();
   await page.screenshot({ path: "test-results/phone-editor.png" });
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Published to preview");
@@ -325,7 +339,17 @@ test("Mobile page creation, SEO, Arabic and draft conflict", async ({
     400,
   );
   await page.goto("/ar/learn-letters");
-  await expect(page.locator("main h2")).toContainText("تعلّم الحروف");
+  await expect(page.locator("main h2").first()).toContainText("تعلّم الحروف");
+  await expect(
+    page.locator(
+      'main .added.rich :is(strong, b, [style*="bold"], [style*="700"])',
+    ),
+  ).toHaveText("bold");
+  await page.goto("/learn-letters");
+  await expect(page.locator("main h2").first()).toContainText(
+    "Letters step by step",
+  );
+  await page.goto("/ar/learn-letters");
   await expect(page.locator("main h1")).toContainText("تعلّم الحروف");
   const schema = JSON.parse(
     (await page.locator('script[type="application/ld+json"]').textContent())!,

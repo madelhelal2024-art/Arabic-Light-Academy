@@ -7,6 +7,7 @@ import {
   choice,
   str,
   record,
+  richText as richCleaner,
   type State,
   type User,
 } from "./domain";
@@ -58,6 +59,8 @@ export type Page = {
   arDescription: string;
   canonical: string;
   share: string;
+  // The Arabic version's picture; the English one is "share".
+  arShare?: string;
   noindex: boolean;
   nofollow: boolean;
   sitemap: boolean;
@@ -65,12 +68,19 @@ export type Page = {
   menu: MenuItem[];
   rates: number[];
 };
-export const builtins: Record<string, { cls: string; layers: string[] }> =
-  model.pages;
+export const builtins: Record<string, { cls: string; layers: string[] }> = {
+  ...model.pages,
+  // The blog lists the real articles; the design's sample cards are left out.
+  blog: {
+    ...model.pages.blog,
+    layers: model.pages.blog.layers.filter((k: string) => k !== "blog-1"),
+  },
+};
 const templates: Record<string, Template> = model.templates;
 export const extras: Record<string, string> = {
   text: "Text",
   article: "Article section",
+  rich: "Article text",
   split: "Image & text",
   hero: "Hero",
   cta: "Call to action",
@@ -350,6 +360,7 @@ export function validatePage(p: Page) {
     check(!/[?#]/.test(p.canonical), "Invalid canonical URL", 400);
   }
   safeUrl(p.share);
+  if (p.arShare) safeUrl(p.arShare);
   check(
     Array.isArray(p.blocks) &&
       p.blocks.length <= 60 &&
@@ -458,6 +469,19 @@ export function savePage(s: State, u: User, p: any) {
     "A newer revision exists. Reopen this page.",
     409,
   );
+  // Article text from the post editor keeps only safe formatting.
+  page = {
+    ...page,
+    blocks: page.blocks.map((b) =>
+      b.type === "rich"
+        ? {
+            ...b,
+            en: [str(b.en[0], 200), richCleaner.clean(b.en[1] || "", 60000).html],
+            ar: [str(b.ar[0], 200), richCleaner.clean(b.ar[1] || "", 60000).html],
+          }
+        : b,
+    ),
+  };
   let kind = choice(p.action, ["draft", "publication", "remove"]);
   if (kind === "remove") {
     check(!Object.hasOwn(builtins, slug), "Built-in page", 400);
@@ -617,6 +641,12 @@ export function render(
           : b.type === "article"
             ? (t(0) ? "<h2>" + t(0) + "</h2>" : "") +
               richText(b[lang][1] ?? b.en[1] ?? "", lang)
+            : b.type === "rich"
+              ? (t(0) ? "<h2>" + t(0) + "</h2>" : "") +
+                // Cleaned when saved; the server cleans again before showing.
+                (typeof window === "undefined"
+                  ? richCleaner.clean(b[lang][1] ?? "", 60000).html
+                  : String(b[lang][1] ?? ""))
             : b.type === "video"
               ? "<h2>" +
                 t(0) +
@@ -746,6 +776,8 @@ export function render(
     editing || page.noindex || process.env.VERCEL_ENV !== "production";
   const category = rtl ? page.arCategory || page.category : page.category;
   const byline = page.byline?.trim() || "Arabic Light Academy";
+  // Each language can have its own picture; Arabic falls back to the English one.
+  const picture = (rtl && page.arShare) || page.share;
   const structured = page.post
     ? JSON.stringify({
         "@context": "https://schema.org",
@@ -754,7 +786,7 @@ export function render(
         inLanguage: lang,
         description: (rtl ? page.arDescription : page.description) || undefined,
         articleSection: category || undefined,
-        image: page.share || undefined,
+        image: picture || undefined,
         author: {
           "@type": page.byline?.trim() ? "Person" : "Organization",
           name: byline,
@@ -788,7 +820,15 @@ export function render(
             ),
           )
         : "") +
-      "</p></div>"
+      "</p>" +
+      (picture
+        ? '<img class="article-cover" src="' +
+          image(picture) +
+          '" alt="' +
+          title +
+          '"/>'
+        : "") +
+      "</div>"
     : "";
   return (
     '<!doctype html><html dir="' +
@@ -812,8 +852,8 @@ export function render(
     '"><meta property="og:type" content="' +
     (page.post ? "article" : "website") +
     '">' +
-    (page.share
-      ? '<meta property="og:image" content="' + image(page.share) + '">'
+    (picture
+      ? '<meta property="og:image" content="' + image(picture) + '">'
       : "") +
     (page.canonical
       ? '<link rel="canonical" href="' + image(page.canonical) + '">'

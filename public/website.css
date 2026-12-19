@@ -889,3 +889,74 @@ html[dir="rtl"] .ala-hero-grid > div:first-child {
   flex: none;
 }
 .blog-card time{white-space:nowrap;unicode-bidi:isolate}
+/* Article text written in the post editor. */
+.added.rich {
+  white-space: normal;
+  max-width: 820px;
+  padding-block: 18px;
+  font-size: 1.08rem;
+  line-height: 1.85;
+}
+.added.rich h2 {
+  margin: 30px 0 8px;
+}
+.added.rich h3 {
+  margin: 22px 0 4px;
+}
+.added.rich h4 {
+  margin: 18px 0 4px;
+}
+.added.rich p {
+  margin-block: 10px;
+}
+.added.rich ul,
+.added.rich ol {
+  padding-inline-start: 1.4em;
+  margin-block: 12px;
+}
+.added.rich li {
+  margin-block: 6px;
+}
+.added.rich a {
+  color: #9e512c;
+  text-decoration: underline;
+}
+.added.rich blockquote {
+  margin: 18px 0;
+  padding: 12px 18px;
+  border-inline-start: 4px solid #b86a3f;
+  background: #faf5f1;
+  border-radius: 8px;
+}
+.added.rich img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  margin-block: 14px;
+}
+.added.rich table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: 14px;
+  display: block;
+  overflow-x: auto;
+}
+.added.rich th,
+.added.rich td {
+  border: 1px solid #e3ddd8;
+  padding: 8px 10px;
+  text-align: start;
+}
+.added.rich hr {
+  border: 0;
+  border-top: 1px solid #e3ddd8;
+  margin-block: 24px;
+}
+.article-intro .article-cover {
+  display: block;
+  width: 100%;
+  max-height: 440px;
+  object-fit: cover;
+  border-radius: 16px;
+  margin-top: 18px;
+}
