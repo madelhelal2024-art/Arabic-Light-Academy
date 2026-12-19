@@ -1169,7 +1169,7 @@ abbr[title] { text-decoration: none; border: 0; cursor: pointer; }
 .ala-topics li { break-inside: avoid; padding: 10px 0 10px 0; padding-inline-start: 30px; position: relative; border-bottom: 1px dashed var(--line); }
 .ala-topics li::before { content: "✓"; position: absolute; inset-inline-start: 4px; color: var(--copper); font-weight: 700; }
 .ala-faq > h2 { text-align: center; margin: 0 0 18px; }
-.ala-steps-cta { display: flex; justify-content: center; margin: 26px 0 0; grid-column: 1 / -1; }
+.ala-steps .ala-steps-cta { display: flex; justify-content: center; margin: 26px 0 0; width: 100%; max-width: none; }
 @media (max-width: 1000px) {
   .ala-grid.cols3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
