@@ -1155,3 +1155,26 @@ abbr[title] { text-decoration: none; border: 0; cursor: pointer; }
   white-space: nowrap;
 }
 .help-head b { flex: 1; }
+
+/* Programme pages: intro with a picture, audience cards, topics, FAQ. */
+.ala-intro { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; }
+.ala-intro > img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 22px; box-shadow: var(--shadow); }
+.ala-intro-text h2 { margin: 0 0 14px; }
+.ala-intro-text p { margin: 0 0 12px; line-height: 1.8; }
+.ala-list { margin: 4px 0 14px; padding-inline-start: 22px; line-height: 1.9; }
+.ala-list li::marker { color: var(--copper); }
+.ala-grid.cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ala-audience .ala-card > img { height: 170px; }
+.ala-topics { list-style: none; margin: 0; padding: 0; columns: 3 240px; column-gap: 28px; }
+.ala-topics li { break-inside: avoid; padding: 10px 0 10px 0; padding-inline-start: 30px; position: relative; border-bottom: 1px dashed var(--line); }
+.ala-topics li::before { content: "✓"; position: absolute; inset-inline-start: 4px; color: var(--copper); font-weight: 700; }
+.ala-faq > h2 { text-align: center; margin: 0 0 18px; }
+.ala-steps-cta { display: flex; justify-content: center; margin: 26px 0 0; grid-column: 1 / -1; }
+@media (max-width: 1000px) {
+  .ala-grid.cols3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .ala-intro { grid-template-columns: 1fr; gap: 18px; }
+  .ala-grid.cols3 { grid-template-columns: 1fr; }
+  .ala-audience .ala-card > img { height: 190px; }
+}

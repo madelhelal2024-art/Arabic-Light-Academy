@@ -2620,8 +2620,9 @@ test("Live sessions: statistics, platform from the link, recordings for learners
     course: course.id,
     student: studentId,
   });
-  const start = new Date(Date.now() - 3 * 3600000);
-  start.setMinutes(0, 0, 0);
+  // Nine days back at an odd minute, clear of other tests' classes.
+  const start = new Date(Date.now() - 9 * 86400000 - 3 * 3600000);
+  start.setMinutes(17, 0, 0);
   await act(page, {
     action: "create",
     kind: "session",
