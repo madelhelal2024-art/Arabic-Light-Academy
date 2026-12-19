@@ -13,6 +13,7 @@ import {
 import { check, str, type User } from "../../../lib/domain";
 import { quote, placeOrder, fulfil } from "../../../lib/store";
 import { xpayReady, createCheckout } from "../../../lib/xpay";
+import { paypalReady, createPaypalOrder } from "../../../lib/paypal";
 import { sendMail, welcomeMail, storeReceipt } from "../../../lib/mail";
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ const summary = (q: ReturnType<typeof quote>) => ({
   discount: q.discount,
   total: q.total,
   code: q.coupon?.code || "",
+  missing: q.missing || [],
 });
 
 export async function POST(req: NextRequest) {
@@ -103,7 +105,20 @@ export async function POST(req: NextRequest) {
     const order = placeOrder(s, u, q, req.cookies.get("ala_ref")?.value);
     let url = "";
     if (q.total === 0) fulfil(s, order, "Free");
-    else if (xpayReady()) {
+    else if (p.method === "paypal" && paypalReady()) {
+      // PayPal: approve on PayPal's page; the return route captures.
+      const pp = await createPaypalOrder({
+        order: order.id,
+        amount: q.total,
+        currency: q.currency,
+        name: "Arabic Light Academy · " + order.title,
+        returnUrl: site + "/api/store/paypal?order=" + order.id,
+        cancelUrl: site + "/library/order/" + order.id + "?cancelled=1",
+      });
+      order.session = pp.id;
+      order.paidVia = "PayPal";
+      url = pp.url;
+    } else if (xpayReady()) {
       const session = await createCheckout({
         order: order.id,
         amount: q.total,

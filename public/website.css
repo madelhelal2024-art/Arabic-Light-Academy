@@ -1380,3 +1380,15 @@ a.surah-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(3
 .book-page canvas { display: block; width: 100%; height: auto; }
 .book-page figcaption { padding: 6px 12px; text-align: center; color: var(--steel); font-size: .82rem; border-top: 1px solid var(--line); }
 .book-wait { padding: 60px 20px; text-align: center; color: var(--steel); }
+
+/* Hidden parts stay hidden whatever their layout. */
+[hidden] { display: none !important; }
+.plan .plan-assess { display: block; margin-top: 10px; text-align: center; font-size: .88rem; color: var(--copper); }
+.plan button.btn { width: 100%; cursor: pointer; border: 0; font: inherit; }
+/* Payment method choice at checkout. */
+.pay-methods { display: grid; gap: 8px; border: 0; padding: 0; margin: 6px 0; }
+.pay-methods legend { font-weight: 700; margin-bottom: 6px; }
+.pay-method { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: #fff; }
+.pay-method:has(input:checked) { border-color: var(--copper); background: #fbf3ed; }
+.pay-method span { display: grid; }
+.pay-method small { color: var(--steel); }

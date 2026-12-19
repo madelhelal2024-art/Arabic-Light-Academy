@@ -217,13 +217,33 @@
             { length: max - min + 1 },
             (_, n) => "<option>" + (n + min) + "</option>",
           ).join("") +
-          '</select></label><a class="btn" href="' +
+          '</select></label><button type="button" class="btn" data-plan="' +
+          i +
+          '">' +
+          t("Subscribe now", "اشترك الآن") +
+          '</button><a class="plan-assess" href="' +
           (ar ? "/ar" : "") +
           '/placement">' +
-          t("Request assessment", "طلب تحديد المستوى") +
+          t("Not sure? Request a free assessment", "غير متأكد؟ اطلب تحديد المستوى مجانًا") +
           "</a></article>",
       )
       .join("");
+    // Subscribing puts the plan with its hours in the cart (same checkout as
+    // books and courses); the cart page prices it from the server.
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-plan]");
+      if (!b) return;
+      const hours = b.closest(".plan").querySelector("select").value;
+      let cart = [];
+      try {
+        cart = JSON.parse(localStorage.getItem("ala-cart") || "[]").filter(
+          (x) => typeof x === "string" && !/^plan-/.test(x),
+        );
+      } catch {}
+      cart.push("plan-" + b.dataset.plan + "-" + hours);
+      localStorage.setItem("ala-cart", JSON.stringify(cart.slice(-20)));
+      location.href = (ar ? "/ar" : "") + "/library/cart";
+    });
     box.addEventListener("change", () => {
       update();
       labelTables();

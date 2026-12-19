@@ -24,6 +24,7 @@ export const ageGroups = [
 ];
 export type Line = { book: Row; amount: number };
 export type Quote = {
+  missing?: string[];
   lines: Line[];
   currency: string;
   subtotal: number;
@@ -96,7 +97,27 @@ export function quote(
     400,
   );
   const unique = [...new Set(ids as string[])];
-  const lines = unique.map((id) => {
+  // Items taken off sale since they were added leave the cart quietly; the
+  // page drops them from the browser's cart.
+  const missing = unique.filter(
+    (id) =>
+      !/^plan-/.test(id) &&
+      !s.rows.some(
+        (r) =>
+          (r.kind === "book" || r.kind === "course" || r.kind === "bundle") &&
+          r.id === id &&
+          r.status === "Published" &&
+          (r.kind !== "bundle" || bundleOpen(s, r)),
+      ),
+  );
+  check(
+    missing.length < unique.length,
+    "The items in your cart are no longer available.",
+    409,
+  );
+  const lines = unique.filter((id) => !missing.includes(id)).map((id) => {
+    const plan = planLine(s, id);
+    if (plan) return { book: plan, amount: plan.amount! };
     // A cart holds books and paid courses; a course line enrols the buyer.
     // Bundles and learning paths enrol the buyer in each of their courses.
     const book = s.rows.find(
@@ -169,7 +190,43 @@ export function quote(
     discount,
     total: cents(Math.max(0, subtotal - discount)),
     coupon,
+    missing,
   };
+}
+// Monthly live-class plans: an hourly rate (set on the pricing page) times
+// the hours chosen. Same ranges as the pricing page (public/website.js).
+export const PLANS = [
+  { en: "Starter", ar: "البداية", min: 5, max: 8 },
+  { en: "Standard", ar: "الأساسية", min: 9, max: 13 },
+  { en: "Premium", ar: "المكثّفة", min: 14, max: 40 },
+];
+export function planRates(s: State): number[] {
+  const page = s.rows.find((r) => r.kind === "publication" && r.slug === "pricing")?.page as
+    | { rates?: number[] }
+    | undefined;
+  return Array.isArray(page?.rates) && page!.rates!.length === 3 ? page!.rates! : [12, 11, 10];
+}
+// A cart line for "plan-<plan>-<hours>", or undefined when it is not one.
+export function planLine(s: State, id: string): Row | undefined {
+  const m = /^plan-([0-2])-(\d{1,2})$/.exec(id);
+  if (!m) return undefined;
+  const plan = PLANS[+m[1]],
+    hours = +m[2];
+  check(hours >= plan.min && hours <= plan.max, "Choose the plan's hours again.", 400);
+  const rate = planRates(s)[+m[1]];
+  return {
+    id,
+    kind: "plan",
+    title: plan.en + " plan · " + hours + " hours a month",
+    status: "Published",
+    created: "",
+    updated: "",
+    author: "",
+    hours,
+    amount: cents(rate * hours),
+    currency: "USD",
+    level: plan.en,
+  } as Row;
 }
 // A pending order for what the buyer is about to pay.
 export function placeOrder(s: State, buyer: User, q: Quote, referral?: string) {
@@ -228,6 +285,29 @@ export function fulfil(s: State, order: Row, via: string) {
   });
   const items = order.items?.length ? order.items : [order.ref!];
   for (const id of items) {
+    // A live-class plan becomes a month's subscription with its hours; the
+    // administration schedules the classes.
+    const plan = /^plan-/.test(id) ? planLine(s, id) : undefined;
+    if (plan) {
+      const end = new Date(Date.now() + 30 * 864e5).toISOString();
+      s.rows.unshift(
+        record("subscription", plan.title, "Active", order.author, {
+          student: order.student,
+          hours: plan.hours,
+          end,
+          mode: "Classes",
+          body: "Paid online · order " + order.id.slice(0, 8),
+        }),
+      );
+      for (const admin of s.users.filter((u) => u.role === "admin" && u.enabled))
+        s.rows.unshift(
+          record("notice", "New live-class plan · " + plan.title, "Unread", order.author, {
+            ref: admin.id,
+            body: (s.users.find((u) => u.id === order.student)?.name || "") + " · schedule the classes",
+          }),
+        );
+      continue;
+    }
     const bought = s.rows.find(
       (r) => r.kind === "course" && r.id === id && r.status === "Published",
     );

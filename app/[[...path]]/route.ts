@@ -7,6 +7,8 @@ import {
   programsMenu,
 } from "../../lib/site";
 import { load, identify, stopwatch } from "../../lib/server";
+import { xpayReady } from "../../lib/xpay";
+import { paypalReady } from "../../lib/paypal";
 import { type State, type User, entitled } from "../../lib/domain";
 import { shelfPage, readerPage, seriesPage } from "../../lib/reader";
 import {
@@ -124,7 +126,7 @@ export async function GET(
   if (slug.startsWith("bookstore/")) {
     const rest = slug.slice("bookstore/".length);
     if (rest === "cart") {
-      store = cartPage(lang, member);
+      store = cartPage(lang, member, { card: xpayReady(), paypal: paypalReady() });
       storePage = {
         title: ar ? "سلة الكتب" : "Cart",
         description: "",

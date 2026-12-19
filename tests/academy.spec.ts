@@ -3349,3 +3349,28 @@ test("Website help button: WhatsApp or the assistant", async ({ page }) => {
     "assistant.js",
   );
 });
+
+test("Live-class plan: subscribe, pay at checkout, subscription opens", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const learner = await browser.newPage();
+  await sign(learner, "student");
+  await learner.goto("/pricing");
+  const plan = learner.locator("[data-plans] .plan").nth(1);
+  await plan.locator("select").selectOption("10");
+  await plan.locator("[data-plan]").click();
+  await expect(learner).toHaveURL(/library\/cart/);
+  await expect(learner.locator("#totals")).toContainText("110");
+  // No payment provider is set up here: the page says the academy confirms.
+  await expect(learner.locator(".store .note")).toContainText("Online payment is being set up");
+  await learner.locator("#pay").click();
+  await expect(learner).toHaveURL(/library\/order\//);
+  const order = learner.url().match(/order\/([0-9a-f-]{36})/)![1];
+  await act(page, { action: "status", id: order, status: "Approved" });
+  const mine = await (await learner.request.get("/api/academy")).json();
+  const sub = mine.rows.find((r: any) => r.kind === "subscription" && r.hours === 10);
+  expect(sub).toBeTruthy();
+  await learner.close();
+});

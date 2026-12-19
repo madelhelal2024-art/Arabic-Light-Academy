@@ -553,7 +553,11 @@ function related(
   );
 }
 
-export function cartPage(lang: Lang, member: boolean) {
+export function cartPage(
+  lang: Lang,
+  member: boolean,
+  methods: { card: boolean; paypal: boolean } = { card: false, paypal: false },
+) {
   const ar = lang === "ar";
   return (
     '<section class="wrap store cart" data-store="cart" data-member="' +
@@ -585,14 +589,48 @@ export function cartPage(lang: Lang, member: boolean) {
           ? 'يصلك رابط لاختيار كلمة المرور. لديك حساب؟ <a href="/login?next=/library/cart">سجّل الدخول</a>.'
           : 'We email you a link to choose a password. Already have an account? <a href="/login?next=/library/cart">Sign in</a>.') +
         "</small></fieldset>") +
+    // How to pay: the card page (XPay) and PayPal when each is set up; with
+    // neither, the order is recorded and the academy confirms it by hand.
+    (methods.card || methods.paypal
+      ? '<fieldset class="pay-methods"><legend>' +
+        (ar ? "طريقة الدفع" : "Payment method") +
+        "</legend>" +
+        (methods.card
+          ? '<label class="pay-method"><input type="radio" name="method" value="card" checked/><span><b>' +
+            (ar ? "بطاقة بنكية أو محفظة" : "Card or wallet") +
+            "</b><small>Visa · Mastercard · Meeza · " +
+            (ar ? "المحافظ الإلكترونية" : "mobile wallets") +
+            "</small></span></label>"
+          : "") +
+        (methods.paypal
+          ? '<label class="pay-method"><input type="radio" name="method" value="paypal"' +
+            (methods.card ? "" : " checked") +
+            '/><span><b>PayPal</b><small>' +
+            (ar ? "ادفع بحساب PayPal أو ببطاقتك عبر PayPal" : "Pay with your PayPal account or a card through PayPal") +
+            "</small></span></label>"
+          : "") +
+        "</fieldset>"
+      : '<p class="note">' +
+        (ar
+          ? "الدفع الإلكتروني قيد التفعيل: يُسجَّل طلبك الآن، ويتواصل معك فريق الأكاديمية لإتمام الدفع ثم يُفتح لك ما اشتريته."
+          : "Online payment is being set up: your order is recorded now, the academy contacts you to complete the payment, then your purchase opens.") +
+        "</p>") +
     '<p role="alert" id="checkout-error" hidden></p>' +
     '<button class="btn" id="pay">' +
-    (ar ? "إتمام الشراء" : "Checkout") +
+    (methods.card || methods.paypal
+      ? ar
+        ? "الانتقال إلى الدفع"
+        : "Continue to payment"
+      : ar
+        ? "تسجيل الطلب"
+        : "Place the order") +
     "</button>" +
     "<small>" +
-    (ar
-      ? "الدفع الآمن عبر XPay. لا نحفظ بيانات البطاقات."
-      : "Secure payment by XPay. We never store card details.") +
+    (methods.card || methods.paypal
+      ? ar
+        ? "تُدخل بيانات البطاقة في صفحة الدفع الآمنة لمزوّد الدفع، ولا تمر بيانات البطاقة على موقعنا ولا نحفظها."
+        : "You enter your card on the payment provider's secure page; card details never pass through or stay on our site."
+      : "") +
     "</small>" +
     "</form></section>"
   );

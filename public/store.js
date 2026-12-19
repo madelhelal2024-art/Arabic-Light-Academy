@@ -252,6 +252,9 @@
       }
       try {
         const q = await call({ action: "quote", items: ids, code });
+        // Items no longer on sale leave the cart.
+        if (q.missing && q.missing.length)
+          keep(ids.filter((x) => !q.missing.includes(x)));
         lines.innerHTML =
           '<ul class="cart-list">' +
           q.lines
@@ -299,6 +302,7 @@
           "</p>";
         form.hidden = false;
       } catch (e) {
+        if (e.status === 409 && /no longer available/.test(e.message)) keep([]);
         if (code) {
           // A refused code: show why and price without it.
           code = "";
@@ -343,6 +347,7 @@
           code,
           name: $('[name="name"]', form)?.value,
           email: $('[name="email"]', form)?.value,
+          method: $('[name="method"]:checked', form)?.value || "card",
         });
         keep([]);
         if (r.url) location.assign(r.url);
@@ -382,8 +387,8 @@
         });
         if (r.status === "Approved") {
           status.textContent = t(
-            "Payment confirmed. Your books are in your library.",
-            "تم تأكيد الدفع، والكتب في مكتبتك.",
+            "Payment confirmed. What you bought is open in your account.",
+            "تم تأكيد الدفع، وما اشتريته مفتوح الآن في حسابك.",
           );
           open.hidden = false;
           return;
@@ -395,10 +400,26 @@
           );
           return;
         }
+        // Back from PayPal without paying, or the capture failed.
+        if (/[?&](cancelled|failed)=1/.test(location.search)) {
+          status.textContent = location.search.includes("failed=1")
+            ? t(
+                "The payment could not be completed and nothing was charged. You can try again from your cart.",
+                "تعذّر إتمام الدفع ولم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى من السلة.",
+              )
+            : t(
+                "You left the payment page before paying. Your cart is still there when you want to finish.",
+                "خرجت من صفحة الدفع قبل الإتمام. سلتك محفوظة متى أردت المتابعة.",
+              );
+          open.hidden = false;
+          open.href = "/library/cart";
+          open.textContent = t("Back to the cart", "العودة إلى السلة");
+          return;
+        }
         status.textContent = manual
           ? t(
-              "Your order is recorded. The academy will confirm it and the books will appear in your library.",
-              "تم تسجيل طلبك، وستؤكده الأكاديمية لتظهر الكتب في مكتبتك.",
+              "Your order is recorded. The academy will contact you to confirm the payment, then it opens in your account.",
+              "تم تسجيل طلبك، وستتواصل معك الأكاديمية لتأكيد الدفع ثم يُفتح في حسابك.",
             )
           : t(
               "Waiting for the payment confirmation…",
