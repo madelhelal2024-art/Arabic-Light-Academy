@@ -3222,10 +3222,10 @@ test("Learner courses: cards with progress, studying lessons, admin enrolment an
   await card.getByRole("button", { name: "Start the course" }).click();
   await expect(learner.locator(".study-head h1")).toHaveText("First reading");
   await expect(learner.locator(".study-body")).toContainText("First body");
-  await expect(learner.locator(".study-unit-head")).toContainText("(0/2)");
+  await expect(learner.locator(".study-unit-head")).toContainText("0/2");
   await learner.getByRole("button", { name: "Mark complete and continue" }).click();
   await expect(learner.locator(".study-head h1")).toHaveText("Second reading");
-  await expect(learner.locator(".study-unit-head")).toContainText("(1/2)");
+  await expect(learner.locator(".study-unit-head")).toContainText("1/2");
   await expect(learner.locator(".study-course")).toContainText("50%");
   // Another learner's lesson cannot be marked from here; a course the learner
   // is not in cannot either.
@@ -3470,6 +3470,9 @@ test("Study page: contents on the start side, worksheet in place, exam in the le
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(task.locator(".task-result")).toContainText("100%");
   await learner.screenshot({ path: "test-results/study-exam.png" });
+  // Done lessons carry a green check, the others a grey circle.
+  await expect(learner.locator(".study-lesson.fin", { hasText: "Exam lesson" })).toBeVisible();
+  await expect(learner.locator(".study-lesson.fin", { hasText: "Reading lesson" })).toHaveCount(0);
   // On a phone the contents are a drawer.
   await learner.setViewportSize({ width: 390, height: 844 });
   await expect(learner.locator(".study-panel")).toBeHidden();

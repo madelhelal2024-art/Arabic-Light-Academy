@@ -4928,3 +4928,32 @@ table.attempts td {
 .cat-hero { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; }
 .cat-summary { margin: 0; line-height: 1.7; white-space: pre-line; }
 .cat-units { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }
+
+/* Study contents styled like the course outline on the website: a card per
+   unit with its number, each lesson with its kind and time, and a green
+   check once done (grey circle before). */
+.study-units { display: grid; gap: 10px; padding: 12px; }
+.study-unit { border: 1px solid #eee3d8 !important; border-radius: 14px; background: #fff; overflow: hidden; }
+.study-unit-head { gap: 10px !important; padding: 12px 12px !important; background: #fbf7f3 !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; color: #1c2533 !important; }
+.study-unit-head .u-num { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; background: #5a2d14; color: #fff; font-weight: 700; font-size: 13px; }
+.study-unit.all-done .u-num { background: #1f7a3d; }
+.study-unit-head .u-title { flex: 1; min-width: 0; font-weight: 700; line-height: 1.35; }
+.study-unit-head small { color: #7b8794 !important; font-weight: 500 !important; font-size: 12px; white-space: nowrap; }
+.study-unit-head svg { color: #8a6a55; transform: none !important; }
+.study-unit:not(.open) .study-unit-head svg { transform: rotate(-90deg) !important; }
+[dir="rtl"] .study-unit:not(.open) .study-unit-head svg { transform: rotate(90deg) !important; }
+.study-unit ol { padding: 2px 6px 6px !important; }
+.study-unit li + li .study-lesson { border-top: 1px solid #f1e9e1; }
+.study-lesson { gap: 10px !important; padding: 10px 8px !important; border-radius: 10px; border-inline-start: 0 !important; font-weight: 500 !important; color: #2b3542; }
+.study-lesson .ic { width: 32px !important; height: 32px !important; border-radius: 50% !important; background: #f6ece4 !important; color: #9d4017 !important; }
+.study-lesson .meta { color: #7b8794; font-size: 11.5px; white-space: nowrap; }
+.study-lesson .st { flex: none; display: grid; color: #b6bec8; }
+.study-lesson .st svg { width: 18px; height: 18px; }
+.study-lesson.fin { color: #2b3542 !important; }
+.study-lesson.fin .ic { background: #e3f6ec !important; color: #14915f !important; }
+.study-lesson.fin .st { color: #14915f; }
+.study-lesson.shut { color: #9aa3ad; }
+.study-lesson.shut .st { color: #a99585; }
+.study-lesson.here { background: #fbf1e9 !important; color: #9d4017 !important; font-weight: 700 !important; box-shadow: inset 3px 0 0 #c56e32; }
+[dir="rtl"] .study-lesson.here { box-shadow: inset -3px 0 0 #c56e32; }
+.study-lesson:hover:not(.here) { background: #faf6f2; }

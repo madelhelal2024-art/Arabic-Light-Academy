@@ -38,6 +38,7 @@ import {
   X,
   ShoppingCart,
   Layers,
+  Circle,
 } from "lucide-react";
 import type { Row, User as FullUser } from "../lib/domain";
 type User = Omit<FullUser, "epoch">;
@@ -725,6 +726,12 @@ function TaskCard({
   );
 }
 
+// The lesson kind as the course outline names it.
+const kindLabel = (mode?: string) =>
+  ({ Presentation: "Slides", Interactive: "Interactive", HTML: "Interactive" } as Record<string, string>)[mode || ""] ||
+  mode ||
+  "Text";
+
 export function CoursePlayer({
   course: c,
   rows,
@@ -822,11 +829,13 @@ export function CoursePlayer({
               <span style={{ width: p.pct + "%" }} />
             </div>
           </div>
+          <div className="study-units">
           {p.units.map((u, i) => {
             const doneHere = u.lessons.filter((x) => x.id && p.done.has(x.id)).length;
+            const mins = u.lessons.reduce((n, x) => n + (x.minutes || 0), 0);
             const isOpen = openUnits.has(i);
             return (
-              <section key={i} className={"study-unit" + (isOpen ? " open" : "")}>
+              <section key={i} className={"study-unit" + (isOpen ? " open" : "") + (doneHere === u.lessons.length && u.lessons.length ? " all-done" : "")}>
                 <button
                   type="button"
                   className="study-unit-head"
@@ -840,38 +849,47 @@ export function CoursePlayer({
                     })
                   }
                 >
-                  <ChevronDown />
-                  <span dir="auto">
-                    {String(i + 1).padStart(2, "0")} · {u.title}
+                  <span className="u-num">{i + 1}</span>
+                  <span className="u-title" dir="auto">
+                    {u.title}
                   </span>
                   <small>
-                    ({doneHere}/{u.lessons.length})
+                    {doneHere}/{u.lessons.length}
+                    {mins ? " · " + hours(mins) : ""}
                   </small>
+                  <ChevronDown />
                 </button>
                 {isOpen && (
                   <ol>
                     {u.lessons.map((x, j) => {
                       const here = x.id === l?.id;
                       const fin = !!x.id && p.done.has(x.id);
+                      const shut = !!x.locked && !preview;
                       return (
                         <li key={x.id || j}>
                           <button
                             type="button"
-                            className={"study-lesson" + (here ? " here" : "") + (fin ? " fin" : "")}
+                            className={"study-lesson" + (here ? " here" : "") + (fin ? " fin" : "") + (shut ? " shut" : "")}
                             aria-current={here ? "page" : undefined}
                             onClick={() => x.id && pick(x.id)}
                           >
                             <span className="ic">
-                              {fin ? <Check /> : x.locked ? <Lock /> : <KindIcon mode={x.mode} />}
+                              <KindIcon mode={x.mode} />
                             </span>
                             <span className="t" dir="auto">
                               {x.title}
                             </span>
-                            {!!x.minutes && (
-                              <small>
-                                {x.minutes} {tx("min")}
-                              </small>
-                            )}
+                            <small className="meta">
+                              {tx(kindLabel(x.mode))}
+                              {x.minutes ? " · " + x.minutes + " " + tx("min") : ""}
+                            </small>
+                            <span
+                              className="st"
+                              title={tx(shut ? "Locked" : fin ? "Completed" : "Not started")}
+                              aria-label={tx(shut ? "Locked" : fin ? "Completed" : "Not started")}
+                            >
+                              {shut ? <Lock /> : fin ? <CheckCircle2 /> : <Circle />}
+                            </span>
                           </button>
                         </li>
                       );
@@ -881,6 +899,7 @@ export function CoursePlayer({
               </section>
             );
           })}
+          </div>
         </aside>
       {!panel && (
         <nav className="study-rail" aria-label={tx("Course content")}>

@@ -2390,6 +2390,8 @@ const ar: Record<string, string> = {
   "Mark complete and continue": "أكملت الدرس، تابع",
   "This course has no lessons yet.": "لا توجد دروس في هذه الدورة بعد.",
   "Course content": "محتوى الدورة",
+  Slides: "عرض تقديمي",
+  Locked: "مغلق",
   "Go to checkout": "إتمام الشراء",
   "Add to cart": "أضف إلى السلة",
   "Start the course for free": "ابدأ الدورة مجانًا",
