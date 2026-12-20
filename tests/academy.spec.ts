@@ -3431,7 +3431,12 @@ test("Study page: contents on the start side, worksheet in place, exam in the le
     lesson: examLesson.id,
     title: "Layout exam",
     body: "Answer",
-    questions: [{ type: "single", prompt: "Hello?", options: ["مرحبا", "شكرا"], correct: 0 }],
+    pass: 50,
+    maxAttempts: 2,
+    questions: [
+      { type: "single", prompt: "Hello?", options: ["مرحبا", "شكرا"], correct: 0 },
+      { type: "single", prompt: "Thanks?", options: ["مرحبا", "شكرا"], correct: 1 },
+    ],
   });
 
   const learner = await browser.newPage({ baseURL: base });
@@ -3465,9 +3470,25 @@ test("Study page: contents on the start side, worksheet in place, exam in the le
   const task = learner.locator(".task-card");
   await expect(task).toContainText("Layout exam");
   await task.getByRole("button", { name: "Start the exam" }).click();
-  const dialog = learner.getByRole("dialog");
-  await dialog.getByText("مرحبا").click();
-  await dialog.getByRole("button", { name: "Save" }).click();
+  // A start card first, then one question at a time, then the result.
+  const exam = learner.locator(".exam-card");
+  await expect(exam.locator(".exam-stats")).toContainText("2");
+  await expect(exam.locator(".exam-stats")).toContainText("50%");
+  await learner.screenshot({ path: "test-results/exam-intro.png" });
+  await exam.getByRole("button", { name: "Start the exam now" }).click();
+  await expect(exam.locator(".exam-step")).toHaveText("Question 1 of 2");
+  await expect(exam.locator(".exam-count")).toContainText("0 / 2");
+  await exam.locator(".exam-q:visible").getByText("مرحبا").click();
+  await expect(exam.locator(".exam-count")).toContainText("1 / 2");
+  await learner.screenshot({ path: "test-results/exam-question.png" });
+  await exam.getByRole("button", { name: "Next" }).click();
+  await expect(exam.locator(".exam-step")).toHaveText("Question 2 of 2");
+  await exam.locator(".exam-q:visible").getByText("شكرا").click();
+  await exam.getByRole("button", { name: "Hand in the exam" }).click();
+  await expect(learner.locator(".exam-score")).toHaveText("100%");
+  await expect(learner.locator(".exam-verdict")).toHaveText("Passed");
+  await learner.screenshot({ path: "test-results/exam-result.png" });
+  await learner.getByRole("button", { name: "Back to the lesson" }).click();
   await expect(task.locator(".task-result")).toContainText("100%");
   await learner.screenshot({ path: "test-results/study-exam.png" });
   // Done lessons carry a green check, the others a grey circle.

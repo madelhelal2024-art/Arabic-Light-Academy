@@ -44,6 +44,7 @@ import type { Row, User as FullUser } from "../lib/domain";
 type User = Omit<FullUser, "epoch">;
 import { embedUrl } from "../lib/embed";
 import { tx } from "./i18n";
+import { ExamRunner } from "./ExamRunner";
 import { LessonBody, organize } from "./CourseBuilder";
 import type { Lesson } from "./LessonStudio";
 
@@ -779,6 +780,8 @@ export function CoursePlayer({
     }
   });
   const [drawer, setDrawer] = useState(false);
+  // The lesson's exam, taken here instead of the lesson body.
+  const [exam, setExam] = useState<Row | null>(null);
   const phone = () => typeof matchMedia === "function" && matchMedia("(max-width: 900px)").matches;
   const fold = (show: boolean) => {
     showPanel(show);
@@ -792,6 +795,7 @@ export function CoursePlayer({
     setDrawer(false);
   };
   useEffect(() => {
+    setExam(null);
     if (l) setOpen((s) => new Set([...s, unitOf(l)]));
     document.querySelector(".study-main")?.scrollTo?.(0, 0);
     window.scrollTo(0, 0);
@@ -952,7 +956,9 @@ export function CoursePlayer({
               </div>
             </header>
             <div className="study-body">
-              {locked ? (
+              {exam && !locked ? (
+                <ExamRunner quiz={exam} rows={rows} me={me.id} send={send} busy={busy} close={() => setExam(null)} />
+              ) : locked ? (
                 <div className="notice">
                   <Lock /> {tx("This lesson opens on")}{" "}
                   {l.opens ? new Date(l.opens).toLocaleDateString("en-GB") : ""}
@@ -962,7 +968,22 @@ export function CoursePlayer({
                   {frame && <Embedded src={frame} title={l.title} locked={c.noDownload} />}
                   <LessonBody l={frame ? { ...l, url: "" } : l} locked={c.noDownload} />
                   {quiz && (
-                    <TaskCard row={quiz} rows={rows} me={me.id} preview={preview} take={take} goTo={goTo} />
+                    <TaskCard
+                      row={quiz}
+                      rows={rows}
+                      me={me.id}
+                      preview={preview}
+                      // Proctored exams keep the checked exam window.
+                      take={
+                        rows.some((x) => x.kind === "proctor" && x.ref === quiz.id && x.status === "Active")
+                          ? take
+                          : (r) => {
+                              setExam(r);
+                              document.querySelector(".study-main")?.scrollIntoView({ block: "start" });
+                            }
+                      }
+                      goTo={goTo}
+                    />
                   )}
                   {task && (
                     <TaskCard row={task} rows={rows} me={me.id} preview={preview} take={take} goTo={goTo} />
@@ -970,7 +991,7 @@ export function CoursePlayer({
                 </>
               )}
             </div>
-            <footer className="study-foot">
+            <footer className="study-foot" hidden={!!exam}>
               <button
                 type="button"
                 disabled={!prev}

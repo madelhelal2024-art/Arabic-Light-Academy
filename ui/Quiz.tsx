@@ -636,6 +636,7 @@ export function QuizResponse({
   onePerPage = false,
   backNav = true,
   seed = "",
+  exam,
 }: {
   questions: Question[];
   shuffle?: boolean;
@@ -643,6 +644,9 @@ export function QuizResponse({
   onePerPage?: boolean;
   backNav?: boolean;
   seed?: string;
+  // The exam page in a lesson: one question at a time on a card, with how
+  // many are answered and the submit button on the last question.
+  exam?: { answered: number; finish: React.ReactNode };
 }) {
   const t = useT();
   const shown = useMemo(
@@ -651,13 +655,24 @@ export function QuizResponse({
   );
   const [at, go] = useState(0);
   // One question per page keeps every answer in the form; the others hide.
-  const paged = onePerPage && shown.length > 1;
+  const paged = !!exam || (onePerPage && shown.length > 1);
   return (
-    <div className="stack">
-      {paged && (
-        <p className="tag" aria-live="polite">
-          {t("Question")} {at + 1} / {shown.length}
-        </p>
+    <div className={"stack" + (exam ? " exam-run" : "")}>
+      {exam ? (
+        <div className="exam-top">
+          <span className="exam-count">
+            <b>{exam.answered}</b> / {shown.length} {t("answered")}
+          </span>
+          <span className="exam-step" aria-live="polite">
+            {t("Question")} {at + 1} {t("of")} {shown.length}
+          </span>
+        </div>
+      ) : (
+        paged && (
+          <p className="tag" aria-live="polite">
+            {t("Question")} {at + 1} / {shown.length}
+          </p>
+        )
       )}
       {shown.map((i, place) => {
         const q = questions[i],
@@ -668,7 +683,17 @@ export function QuizResponse({
           seed + i,
         );
         return (
-          <fieldset key={i} className="question" hidden={paged && place !== at}>
+          <fieldset key={i} className={"question" + (exam ? " exam-q" : "")} hidden={paged && place !== at}>
+            {exam && (
+              <div className="exam-q-head">
+                <b>
+                  {t("Question")} {place + 1}
+                </b>
+                <span className="exam-pts">
+                  {q.points ?? 1} {t(q.points && q.points !== 1 ? "points" : "point")}
+                </span>
+              </div>
+            )}
             {q.passage &&
               (place === 0 ||
                 questions[shown[place - 1]]?.passage !== q.passage) && (
@@ -677,7 +702,7 @@ export function QuizResponse({
                 </div>
               )}
             <legend dir="auto">
-              {place + 1}.{" "}
+              {exam ? "" : place + 1 + ". "}
               {type === "fill" || !q.html ? (
                 type === "fill" ? (
                   t("Fill in the blanks")
@@ -687,7 +712,7 @@ export function QuizResponse({
               ) : (
                 <span className="sr-only">{q.prompt}</span>
               )}
-              {q.points && q.points !== 1
+              {!exam && q.points && q.points !== 1
                 ? " · " + q.points + " " + t("points")
                 : ""}
             </legend>
@@ -811,14 +836,19 @@ export function QuizResponse({
           >
             {t("Previous")}
           </button>
-          {at < shown.length - 1 && (
+          {at < shown.length - 1 ? (
             <button
               type="button"
               className="primary"
-              onClick={() => go(at + 1)}
+              onClick={() => {
+                go(at + 1);
+                if (exam) document.querySelector(".exam-run")?.scrollIntoView({ block: "start", behavior: "smooth" });
+              }}
             >
               {t("Next")}
             </button>
+          ) : (
+            exam?.finish
           )}
         </div>
       )}
