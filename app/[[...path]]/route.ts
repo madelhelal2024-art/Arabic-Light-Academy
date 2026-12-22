@@ -9,6 +9,7 @@ import {
 } from "../../lib/site";
 import { load, identify, stopwatch } from "../../lib/server";
 import { xpayReady } from "../../lib/xpay";
+import { seoHead, sizeImages, siteOrigin } from "../../lib/seo";
 import { paypalReady } from "../../lib/paypal";
 import { type State, type User, entitled } from "../../lib/domain";
 import { shelfPage, readerPage, seriesPage } from "../../lib/reader";
@@ -23,6 +24,7 @@ import {
   courseCatalogue,
   coursePage,
   libraryTabs,
+  courseList,
 } from "../../lib/courses";
 export const dynamic = "force-dynamic";
 export async function GET(
@@ -80,6 +82,58 @@ export async function GET(
   }
   const ar = lang === "ar",
     base = ar ? "/ar" : "";
+  // Crawlers: everything public; never the platform, accounts or checkout.
+  // Preview and local builds are closed to all of them.
+  if (slug === "robots.txt") {
+    const live = process.env.VERCEL_ENV === "production";
+    return new Response(
+      live
+        ? [
+            "User-agent: *",
+            "Allow: /",
+            ...["/api/", "/lms", "/login", "/reset", "/studio"].map((x) => "Disallow: " + x),
+            ...["", "/ar"].flatMap((l) => [l + "/library/cart", l + "/library/order/", l + "/signup"]).map((x) => "Disallow: " + x),
+            "",
+            "Sitemap: " + siteOrigin(req.url) + "/sitemap.xml",
+            "",
+          ].join("\n")
+        : "User-agent: *\nDisallow: /\n",
+      { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } },
+    );
+  }
+  // A short guide to the site for AI assistants and agents (llms.txt).
+  if (slug === "llms.txt") {
+    const origin = siteOrigin(req.url);
+    const line = (path: string, title: string, about = "") =>
+      "- [" + title.replace(/[\[\]]/g, "") + "](" + origin + path + ")" + (about ? ": " + about.replace(/\s+/g, " ").trim().slice(0, 160) : "");
+    const core = ["about", "programs", "arabic", "quran", "tajweed", "islamic", "pricing", "placement", "contact", "blog"]
+      .map((n) => [n, published(state, n)] as const)
+      .filter(([, p]) => p && !p.noindex)
+      .map(([n, p]) => line("/" + n, p!.title, p!.description || p!.blocks[0]?.en.find((x) => x.length > 45) || ""));
+    const courses = courseList(state).map((c) => line("/courses/" + c.id, c.title, c.summary || ""));
+    const posts = state.rows
+      .filter((r) => r.kind === "publication" && r.page?.post && r.status === "Published" && !r.page.noindex)
+      .slice(0, 30)
+      .map((r) => line("/" + r.slug, r.page.title || r.page.arTitle, r.page.description || ""));
+    return new Response(
+      [
+        "# Arabic Light Academy (أكاديمية نور العربية)",
+        "",
+        "> Online academy teaching Arabic, Quranic Arabic, the Qur'an with tajweed and Islamic studies to non-native speakers, children and adults, in live and recorded courses. The site is in English, with Arabic versions under /ar.",
+        "",
+        "## Core pages",
+        ...core,
+        ...(courses.length ? ["", "## Courses", ...courses] : []),
+        ...(posts.length ? ["", "## Articles", ...posts] : []),
+        "",
+        "## Contact",
+        "- Free placement test: " + origin + "/placement",
+        "- Contact page: " + origin + "/contact",
+        "",
+      ].join("\n"),
+      { headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "public, max-age=3600" } },
+    );
+  }
   if (slug === "sitemap.xml") {
     const names = new Set([
       ...Object.keys(builtins),
@@ -109,7 +163,7 @@ export async function GET(
                           bookstore: "library",
                           courses: "library/courses",
                         }[n] ?? n),
-                      req.url,
+                      siteOrigin(req.url),
                     ).href,
                   ) +
                   "</loc></url>",
@@ -334,8 +388,65 @@ export async function GET(
         : "Data service unavailable. Showing the original site.") +
       "</p>"
     : "";
+  const origin = siteOrigin(req.url);
+  // The page's address in each language it is published in.
+  const tail = parts.join("/");
+  const paths: Partial<Record<"en" | "ar", string>> = {};
+  for (const l of pageLangs(page)) paths[l] = l === "ar" ? "/ar/" + tail : "/" + tail;
+  const seo = (p: NonNullable<typeof page>, html: string) =>
+    seoHead(
+      {
+        origin,
+        lang,
+        paths,
+        title: (ar && p.arTitle) || p.title,
+        // The same description the page shows in its meta tag.
+        description: (/<meta name="description" content="([^"]*)"/.exec(html)?.[1] || "")
+          .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+          .trim(),
+        image: (ar && p.arShare) || p.share,
+        type: p.post ? "article" : "website",
+        canonical: p.canonical || undefined,
+        indexable: !p.noindex,
+        crumbs: p.post
+          ? [{ name: ar ? "المدونة" : "Blog", path: (ar ? "/ar" : "") + "/blog" }]
+          : course
+            ? [{ name: ar ? "الدورات" : "Courses", path: (ar ? "/ar" : "") + "/library/courses" }]
+            : storePage
+              ? [{ name: ar ? "المكتبة" : "Library", path: (ar ? "/ar" : "") + "/library" }]
+              : [],
+        extra: p.post
+          ? [
+              {
+                "@type": "BlogPosting",
+                headline: (ar && p.arTitle) || p.title,
+                inLanguage: lang,
+                ...(((ar && p.arDescription) || p.description) ? { description: (ar && p.arDescription) || p.description } : {}),
+                ...(((ar && p.arCategory) || p.category) ? { articleSection: (ar && p.arCategory) || p.category } : {}),
+                ...(((ar && p.arShare) || p.share)
+                  ? { image: /^https?:/.test((ar && p.arShare) || p.share) ? (ar && p.arShare) || p.share : origin + ((ar && p.arShare) || p.share) }
+                  : {}),
+                author: p.byline?.trim()
+                  ? { "@type": "Person", name: p.byline.trim() }
+                  : { "@id": origin + "/#organization" },
+                publisher: { "@id": origin + "/#organization" },
+                ...(dates ? { datePublished: dates.published, dateModified: dates.updated } : {}),
+              },
+            ]
+          : course
+          ? [
+              JSON.parse(
+                JSON.stringify(course.schema)
+                  .replaceAll("__ORIGIN__", origin)
+                  .replace(/"image":"\/api\//, '"image":"' + origin + "/api/"),
+              ),
+            ]
+          : [],
+      },
+      html,
+    );
   return new Response(
-    render(page, layout, lang, member, false, extra + notice, dates)
+    sizeImages(render(page, layout, lang, member, false, extra + notice, dates))
       // The language switch opens this same address in the other language.
       .replace(
         /(<a class="switch" href=")[^"]*(" id="locale">)/,
@@ -349,6 +460,8 @@ export async function GET(
       )
       // The announcement bar sits right under the header.
       .replace("</header>", () => "</header>" + announcementBar(state, lang))
+      // Canonical, hreflang, sharing cards, icons and the JSON-LD graph.
+      .replace("</head>", (_m: string, _at: number, whole: string) => seo(page!, whole) + "</head>")
       .replace(
         "</body>",
         ["bookstore", "courses", "signup"].includes(slug)

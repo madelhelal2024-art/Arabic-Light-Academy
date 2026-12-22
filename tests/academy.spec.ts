@@ -353,7 +353,7 @@ test("Mobile page creation, SEO, Arabic and draft conflict", async ({
   await expect(page.locator("main h1")).toContainText("تعلّم الحروف");
   const schema = JSON.parse(
     (await page.locator('script[type="application/ld+json"]').textContent())!,
-  );
+  )["@graph"].find((n: any) => n["@type"] === "BlogPosting");
   expect(schema["@type"]).toBe("BlogPosting");
   expect(schema.author.name).toBe("Academy editor");
   expect(schema.datePublished).toBeTruthy();
@@ -2839,10 +2839,17 @@ test("Live classes: the teacher sets one link and messages learners; the learner
     title: "Link course",
     program: "Arabic Language",
     students: [studentId],
-    // Times other tests do not use, so the teacher is free.
+    // Times other tests do not use, so the teacher is free: soon, and
+    // tomorrow at 04:10 UTC (a fixed hour, so it never meets the classes
+    // other tests plan at 18:00, whatever time the suite runs).
     slots: [
       { start: at(0.55), end: at(0.8) },
-      { start: at(20.4), end: at(20.65) },
+      (() => {
+        const d = new Date();
+        d.setUTCDate(d.getUTCDate() + 1);
+        d.setUTCHours(4, 10, 0, 0);
+        return { start: d.toISOString(), end: new Date(d.getTime() + 15 * 60000).toISOString() };
+      })(),
     ],
     name: "Group class",
   });
@@ -3583,4 +3590,59 @@ test("Website announcement bar: the administration sets it, visitors see and clo
   await visitor.reload();
   await expect(bar).toHaveCount(0);
   await visitor.close();
+});
+
+test("SEO: canonical, language versions, sharing cards, structured data, robots and llms.txt", async ({
+  page,
+  request,
+}) => {
+  await sign(page, "admin");
+  await act(page, {
+    action: "buildCourse",
+    title: "SEO course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    status: "Published",
+    amount: 30,
+    summary: "A course for search engines to read",
+    units: [{ title: "Unit", lessons: [{ title: "SEO lesson", mode: "Text", status: "Published", body: "x" }] }],
+  });
+  const course = (await (await page.request.get("/api/academy")).json()).rows.find(
+    (r: any) => r.kind === "course" && r.title === "SEO course",
+  );
+  const head = async (path: string) => {
+    const html = await (await request.get(path)).text();
+    const graph = JSON.parse(/<script type="application\/ld\+json">(\{"@context":"https:\/\/schema.org","@graph".*?)<\/script>/.exec(html)![1])["@graph"];
+    return { html, graph, types: graph.map((n: any) => n["@type"]) };
+  };
+  const about = await head("/ar/about");
+  expect(about.html).toMatch(/<link rel="canonical" href="http:\/\/[^"]+\/ar\/about">/);
+  expect(about.html).toContain('hreflang="en"');
+  expect(about.html).toContain('hreflang="x-default"');
+  expect(about.html).toContain('<meta name="twitter:card" content="summary_large_image">');
+  expect(about.html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+  expect(about.html).toMatch(/<meta property="og:image" content="http[^"]+">/);
+  expect(about.types).toEqual(expect.arrayContaining(["EducationalOrganization", "WebSite", "WebPage", "BreadcrumbList"]));
+  expect(about.graph.find((n: any) => n["@type"] === "WebPage").description).toBeTruthy();
+  // One canonical, no leftover duplicates.
+  expect(about.html.match(/rel="canonical"/g)!.length).toBe(1);
+  // The site's own pictures carry their size.
+  const home = await head("/");
+  expect(home.html).not.toMatch(/<img (?![^>]*width=)[^>]*src="\/v18\//);
+  expect(home.html).toContain('rel="preload" as="image"');
+  // A course page describes the course as shown: price, provider, online.
+  const cp = await head("/courses/" + course.id);
+  const node = cp.graph.find((n: any) => n["@type"] === "Course");
+  expect(node.name).toBe("SEO course");
+  expect(node.offers.price).toBe("30.00");
+  expect(node.provider["@id"]).toMatch(/\/#organization$/);
+  expect(node.hasCourseInstance.courseMode).toBe("Online");
+  expect(cp.graph.find((n: any) => n["@type"] === "BreadcrumbList").itemListElement).toHaveLength(3);
+  // Crawlers: preview builds are closed; llms.txt lists the courses.
+  expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");
+  const llms = await (await request.get("/llms.txt")).text();
+  expect(llms).toContain("# Arabic Light Academy");
+  expect(llms).toContain("SEO course");
+  for (const f of ["/favicon.ico", "/apple-touch-icon.png", "/manifest.webmanifest", "/og-default.png"])
+    expect((await request.get(f)).status()).toBe(200);
 });

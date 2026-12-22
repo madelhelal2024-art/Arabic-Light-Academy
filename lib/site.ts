@@ -863,19 +863,17 @@ export function render(
     '"><meta property="og:type" content="' +
     (page.post ? "article" : "website") +
     '">' +
-    (picture
-      ? '<meta property="og:image" content="' + image(picture) + '">'
-      : "") +
-    (page.canonical
-      ? '<link rel="canonical" href="' + image(page.canonical) + '">'
-      : "") +
-    (structured
+    // Canonical, language versions, sharing picture and icons are added by
+    // lib/seo.ts on public pages; the editor's preview needs none of them.
+    // An article's own schema joins the page's one JSON-LD graph (lib/seo.ts);
+    // only the editor's preview, which has no graph, shows it alone.
+    (structured && editing
       ? '<script type="application/ld+json">' + structured + "</script>"
       : "") +
     (!noindex && adsenseClient()
       ? '<meta name="google-adsense-account" content="' + adsenseClient() + '">'
       : "") +
-    '<link rel="icon" href="/v18/logo.png"><link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"></head><body data-editor="' +
+    '<link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"></head><body data-editor="' +
     editing +
     '" data-rates="' +
     esc(page.rates.join(",")) +

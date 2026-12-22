@@ -721,11 +721,35 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
       )
       .join("") +
     "</ul></div></div></aside></div></section></div>";
+  // What the page shows about the course, for search engines.
+  const price = priceOf(c);
+  const schema = {
+    "@type": "Course",
+    name: c.title,
+    description: (c.summary || c.seoDescription || c.title).slice(0, 500),
+    ...(c.file ? { image: img(c.file) } : {}),
+    inLanguage: ["en", "ar"],
+    ...(c.level ? { educationalLevel: c.level } : {}),
+    provider: { "@id": "__ORIGIN__/#organization" },
+    offers: {
+      "@type": "Offer",
+      category: price ? "Paid" : "Free",
+      price: price.toFixed(2),
+      priceCurrency: c.currency || "USD",
+      availability: "https://schema.org/InStock",
+    },
+    hasCourseInstance: {
+      "@type": "CourseInstance",
+      courseMode: "Online",
+      ...(teacher ? { instructor: { "@type": "Person", name: teacher } } : {}),
+    },
+  };
   return {
     title: c.seoTitle || c.title,
     description: (c.seoDescription || c.summary || c.body || "").slice(0, 155),
     share: img(c.file),
     html,
+    schema,
   };
 }
 
