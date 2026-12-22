@@ -30,6 +30,8 @@ export type Row = {
   teacher?: string;
   course?: string;
   ref?: string;
+  // The website's announcement bar: its messages and colour.
+  bar?: { items: { en: string; ar: string; href: string }[]; tone: string; speed: number };
   // A catalogue entry's number of lessons.
   lessonCount?: number;
   // A quiz built from a question bank keeps the bank it came from.
@@ -2378,6 +2380,28 @@ export function operate(s: State, u: User, p: any) {
       studentConflict(s, r, u.id);
     add("enrollment", c.title, "Active", { student: u.id, course: c.id });
     if (c.teacher) notify(c.teacher, "New learner · " + c.title, u.name);
+    return;
+  }
+  if (p.action === "saveSitebar") {
+    // The scrolling announcement bar under the website's header.
+    check(admin);
+    const items = (Array.isArray(p.items) ? p.items : [])
+      .slice(0, 12)
+      .map((x: any) => ({
+        en: str(x?.en, 160),
+        ar: str(x?.ar, 160),
+        href: safeUrl(x?.href),
+      }))
+      .filter((x: { en: string; ar: string }) => x.en || x.ar);
+    check(!p.enabled || items.length, "Add at least one message", 400);
+    const bar = {
+      items,
+      tone: choice(p.tone || "copper", ["copper", "dark", "gold", "green"]),
+      speed: Math.min(120, Math.max(15, Math.round(Number(p.speed) || 40))),
+    };
+    const row = s.rows.find((r) => r.kind === "sitebar");
+    if (row) patch(row, { status: p.enabled ? "Published" : "Draft", bar });
+    else add("sitebar", "Announcement bar", p.enabled ? "Published" : "Draft", { bar });
     return;
   }
   if (p.action === "saveCategory") {

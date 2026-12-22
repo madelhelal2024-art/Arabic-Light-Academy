@@ -3546,3 +3546,41 @@ test("Study page: contents on the start side, worksheet in place, exam in the le
   await expect(page.getByRole("button", { name: "Mark complete and continue" })).toHaveCount(0);
   await page.screenshot({ path: "test-results/staff-view.png" });
 });
+
+test("Website announcement bar: the administration sets it, visitors see and close it", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "admin");
+  const teacher = await browser.newPage({ baseURL: base });
+  await sign(teacher, "teacher");
+  await act(teacher, { action: "saveSitebar", enabled: true, items: [{ ar: "x", en: "x" }] }, 403);
+  await teacher.close();
+  await act(page, { action: "saveSitebar", enabled: true, items: [] }, 400);
+  await page.goto("/lms/admin#Announcement%20bar");
+  await page.reload();
+  await page.getByLabel("Message in Arabic").first().fill("خصم على باقات الحصص");
+  await page.getByLabel("Message in English").first().fill("Offer on class plans");
+  await page.getByLabel("Link (optional)").first().fill("/pricing");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved. Open the website to see it.")).toBeVisible();
+  const visitor = await browser.newPage({ baseURL: base });
+  await visitor.goto("/");
+  const bar = visitor.locator(".ala-ticker");
+  await expect(bar.locator(".tk-row").first()).toContainText("Offer on class plans");
+  await expect(bar.locator("a.tk-item").first()).toHaveAttribute("href", "/pricing");
+  await visitor.goto("/ar");
+  await expect(bar.locator(".tk-row").first()).toContainText("خصم على باقات الحصص");
+  // Closed by the visitor: it stays closed until the messages change.
+  await bar.locator(".tk-close").click();
+  await visitor.reload();
+  await expect(bar).toHaveCount(0);
+  await act(page, { action: "saveSitebar", enabled: true, items: [{ ar: "رسالة جديدة", en: "New message", href: "" }] });
+  await visitor.reload();
+  await expect(bar).toContainText("رسالة جديدة");
+  // Turned off: no bar.
+  await act(page, { action: "saveSitebar", enabled: false, items: [{ ar: "رسالة جديدة", en: "New message", href: "" }] });
+  await visitor.reload();
+  await expect(bar).toHaveCount(0);
+  await visitor.close();
+});

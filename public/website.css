@@ -1392,3 +1392,86 @@ a.surah-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(3
 .pay-method:has(input:checked) { border-color: var(--copper); background: #fbf3ed; }
 .pay-method span { display: grid; }
 .pay-method small { color: var(--steel); }
+
+/* ——— Livelier motion (on top of the V18 motion layer) ——— */
+.ala-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ala-scroll-track { height: 4px !important; }
+.ala-scroll-fill { background: linear-gradient(90deg, #d9a441, #a65324) !important; }
+[dir="rtl"] .ala-scroll-fill { transform-origin: right center !important; }
+/* Hero: soft light moving behind the words, the picture breathing. */
+.ala-motion .ala-hero { position: relative; isolation: isolate; }
+.ala-motion .ala-hero::before {
+  content: ""; position: absolute; inset: -20%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38% 45% at 22% 30%, #f3d9c4aa, transparent 70%),
+    radial-gradient(32% 40% at 70% 70%, #e9c98a66, transparent 70%),
+    radial-gradient(30% 36% at 45% 10%, #d7dbe866, transparent 70%);
+  animation: ala-aurora 18s ease-in-out infinite alternate;
+}
+@keyframes ala-aurora {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(4%, -3%, 0) rotate(6deg) scale(1.06); }
+  100% { transform: translate3d(-4%, 3%, 0) rotate(-5deg) scale(1.02); }
+}
+.ala-motion .ala-hero-art > img { animation: ala-breathe 14s ease-in-out infinite alternate; }
+@keyframes ala-breathe { from { transform: scale(1); } to { transform: scale(1.05); } }
+.ala-motion .ala-hero .eyebrow { position: relative; }
+.ala-motion .page.active .ala-enter { animation-duration: .8s; }
+@keyframes ala-enter { from { opacity: 0; transform: translateY(26px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+/* The typed words of the title, with a blinking caret. */
+.ala-caret { display: inline-block; width: 3px; height: .9em; margin-inline-start: 4px; vertical-align: -0.08em; background: currentColor; border-radius: 2px; animation: ala-caret 1s steps(1) infinite; }
+.ala-typed-done .ala-caret { animation: ala-caret 1s steps(1) 4, ala-caret-out .3s 4s forwards; }
+@keyframes ala-caret { 50% { opacity: 0; } }
+@keyframes ala-caret-out { to { opacity: 0; width: 0; margin: 0; } }
+/* Sections and cards rise into view a little more clearly. */
+.ala-motion .ala-reveal { transform: translateY(34px) scale(.985) !important; transition-duration: .75s !important; }
+.ala-motion .ala-reveal.ala-visible { transform: none !important; }
+/* A short copper bar grows under each section title. */
+.ala-motion .heading h2 { position: relative; }
+.ala-motion .heading h2::after { content: ""; display: block; width: 56px; height: 3px; margin: 10px 0 0; border-radius: 3px; background: linear-gradient(90deg, #d9a441, #a65324); transform: scaleX(0); transition: transform .7s .25s cubic-bezier(.2,.75,.25,1); }
+.ala-motion .heading:not(.ala-reveal) h2::after, .ala-motion .heading.ala-visible h2::after { transform: scaleX(1); }
+.ala-motion .heading h2.ala-h-center::after { margin-inline: auto; }
+[dir="rtl"] .ala-motion .heading h2::after { transform-origin: right; }
+/* Icons drift. */
+.ala-motion .ala-float { animation: ala-float 4.6s ease-in-out infinite; animation-delay: var(--ala-float-delay, 0s); }
+@keyframes ala-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+/* Step numbers: a soft ring pulses once they are counted. */
+.ala-motion .ala-steps .step { display: inline-block; transition: transform .3s; }
+@media (hover: hover) and (pointer: fine) {
+  .ala-steps .card:hover .step { transform: scale(1.15) rotate(-4deg); }
+  .ala-motion .ala-card:hover { transform: translateY(-8px) !important; }
+}
+/* Buttons: a light sweep crosses the main buttons now and then. */
+.ala-motion .btn:not(.secondary) { position: relative; overflow: hidden; isolation: isolate; }
+.ala-motion .btn:not(.secondary)::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, #ffffff55 50%, transparent 70%); transform: translateX(-120%); animation: ala-shine 5.5s ease-in-out infinite; }
+@keyframes ala-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+/* The closing call to action: its picture drifts slowly. */
+.ala-motion .ref-cta img, .ala-motion .ala-cta img { animation: ala-breathe 16s ease-in-out infinite alternate; }
+
+/* ——— Announcement bar ——— */
+.ala-ticker { position: relative; display: flex; align-items: center; height: 42px; color: #fff; font-weight: 600; font-size: .92rem; overflow: hidden; transition: height .3s ease, opacity .3s ease; }
+.ala-ticker.tone-copper { background: linear-gradient(90deg, #8e4420, #b86b3f 50%, #8e4420); }
+.ala-ticker.tone-dark { background: #2f3140; }
+.ala-ticker.tone-gold { background: #e9b955; color: #3a2a10; }
+.ala-ticker.tone-green { background: #1f7a3d; }
+.ala-ticker.tk-closing { height: 0; opacity: 0; }
+.tk-viewport { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.tk-track { display: flex; width: max-content; animation: tk-ltr var(--tk-speed, 40s) linear infinite; }
+[dir="rtl"] .tk-track { animation-name: tk-rtl; }
+.ala-ticker:hover .tk-track, .ala-ticker:focus-within .tk-track { animation-play-state: paused; }
+@keyframes tk-ltr { to { transform: translateX(-50%); } }
+@keyframes tk-rtl { to { transform: translateX(50%); } }
+.tk-row { display: flex; flex-shrink: 0; align-items: center; min-width: 100vw; }
+.tk-item { display: inline-flex; align-items: center; gap: 14px; padding-inline: 18px 10px; white-space: nowrap; color: inherit !important; text-decoration: none; }
+.tk-item::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #f4cf86; box-shadow: 0 0 0 3px #f4cf8633; flex: none; }
+.tone-gold .tk-item::before { background: #8e4420; box-shadow: 0 0 0 3px #8e442033; }
+a.tk-item:hover { text-decoration: underline; text-underline-offset: 4px; }
+.tk-close { flex: none; width: 42px; height: 42px; border: 0; background: #00000022; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.tk-close:hover { background: #00000040; }
+@media (max-width: 650px) { .ala-ticker { height: 38px; font-size: .84rem; } .tk-close { width: 38px; height: 38px; } }
+@media (prefers-reduced-motion: reduce) {
+  .tk-track { animation: none; }
+  .tk-viewport { overflow-x: auto; mask-image: none; }
+  .tk-row[aria-hidden="true"] { display: none; }
+  .ala-motion .ala-hero::before, .ala-motion .ala-hero-art > img, .ala-motion .ala-float, .ala-motion .btn::after, .ala-caret { animation: none !important; }
+}

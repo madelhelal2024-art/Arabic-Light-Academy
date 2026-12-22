@@ -63,6 +63,7 @@ import {
 } from "./QuizAdmin";
 import QuestionBank from "./QuestionBank";
 import { MyCourses, CoursePlayer } from "./Learn";
+import { SiteBar } from "./SiteBar";
 import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
 import { OffersManager } from "./OfferAdmin";
 import { Discussions, Reviews, Faq } from "./Community";
@@ -120,7 +121,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Site Builder",
       PanelsTopLeft,
-      ["Website Studio", "Blog posts", "Placement requests", "Contact inbox"],
+      ["Website Studio", "Announcement bar", "Blog posts", "Placement requests", "Contact inbox"],
     ],
     [
       "Learning Content",
@@ -2742,6 +2743,8 @@ export default function Portal({
               />
             ) : page === "Dashboard" ? (
               dashboard
+            ) : page === "Announcement bar" && admin ? (
+              <SiteBar rows={rows} busy={busy} send={send} />
             ) : page === "Website Studio" || page === "Blog posts" ? (
               <Builder
                 key={page}

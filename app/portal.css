@@ -5014,3 +5014,20 @@ table.attempts td {
 }
 .exam-q[hidden] { display: none !important; }
 .study-foot[hidden] { display: none !important; }
+
+/* Announcement bar settings. */
+.sitebar-admin h2 { gap: 8px; margin: 0; }
+.sitebar-admin .switch-row { gap: 8px; font-weight: 700; }
+.sitebar-preview { overflow: hidden; border-radius: 12px; color: #fff; height: 42px; display: flex; align-items: center; }
+.sitebar-preview > div { display: flex; gap: 34px; padding-inline: 18px; white-space: nowrap; font-weight: 700; font-size: 14px; animation: sb-prev 18s linear infinite; }
+.sitebar-preview span::before { content: "●"; color: #f4cf86; font-size: 9px; margin-inline-end: 10px; vertical-align: 2px; }
+@keyframes sb-prev { from { transform: translateX(-40%); } to { transform: translateX(40%); } }
+.sitebar-item { display: grid; grid-template-columns: 34px repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: end; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: #fcfaf8; }
+.sitebar-item > b { align-self: center; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: #5a2d14; color: #fff; }
+.sitebar-item label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.sitebar-item .row { gap: 6px; }
+.tone-pick { gap: 8px; }
+.tone-pick .tone { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--border); padding: 0; }
+.tone-pick .tone.on { box-shadow: 0 0 0 3px #1c2533; }
+.done-note { color: #1f7a3d; font-weight: 700; }
+@media (max-width: 900px) { .sitebar-item { grid-template-columns: 34px minmax(0, 1fr); } .sitebar-item label, .sitebar-item .row { grid-column: 2; } }

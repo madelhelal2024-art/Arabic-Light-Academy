@@ -5,6 +5,7 @@ import {
   pageLangs,
   esc,
   programsMenu,
+  announcementBar,
 } from "../../lib/site";
 import { load, identify, stopwatch } from "../../lib/server";
 import { xpayReady } from "../../lib/xpay";
@@ -346,6 +347,8 @@ export async function GET(
       .replace(/<nav aria-label="Main navigation"[\s\S]*?<\/nav>/, (nav) =>
         programsMenu(nav, lang),
       )
+      // The announcement bar sits right under the header.
+      .replace("</header>", () => "</header>" + announcementBar(state, lang))
       .replace(
         "</body>",
         ["bookstore", "courses", "signup"].includes(slug)

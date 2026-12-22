@@ -897,3 +897,39 @@ export function render(
     "</body></html>"
   );
 }
+
+// The scrolling announcement bar under the header, when the administration
+// turned it on: each message once in the page's language, repeated so the
+// strip loops without a gap. Visitors can close it for their visit.
+export function announcementBar(s: State, lang: Locale) {
+  const row = s.rows.find((r) => r.kind === "sitebar" && r.status === "Published");
+  const items = (row?.bar?.items || []).filter((x) => (x[lang] || x.en || x.ar).trim());
+  if (!row || !items.length) return "";
+  const one = items
+    .map((x) => {
+      const text = esc(x[lang] || (lang === "ar" ? x.ar || x.en : x.en || x.ar));
+      return x.href
+        ? '<a class="tk-item" href="' + esc(x.href) + '">' + text + "</a>"
+        : '<span class="tk-item">' + text + "</span>";
+    })
+    .join("");
+  const speed = row.bar!.speed || 40;
+  return (
+    '<div class="ala-ticker tone-' +
+    esc(row.bar!.tone || "copper") +
+    '" role="region" aria-label="' +
+    (lang === "ar" ? "إعلانات" : "Announcements") +
+    '" data-ticker="' +
+    esc(row.updated || row.created) +
+    '"><div class="tk-viewport"><div class="tk-track" style="--tk-speed:' +
+    // Longer strips move at the same pace, not faster.
+    Math.round(speed * Math.max(1, items.length / 3)) +
+    's"><div class="tk-row">' +
+    one +
+    '</div><div class="tk-row" aria-hidden="true">' +
+    one.replace(/<a /g, '<a tabindex="-1" ') +
+    '</div></div></div><button type="button" class="tk-close" aria-label="' +
+    (lang === "ar" ? "إغلاق الإعلانات" : "Close announcements") +
+    '">×</button></div>'
+  );
+}
