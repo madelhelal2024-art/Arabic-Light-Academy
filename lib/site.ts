@@ -284,6 +284,33 @@ const descriptions: Record<string, [string, string]> = {
   "courses": ["Self-paced recorded courses from Arabic Light Academy: create a free account, join a course and study Arabic and the Qur'an at your own pace on the platform.", "دورات مسجّلة ذاتية التعلّم من أكاديمية نور العربية: أنشئ حسابًا مجانيًا، وسجّل في الدورة، وادرس العربية والقرآن بالسرعة التي تناسبك من منصتك."],
   "signup": ["Create your free Arabic Light Academy account: one account for your courses, live classes, books and progress, for learners and parents following children.", "أنشئ حسابك المجاني في أكاديمية نور العربية: حساب واحد لدوراتك وحصصك المباشرة وكتبك ومتابعة تقدّمك، للطلاب ولأولياء الأمور المتابعين لأبنائهم."],
 };
+// Search titles of the built-in pages (English, Arabic): the subject first,
+// the academy last. Used in the browser tab and search and sharing cards
+// only; the page's own heading is unchanged. A title renamed in the Website
+// Studio wins.
+export const searchTitles: Record<string, [string, string]> = {
+  "home": ["Learn Arabic & Quran Online | Arabic Light Academy", "تعلّم العربية والقرآن أونلاين | أكاديمية نور العربية"],
+  "about": ["About Our Online Arabic Academy | Arabic Light Academy", "من نحن: تعليم العربية والقرآن أونلاين | أكاديمية نور العربية"],
+  "programs": ["Arabic, Quran & Islamic Programs | Arabic Light Academy", "برامج العربية والقرآن والدراسات الإسلامية | أكاديمية نور العربية"],
+  "arabic": ["Learn Arabic Online: Live Classes | Arabic Light Academy", "تعلّم اللغة العربية أونلاين بحصص مباشرة | أكاديمية نور العربية"],
+  "quran": ["Learn Quran Online for Kids & Adults | Arabic Light Academy", "تعلّم قراءة القرآن أونلاين للأطفال والكبار | أكاديمية نور العربية"],
+  "tajweed": ["Online Tajweed Classes with Teachers | Arabic Light Academy", "دروس تجويد أونلاين مع معلمين متخصصين | أكاديمية نور العربية"],
+  "islamic": ["Online Islamic Studies Classes | Arabic Light Academy", "دروس الدراسات الإسلامية أونلاين | أكاديمية نور العربية"],
+  "attakallum-kids": ["Arabic for Kids: At-Takallum Program | Arabic Light Academy", "العربية للأطفال: برنامج التكلّم | أكاديمية نور العربية"],
+  "arabic-teens": ["Arabic Classes for Teens (13–17) | Arabic Light Academy", "دروس العربية للناشئين (13–17) | أكاديمية نور العربية"],
+  "arabic-adults": ["Arabic Classes for Adults Online | Arabic Light Academy", "دروس العربية للكبار أونلاين | أكاديمية نور العربية"],
+  "quran-tajweed": ["Quran & Tajweed for All Ages | Arabic Light Academy", "القرآن والتجويد لجميع الأعمار | أكاديمية نور العربية"],
+  "methodology": ["Our Arabic Teaching Methodology | Arabic Light Academy", "منهجيتنا في تعليم العربية | أكاديمية نور العربية"],
+  "quranic-arabic": ["Quranic Arabic: Understand the Quran | Arabic Light Academy", "عربية القرآن: افهم لغة القرآن | أكاديمية نور العربية"],
+  "pricing": ["Arabic & Quran Class Plans and Prices | Arabic Light Academy", "أسعار وباقات حصص العربية والقرآن | أكاديمية نور العربية"],
+  "placement": ["Free Arabic & Quran Placement Test | Arabic Light Academy", "اختبار تحديد المستوى مجانًا | أكاديمية نور العربية"],
+  "contact": ["Contact Us: Arabic & Quran Classes | Arabic Light Academy", "تواصل معنا: حصص العربية والقرآن | أكاديمية نور العربية"],
+  "faq": ["Frequently Asked Questions | Arabic Light Academy", "الأسئلة الشائعة | أكاديمية نور العربية"],
+  "blog": ["Arabic & Quran Learning Blog | Arabic Light Academy", "مدونة تعلّم العربية والقرآن | أكاديمية نور العربية"],
+  "bookstore": ["Arabic & Quran Books Library | Arabic Light Academy", "مكتبة كتب العربية والقرآن | أكاديمية نور العربية"],
+  "courses": ["Recorded Arabic & Quran Courses | Arabic Light Academy", "دورات العربية والقرآن المسجّلة | أكاديمية نور العربية"],
+  "signup": ["Create Your Free Account | Arabic Light Academy", "أنشئ حسابك المجاني | أكاديمية نور العربية"],
+};
 export function initialPage(slug: string, post = false): Page {
   const title =
     slug === "home"
@@ -803,6 +830,21 @@ export function render(
     .join("");
   const detail = page.slug === "layout" ? initialPage("home") : page;
   const title = esc((rtl ? page.arTitle : "") || page.title),
+    // The document title: the page's search title while its name is the
+    // built-in one (the library's two tabs included), else "Name | Academy".
+    base = Object.hasOwn(builtins, page.slug) ? initialPage(page.slug) : null,
+    named =
+      !!base &&
+      !page.post &&
+      (page.title === base.title || /^Library · /.test(page.title)) &&
+      (!rtl || !page.arTitle || page.arTitle === base.arTitle || /^المكتبة · /.test(page.arTitle)),
+    brand = rtl ? "أكاديمية نور العربية" : "Arabic Light Academy",
+    docTitle =
+      named && searchTitles[page.slug]
+        ? esc(searchTitles[page.slug][rtl ? 1 : 0])
+        : title === "Arabic Light Academy" || title === brand
+          ? title
+          : title + " | " + brand,
     desc = esc(
       (rtl ? page.arDescription : "") ||
         page.description ||
@@ -873,9 +915,7 @@ export function render(
     '" lang="' +
     lang +
     '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
-    (title === "Arabic Light Academy"
-      ? title
-      : title + " · Arabic Light Academy") +
+    docTitle +
     '</title><meta name="description" content="' +
     desc +
     '"><meta name="robots" content="' +
@@ -883,7 +923,7 @@ export function render(
     "," +
     (noindex || page.nofollow ? "nofollow" : "follow") +
     '"><meta property="og:title" content="' +
-    title +
+    docTitle +
     '"><meta property="og:description" content="' +
     desc +
     '"><meta property="og:type" content="' +

@@ -3692,3 +3692,32 @@ test("Placement requests go to the academy director", async ({ page, browser }) 
   // Back to everyone.
   await act(page, { action: "setPlacementOwner", user: "" });
 });
+
+test("Search titles: built-in pages have keyword titles; renamed pages and courses keep their own", async ({
+  page,
+  request,
+}) => {
+  const titleOf = async (path: string) =>
+    /<title>([^<]*)<\/title>/.exec(await (await request.get(path)).text())![1].replace(/&amp;/g, "&");
+  expect(await titleOf("/")).toBe("Learn Arabic & Quran Online | Arabic Light Academy");
+  expect(await titleOf("/ar/quran")).toBe("تعلّم قراءة القرآن أونلاين للأطفال والكبار | أكاديمية نور العربية");
+  expect(await titleOf("/library/courses")).toBe("Recorded Arabic & Quran Courses | Arabic Light Academy");
+  for (const p of ["/", "/about", "/quran", "/pricing", "/placement", "/contact"])
+    expect((await titleOf(p)).length).toBeLessThanOrEqual(60);
+  // The page heading stays as written.
+  expect(await (await request.get("/quran")).text()).toContain("<h1");
+  // A course page: its own name, then the academy.
+  await sign(page, "admin");
+  await act(page, {
+    action: "buildCourse",
+    title: "Title check course",
+    program: "Arabic Language",
+    mode: "Self-paced",
+    status: "Published",
+    units: [{ title: "Unit", lessons: [{ title: "Lesson", mode: "Text", status: "Published", body: "x" }] }],
+  });
+  const c = (await (await page.request.get("/api/academy")).json()).rows.find(
+    (r: any) => r.kind === "course" && r.title === "Title check course",
+  );
+  expect(await titleOf("/courses/" + c.id)).toBe("Title check course | Arabic Light Academy");
+});

@@ -12,6 +12,8 @@ export type SeoInput = {
   // The page's path in each language it exists in, e.g. { en: "/about", ar: "/ar/about" }.
   paths: Partial<Record<"en" | "ar", string>>;
   title: string;
+  // The page's short name, for the breadcrumb trail.
+  name?: string;
   description: string;
   image?: string; // absolute or site-relative
   type: "website" | "article";
@@ -41,7 +43,7 @@ export function seoHead(p: SeoInput, html: string) {
   const pageId = url + "#webpage";
   const home = { name: p.lang === "ar" ? "الرئيسية" : "Home", path: p.lang === "ar" ? "/ar/" : "/" };
   const trail = [home, ...p.crumbs.filter((c) => c.path !== self)];
-  if (self !== home.path) trail.push({ name: p.title, path: self });
+  if (self !== home.path) trail.push({ name: p.name || p.title, path: self });
   // Social profiles: only those the page itself links to.
   const sameAs = [
     ...new Set(

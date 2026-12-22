@@ -399,7 +399,10 @@ export async function GET(
         origin,
         lang,
         paths,
-        title: (ar && p.arTitle) || p.title,
+        name: (ar && p.arTitle) || p.title,
+        // The same title the page shows in its tab.
+        title: (/<title>([^<]*)<\/title>/.exec(html)?.[1] || (ar && p.arTitle) || p.title)
+          .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"),
         // The same description the page shows in its meta tag.
         description: (/<meta name="description" content="([^"]*)"/.exec(html)?.[1] || "")
           .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
