@@ -31,6 +31,7 @@ import {
   Failure,
   record,
   publicRequest,
+  placementOwner,
   operate,
   ensureAllowed,
   str,
@@ -131,10 +132,18 @@ export async function POST(req: NextRequest) {
     if (p.action === "request") {
       publicRequest(s, p);
       await save(snapshot);
-      const r = s.rows[0],
-        inbox = process.env.ADMIN_NOTIFICATION_EMAIL;
+      const r = s.rows.find((x) => x.kind === p.kind)!,
+        owner = r.kind === "placement" ? placementOwner(s) : undefined,
+        // The academy inbox, and the director for placement requests.
+        inboxes = [
+          ...new Set(
+            [process.env.ADMIN_NOTIFICATION_EMAIL, owner?.email].filter(
+              (x): x is string => !!x,
+            ),
+          ),
+        ];
       after(async () => {
-        if (inbox)
+        for (const inbox of inboxes)
           await sendMail(
             academyAlert(inbox, r.kind as "placement" | "contact", [
               ["Name", r.title],

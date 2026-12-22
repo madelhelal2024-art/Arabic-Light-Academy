@@ -3070,6 +3070,34 @@ export default function Portal({
               />
             ) : (
               <div className="panel stack">
+                {page === "Placement requests" && admin && (
+                  // Who receives new placement requests (the academy director).
+                  <div className="row placement-owner">
+                    <label className="row">
+                      <b>{tx("Placement requests go to")}</b>
+                      <select
+                        aria-label={tx("Placement requests go to")}
+                        disabled={busy}
+                        value={
+                          rows.find((r) => r.kind === "setting" && r.title === "Placement owner")?.ref || ""
+                        }
+                        onChange={(e) => send({ action: "setPlacementOwner", user: e.target.value })}
+                      >
+                        <option value="">{tx("All administrators")}</option>
+                        {users
+                          .filter((u) => u.role === "admin" && u.enabled)
+                          .map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name} · {u.email}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <small className="muted">
+                      {tx("They get a notice and an email for each new request.")}
+                    </small>
+                  </div>
+                )}
                 <div className="row">
                   <div className="search">
                     <Search />

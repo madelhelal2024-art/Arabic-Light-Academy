@@ -2391,6 +2391,9 @@ const ar: Record<string, string> = {
   "This course has no lessons yet.": "لا توجد دروس في هذه الدورة بعد.",
   "Course content": "محتوى الدورة",
   "Announcement bar": "شريط الإعلانات",
+  "Placement requests go to": "طلبات تحديد المستوى تصل إلى",
+  "All administrators": "كل المديرين",
+  "They get a notice and an email for each new request.": "يصله إشعار وبريد إلكتروني مع كل طلب جديد.",
   "Shown on the website": "ظاهر على الموقع",
   "Short messages that scroll under the website's header: offers, new courses, dates. Visitors can close the bar; it comes back when you change the messages.":
     "رسائل قصيرة تتحرك أسفل رأس الموقع: عروض، دورات جديدة، مواعيد. يستطيع الزائر إغلاق الشريط، ويعود للظهور عند تغيير الرسائل.",

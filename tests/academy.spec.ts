@@ -3646,3 +3646,49 @@ test("SEO: canonical, language versions, sharing cards, structured data, robots 
   for (const f of ["/favicon.ico", "/apple-touch-icon.png", "/manifest.webmanifest", "/og-default.png"])
     expect((await request.get(f)).status()).toBe(200);
 });
+
+test("Placement requests go to the academy director", async ({ page, browser }) => {
+  await sign(page, "admin");
+  const email = "director-" + Date.now() + "@academy.test";
+  const made = await act(page, {
+    action: "account",
+    name: "Academy Director",
+    email,
+    password: "Director-pass-2026!",
+    role: "admin",
+  });
+  const director = made.users.find((u: any) => u.email === email);
+  const teacherId = made.users.find((u: any) => u.role === "teacher").id;
+  // Only administrators choose, and only an administrator can be chosen.
+  await act(page, { action: "setPlacementOwner", user: teacherId }, 400);
+  const teacher = await browser.newPage({ baseURL: base });
+  await sign(teacher, "teacher");
+  await act(teacher, { action: "setPlacementOwner", user: director.id }, 403);
+  await teacher.close();
+  await page.goto("/lms/admin#Placement%20requests");
+  await page.reload();
+  await page.getByLabel("Placement requests go to").selectOption(director.id);
+  await expect(page.getByLabel("Placement requests go to")).toHaveValue(director.id);
+  // A visitor's request arrives in the director's name, with a notice.
+  const visitor = await browser.newPage({ baseURL: base });
+  const r = await visitor.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    data: {
+      action: "request",
+      kind: "placement",
+      name: "Director routing",
+      email: "routing-" + Date.now() + "@sample.test",
+      program: "Arabic Language",
+      zone: "Africa/Cairo",
+      country: "Egypt",
+      period: "Evening",
+    },
+  });
+  expect(r.status()).toBe(200);
+  await visitor.close();
+  const rows = (await (await page.request.get("/api/academy")).json()).rows;
+  expect(rows.find((x: any) => x.kind === "placement" && x.title === "Director routing").teacher).toBe(director.id);
+  expect(rows.some((x: any) => x.kind === "notice" && x.ref === director.id && x.title.includes("Director routing"))).toBe(true);
+  // Back to everyone.
+  await act(page, { action: "setPlacementOwner", user: "" });
+});

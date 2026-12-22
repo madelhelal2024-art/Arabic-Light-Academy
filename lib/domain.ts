@@ -970,6 +970,9 @@ export function publicRequest(s: State, p: any) {
     } catch {
       throw new Failure("Invalid time zone");
     }
+    // The administrator in charge of placement tests (the academy director)
+    // gets each request in their name, with a notice.
+    const owner = placementOwner(s);
     s.rows.unshift(
       record("placement", title, "New", "visitor", {
         email,
@@ -977,9 +980,22 @@ export function publicRequest(s: State, p: any) {
         zone,
         country: str(p.country, 80, true),
         period: choice(p.period, ["Morning", "Evening"]),
+        ...(owner ? { teacher: owner.id } : {}),
       }),
     );
+    if (owner)
+      s.rows.unshift(
+        record("notice", "New placement request · " + title, "Unread", "visitor", {
+          ref: owner.id,
+          body: program + " · " + str(p.country, 80),
+        }),
+      );
   }
+}
+// Who receives placement requests: the chosen administrator, if still active.
+export function placementOwner(s: State) {
+  const id = s.rows.find((r) => r.kind === "setting" && r.title === "Placement owner")?.ref;
+  return s.users.find((u) => u.id === id && u.enabled && u.role === "admin");
 }
 export function operate(s: State, u: User, p: any) {
   check(u?.enabled);
@@ -2380,6 +2396,16 @@ export function operate(s: State, u: User, p: any) {
       studentConflict(s, r, u.id);
     add("enrollment", c.title, "Active", { student: u.id, course: c.id });
     if (c.teacher) notify(c.teacher, "New learner · " + c.title, u.name);
+    return;
+  }
+  if (p.action === "setPlacementOwner") {
+    // Placement requests go to one administrator (or to all, when empty).
+    check(admin);
+    const id = str(p.user, 60);
+    if (id) account(id, "admin");
+    const row = s.rows.find((r) => r.kind === "setting" && r.title === "Placement owner");
+    if (row) patch(row, { ref: id || undefined });
+    else add("setting", "Placement owner", "Active", { ref: id || undefined });
     return;
   }
   if (p.action === "saveSitebar") {
