@@ -258,6 +258,32 @@ export function block(type: string, key: string = crypto.randomUUID()): Block {
     alts: t?.alts || imgs.map(() => ""),
   };
 }
+// Search descriptions of the built-in pages (English, Arabic), 120–160
+// characters, written from what each page says. The Website Studio can still
+// replace them per page.
+const descriptions: Record<string, [string, string]> = {
+  "home": ["Learn Arabic, the Qur'an and Islamic studies online in live, interactive classes with qualified male and female teachers, for children, teens and adults.", "تعلّم العربية والقرآن والدراسات الإسلامية أونلاين في حصص مباشرة وتفاعلية مع معلّمين ومعلّمات مؤهّلين، للأطفال والناشئين والكبار من الناطقين بغير العربية."],
+  "about": ["Arabic Light Academy is a specialized online academy helping non-native speakers learn Arabic, read the Qur'an and understand Islamic studies with live lessons.", "أكاديمية نور العربية أكاديمية متخصصة أونلاين تساعد الناطقين بغير العربية على تعلّم اللغة وقراءة القرآن وفهم العلوم الإسلامية بدروس مباشرة ومتابعة فردية."],
+  "programs": ["Explore our Arabic, Qur'an, Tajweed, Quranic Arabic and Islamic studies programs: structured, interactive live classes designed for every age and level.", "تعرّف على برامجنا في اللغة العربية والقرآن والتجويد وعربية القرآن والدراسات الإسلامية: حصص مباشرة منظّمة وتفاعلية تناسب كل عمر ومستوى."],
+  "arabic": ["Live online Arabic classes for non-native speakers: children and adults build listening, speaking, reading and writing with specialist teachers, step by step.", "حصص عربية مباشرة أونلاين للناطقين بغير العربية: يطوّر الأطفال والكبار الاستماع والتحدث والقراءة والكتابة مع معلمين متخصصين ومسار متدرّج يناسب كل مستوى."],
+  "quran": ["Learn to read the Qur'an online: live classes for children and adults start with letters and vowels, then words, verses and surahs, with direct correction.", "تعلّم قراءة القرآن أونلاين: حصص مباشرة للأطفال والكبار تبدأ بالحروف والحركات ثم الكلمات والآيات والسور، مع معلمين متخصصين وتصحيح مباشر أثناء الحصة."],
+  "tajweed": ["Improve your Qur'an recitation in live online Tajweed classes: articulation points, letter characteristics, elongation and stopping, with teacher correction.", "حسّن تلاوتك للقرآن في حصص تجويد مباشرة أونلاين: المخارج والصفات والمدود والوقف والابتداء، بتدرّج وتطبيق عملي وتصحيح مباشر من المعلم."],
+  "islamic": ["Live online Islamic studies for children and adults: study creed, fiqh and worship, the Prophet's Seerah or hadith with a plan suited to your age and level.", "دراسات إسلامية مباشرة أونلاين للأطفال والكبار: ادرس العقيدة أو الفقه والعبادات أو السيرة النبوية أو الحديث بخطة تناسب عمرك ومستواك وأهدافك."],
+  "attakallum-kids": ["At-Takallum for Kids: a fun, interactive Arabic program based on the At-Takallum series, with stories, songs and games for listening, speaking and reading.", "التكلّم للأطفال: برنامج عربي ممتع وتفاعلي مبني على سلسلة التكلّم، بالقصص والأناشيد والألعاب لتنمية الاستماع والتحدث وبدايات القراءة والكتابة."],
+  "arabic-teens": ["Arabic Between Your Hands for Teens (13–17): a structured, interactive online Arabic program that builds real communication skills and cultural understanding.", "العربية بين يديك للناشئين (13–17): برنامج عربي متدرّج وتفاعلي أونلاين يبني مهارات التواصل الحقيقي والفهم الثقافي لاستخدام العربية بثقة في الحياة اليومية."],
+  "arabic-adults": ["Arabic Between Your Hands for Adults: a practical online Arabic program for non-native speakers, designed for real-life communication, study, work and travel.", "العربية بين يديك للكبار: برنامج عربي عملي أونلاين للناطقين بغير العربية، مصمم للتواصل بثقة في مواقف الحياة اليومية والدراسة والعمل والسفر."],
+  "quran-tajweed": ["Qur'an & Tajweed for all ages: learn to read the Qur'an correctly and beautifully, step by step from the basics, in live online classes with qualified teachers.", "القرآن والتجويد لجميع الأعمار: تعلّم قراءة القرآن قراءة صحيحة وجميلة خطوة بخطوة من الأساسيات، في حصص مباشرة أونلاين مع معلمين مؤهّلين."],
+  "methodology": ["Our teaching methodology: a structured, communicative approach linking listening, speaking, reading and writing, so Arabic learning is meaningful at every age.", "منهجيتنا في التعليم: أسلوب منظّم وتواصلي يربط الاستماع والتحدث والقراءة والكتابة ليجعل تعلّم العربية والعلوم الإسلامية ذا معنى في كل عمر."],
+  "quranic-arabic": ["Understand the language of the Qur'an: study Quranic vocabulary, grammar and sentence structure in the verses where they appear, with guided practice.", "افهم لغة القرآن: ادرس مفردات القرآن ونحوه وتراكيب جمله في الآيات التي وردت فيها، مع تدريبات موجّهة وأسئلة مراجعة لكل درس."],
+  "pricing": ["Compare Arabic Light Academy plans: one-to-one or small-group live classes, monthly hours from 5 to 40, and a flexible option that fits your goals and schedule.", "قارن باقات أكاديمية نور العربية: حصص مباشرة فردية أو في مجموعات صغيرة، وساعات شهرية من 5 إلى 40، مع خيار مرن يناسب أهدافك وجدولك."],
+  "placement": ["Request a free placement test: tell us your learning preferences and our team will arrange an assessment and recommend the right level and program for you.", "اطلب تحديد المستوى مجانًا: أخبرنا بتفضيلاتك الدراسية وسيتواصل معك فريقنا لترتيب التقييم واقتراح المستوى والبرنامج المناسبين لك."],
+  "contact": ["Contact Arabic Light Academy: send us a message or reach us on WhatsApp with questions about classes, programs, schedules and placement. We're here to help.", "تواصل مع أكاديمية نور العربية: أرسل رسالتك أو راسلنا على واتساب لأي سؤال عن الحصص والبرامج والمواعيد وتحديد المستوى. نحن هنا لمساعدتك."],
+  "faq": ["Answers to common questions about Arabic Light Academy: class duration and scheduling, monthly plans and hours, plan changes and arranging a trial or placement.", "إجابات الأسئلة الشائعة عن أكاديمية نور العربية: مدة الحصص ومواعيدها، والباقات والساعات الشهرية، وتغيير الباقة، وترتيب حصة تجريبية أو تحديد المستوى."],
+  "blog": ["Articles and learning resources from Arabic Light Academy about learning Arabic, reading the Qur'an, Tajweed and Islamic studies for children and adults.", "مقالات وموارد تعليمية من أكاديمية نور العربية عن تعلّم اللغة العربية وقراءة القرآن الكريم والتجويد والدراسات الإسلامية للأطفال والكبار."],
+  "bookstore": ["The Arabic Light Academy library: PDF and interactive books for learning Arabic and the Qur'an, read inside the platform with your account, with free lessons.", "مكتبة أكاديمية نور العربية: كتب PDF وكتب تفاعلية لتعلّم العربية والقرآن، تقرؤها داخل المنصة بحسابك، ومنها دروس مجانية تبدأ بها الآن."],
+  "courses": ["Self-paced recorded courses from Arabic Light Academy: create a free account, join a course and study Arabic and the Qur'an at your own pace on the platform.", "دورات مسجّلة ذاتية التعلّم من أكاديمية نور العربية: أنشئ حسابًا مجانيًا، وسجّل في الدورة، وادرس العربية والقرآن بالسرعة التي تناسبك من منصتك."],
+  "signup": ["Create your free Arabic Light Academy account: one account for your courses, live classes, books and progress, for learners and parents following children.", "أنشئ حسابك المجاني في أكاديمية نور العربية: حساب واحد لدوراتك وحصصك المباشرة وكتبك ومتابعة تقدّمك، للطلاب ولأولياء الأمور المتابعين لأبنائهم."],
+};
 export function initialPage(slug: string, post = false): Page {
   const title =
     slug === "home"
@@ -285,8 +311,8 @@ export function initialPage(slug: string, post = false): Page {
       )[slug] ||
       dict[title] ||
       title,
-    description: "",
-    arDescription: "",
+    description: descriptions[slug]?.[0] || "",
+    arDescription: descriptions[slug]?.[1] || "",
     canonical: "",
     share: "",
     noindex: false,

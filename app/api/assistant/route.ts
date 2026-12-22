@@ -25,8 +25,8 @@ export async function POST(req: NextRequest) {
     const ip =
       (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() ||
       "unknown";
-    limit("assistant:" + ip, 8);
-    limit("assistant-hour:" + ip, 60, 3600000);
+    await limit("assistant:" + ip, 8);
+    await limit("assistant-hour:" + ip, 60, 3600000);
     const p = await req.json();
     const conversation = turns(p?.conversation);
     const { state } = await load();

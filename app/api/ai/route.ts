@@ -38,8 +38,8 @@ export async function POST(req: NextRequest) {
     check(u, "Sign in again", 401);
     check(u.role === "admin");
     // Per person: 6 a minute and 40 an hour.
-    limit("ai:" + u.id, 6);
-    limit("ai-hour:" + u.id, 40, 3600000);
+    await limit("ai:" + u.id, 6);
+    await limit("ai-hour:" + u.id, 40, 3600000);
     let p: any, pdf: Buffer | undefined;
     if (withFile) {
       const form = await req.formData();

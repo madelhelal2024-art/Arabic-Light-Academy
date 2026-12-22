@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     if (url.searchParams.get("error"))
       return back(url.searchParams.get("error_description") || "Google sign-in was cancelled.");
     if (!code) {
-      limit((req.headers.get("x-real-ip") || "local") + "google", 20);
+      await limit((req.headers.get("x-real-ip") || "local") + "google", 20);
       return Response.redirect(await googleStart(origin, safeNext(url.searchParams.get("next"))), 302);
     }
     const done = await googleFinish(await load(), code);

@@ -21,7 +21,7 @@ export async function GET(
       const ip = req.headers.get("x-real-ip") || "local";
       let counted = true;
       try {
-        limit("ref:" + ip + code, 1);
+        await limit("ref:" + ip + code, 1);
       } catch {
         counted = false;
       }

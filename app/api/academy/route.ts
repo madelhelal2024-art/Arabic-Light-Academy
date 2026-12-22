@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ ok: true });
     }
     if (["login", "request", "forgot", "reset"].includes(p.action))
-      limit(ip + p.action, p.action === "forgot" ? 5 : 25);
+      await limit(ip + p.action, p.action === "forgot" ? 5 : 25);
     // Links in emails point at the public site address when it is set.
     const site = (
       process.env.ACADEMY_SITE_URL || new URL(req.url).origin
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     if (p.action === "signup") {
       // Learners and parents make their own account from the website, and a
       // learner can join a free course in the same step.
-      limit("signup:" + ip, 5, 3600000);
+      await limit("signup:" + ip, 5, 3600000);
       const role = p.role === "parent" ? "parent" : "student";
       await createUser(s, {
         role,
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
       const email = String(p.email || "")
         .trim()
         .toLowerCase();
-      limit("forgot:" + email, 3);
+      await limit("forgot:" + email, 3);
       const u = s.users.find((x) => x.email === email && x.enabled);
       if (u) {
         const url = site + "/reset?token=" + passwordToken(u, 60);

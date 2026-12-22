@@ -235,7 +235,12 @@ export async function identify(state: State, renew = true) {
   return u;
 }
 const attempts = new Map<string, { n: number; at: number }>();
-export function limit(key: string, count: number, windowMs = 60000) {
+// Request limits (sign-in, sign-up, password reset, checkout, assistant).
+// Each server instance counts in memory first; the hosted site then checks
+// the count shared by all instances in the database, under a keyed hash so
+// no email or IP address is stored. If the database cannot answer, the
+// instance's own count decides.
+export async function limit(key: string, count: number, windowMs = 60000) {
   let now = Date.now(),
     a = attempts.get(key);
   if (!a || now > a.at) a = { n: 0, at: now + windowMs };
@@ -243,11 +248,17 @@ export function limit(key: string, count: number, windowMs = 60000) {
     for (let [k, o] of attempts) if (o.at < now) attempts.delete(k);
   check(++a.n <= count, "Too many requests, try later", 429);
   attempts.set(key, a);
+  if (!hosted) return;
+  const hashed = createHmac("sha256", env.ACADEMY_SESSION_SECRET || "academy-rate")
+    .update(key)
+    .digest("hex");
+  const ok = await gateway("rate", { key: hashed, cap: count, window: windowMs }).catch(() => true);
+  check(ok !== false, "Too many requests, try later", 429);
 }
 export async function login(s: State, p: any) {
   const email = mail(p.email),
     pass = str(p.password, 128, true);
-  limit("user:" + email, 10);
+  await limit("user:" + email, 10);
   let u = s.users.find((x) => x.email === email && x.enabled);
   let jwt = "",
     refresh = "",

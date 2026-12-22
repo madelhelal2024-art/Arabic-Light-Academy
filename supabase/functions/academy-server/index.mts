@@ -33,6 +33,13 @@ Deno.serve(async req=>{
    if(error)return deny(502)
    return Response.json(data,{headers:{'cache-control':'no-store'}})
   }
+  // Request limits shared by all server instances (keys are SHA-256 hashes).
+  if(action==='rate'){
+   if(typeof payload.key!=='string'||!/^[0-9a-f]{64}$/.test(payload.key))return deny(400)
+   const {data,error}=await db.rpc('academy_rate_hit',{rate_key:payload.key,cap:payload.cap,window_ms:payload.window})
+   if(error)return deny(502)
+   return Response.json(data===true,{headers:{'cache-control':'no-store'}})
+  }
   if(action==='password'){
    if(!/^[0-9a-f-]{36}$/i.test(payload.id)||typeof payload.password!=='string'||payload.password.length<12)return deny(400)
    const {error}=await db.auth.admin.updateUserById(payload.id,{password:payload.password})

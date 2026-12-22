@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       s = snapshot.state;
     let u = (await identify(s)) as User | undefined;
     if (p.action === "quote") {
-      limit("quote:" + ip, 60);
+      await limit("quote:" + ip, 60);
       return Response.json(summary(quote(s, u, p.items, p.code)));
     }
     if (p.action === "status") {
@@ -73,14 +73,14 @@ export async function POST(req: NextRequest) {
       );
     }
     check(p.action === "checkout", "Unknown action", 400);
-    limit("checkout:" + ip, 10);
+    await limit("checkout:" + ip, 10);
     // Price first, so a refused cart never leaves a new account behind.
     let q = quote(s, u, p.items, p.code);
     let created = "";
     if (!u) {
       // A new buyer makes an account here: the session starts now, and a link
       // by email lets them choose a password.
-      limit("signup:" + ip, 3, 3600000);
+      await limit("signup:" + ip, 3, 3600000);
       const email = String(p.email || "")
         .trim()
         .toLowerCase();
