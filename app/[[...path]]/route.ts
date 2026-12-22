@@ -448,8 +448,12 @@ export async function GET(
       },
       html,
     );
+  // This request's CSP nonce (proxy.ts) goes on every script tag of the page.
+  const nonce = (req.headers.get("x-nonce") || "").replace(/[^A-Za-z0-9+/=]/g, "");
+  const withNonce = (html: string) =>
+    nonce ? html.replace(/<script\b(?![^>]*\bnonce=)/g, '<script nonce="' + nonce + '"') : html;
   return new Response(
-    sizeImages(render(page, layout, lang, member, false, extra + notice, dates))
+    withNonce(sizeImages(render(page, layout, lang, member, false, extra + notice, dates)))
       // The language switch opens this same address in the other language.
       .replace(
         /(<a class="switch" href=")[^"]*(" id="locale">)/,
@@ -468,7 +472,7 @@ export async function GET(
       .replace(
         "</body>",
         ["bookstore", "courses", "signup"].includes(slug)
-          ? '<script src="/store.js"></script></body>'
+          ? '<script' + (nonce ? ' nonce="' + nonce + '"' : "") + ' src="/store.js"></script></body>'
           : "</body>",
       ),
     {

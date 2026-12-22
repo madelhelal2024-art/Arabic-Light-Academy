@@ -1419,10 +1419,14 @@ a.surah-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(3
 .ala-motion .page.active .ala-enter { animation-duration: .8s; }
 @keyframes ala-enter { from { opacity: 0; transform: translateY(26px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 /* The typed words of the title, with a blinking caret. */
-.ala-caret { display: inline-block; width: 3px; height: .9em; margin-inline-start: 4px; vertical-align: -0.08em; background: currentColor; border-radius: 2px; animation: ala-caret 1s steps(1) infinite; }
-.ala-typed-done .ala-caret { animation: ala-caret 1s steps(1) 4, ala-caret-out .3s 4s forwards; }
+.ala-tw { white-space: inherit; }
+.ala-rest { color: transparent; }
+/* The caret takes no width, so typing never moves the text around it. */
+.ala-caret { position: relative; display: inline-block; width: 0; height: .9em; vertical-align: -0.08em; }
+.ala-caret::after { content: ""; position: absolute; inset-inline-start: 1px; top: 0; width: 3px; height: 100%; background: currentColor; border-radius: 2px; animation: ala-caret 1s steps(1) infinite; }
+.ala-typed-done .ala-caret::after { animation: ala-caret 1s steps(1) 4, ala-caret-out .3s 4s forwards; }
 @keyframes ala-caret { 50% { opacity: 0; } }
-@keyframes ala-caret-out { to { opacity: 0; width: 0; margin: 0; } }
+@keyframes ala-caret-out { to { opacity: 0; } }
 /* Sections and cards rise into view a little more clearly. */
 .ala-motion .ala-reveal { transform: translateY(34px) scale(.985) !important; transition-duration: .75s !important; }
 .ala-motion .ala-reveal.ala-visible { transform: none !important; }
@@ -1473,5 +1477,5 @@ a.tk-item:hover { text-decoration: underline; text-underline-offset: 4px; }
   .tk-track { animation: none; }
   .tk-viewport { overflow-x: auto; mask-image: none; }
   .tk-row[aria-hidden="true"] { display: none; }
-  .ala-motion .ala-hero::before, .ala-motion .ala-hero-art > img, .ala-motion .ala-float, .ala-motion .btn::after, .ala-caret { animation: none !important; }
+  .ala-motion .ala-hero::before, .ala-motion .ala-hero-art > img, .ala-motion .ala-float, .ala-motion .btn::after, .ala-caret::after { animation: none !important; }
 }

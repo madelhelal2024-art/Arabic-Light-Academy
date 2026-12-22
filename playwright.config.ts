@@ -26,5 +26,7 @@ export default defineConfig({
     url: "http://127.0.0.1:3215/login",
     env: vars,
     timeout: 35000,
+    // SHOW_SERVER=1 prints the server's log, e.g. CSP reports ([csp] lines).
+    stdout: process.env.SHOW_SERVER ? "pipe" : "ignore",
   },
 });

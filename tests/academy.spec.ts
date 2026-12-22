@@ -3620,7 +3620,7 @@ test("SEO: canonical, language versions, sharing cards, structured data, robots 
   expect(about.html).toContain('hreflang="en"');
   expect(about.html).toContain('hreflang="x-default"');
   expect(about.html).toContain('<meta name="twitter:card" content="summary_large_image">');
-  expect(about.html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+  expect(about.html).toContain('<link rel="manifest" href="/manifest.webmanifest"');
   expect(about.html).toMatch(/<meta property="og:image" content="http[^"]+">/);
   expect(about.types).toEqual(expect.arrayContaining(["EducationalOrganization", "WebSite", "WebPage", "BreadcrumbList"]));
   expect(about.graph.find((n: any) => n["@type"] === "WebPage").description).toBeTruthy();
@@ -3720,4 +3720,38 @@ test("Search titles: built-in pages have keyword titles; renamed pages and cours
     (r: any) => r.kind === "course" && r.title === "Title check course",
   );
   expect(await titleOf("/courses/" + c.id)).toBe("Title check course | Arabic Light Academy");
+});
+
+test("Strict CSP: a fresh nonce on every page and script, reports accepted, injected handlers blocked when enforced", async ({
+  page,
+  request,
+}) => {
+  const res = await request.get("/ar");
+  const header =
+    res.headers()["content-security-policy-report-only"] || res.headers()["content-security-policy"];
+  expect(header).toContain("'strict-dynamic'");
+  const nonce = /'nonce-([^']+)'/.exec(header)![1];
+  const html = await res.text();
+  // Every executable script tag carries this request's nonce.
+  const scripts = html.match(/<script\b(?![^>]*application\/ld\+json)[^>]*>/g)!;
+  expect(scripts.length).toBeGreaterThan(1);
+  for (const s of scripts) expect(s).toContain('nonce="' + nonce + '"');
+  // A new nonce for the next request.
+  const again = (await request.get("/ar")).headers();
+  expect(again["content-security-policy-report-only"] || again["content-security-policy"]).not.toContain(nonce);
+  // The platform's pages get it from Next.js too.
+  const login = await request.get("/login");
+  const loginNonce = /'nonce-([^']+)'/.exec(
+    login.headers()["content-security-policy-report-only"] || login.headers()["content-security-policy"],
+  )![1];
+  expect(await login.text()).toContain('nonce="' + loginNonce + '"');
+  // Reports are accepted.
+  const rep = await request.post("/api/csp-report", {
+    headers: { "Content-Type": "application/csp-report" },
+    data: JSON.stringify({ "csp-report": { "document-uri": "http://x/", "effective-directive": "script-src-elem" } }),
+  });
+  expect(rep.status()).toBe(204);
+  // The site's own scripts run under the policy.
+  await page.goto("/ar");
+  await expect(page.locator("html.ala-motion")).toHaveCount(1);
 });

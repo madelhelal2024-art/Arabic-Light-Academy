@@ -40,14 +40,17 @@
   onScroll();
  }
  // The highlighted words of the hero title are typed once, with a blinking
- // caret; screen readers get the whole title at once.
+ // caret; screen readers get the whole title at once. The untyped letters
+ // stay in place, transparent, so the title never changes size and nothing
+ // on the page moves while it types (no layout shift).
  function typeAccent(hero){
   const acc=hero.querySelector('h1 .accent');if(!acc||acc.dataset.typed)return;
   const full=acc.textContent;acc.dataset.typed='1';
-  acc.innerHTML='<span class="ala-sr"></span><span class="ala-typed" aria-hidden="true"></span><span class="ala-caret" aria-hidden="true"></span>';
+  acc.innerHTML='<span class="ala-sr"></span><span class="ala-tw" aria-hidden="true"><span class="ala-typed"></span><span class="ala-caret"></span><span class="ala-rest"></span></span>';
   acc.firstChild.textContent=full;
-  const out=acc.querySelector('.ala-typed'), chars=Array.from(full);let n=0;
-  setTimeout(function tick(){out.textContent=chars.slice(0,++n).join('');if(n<chars.length)setTimeout(tick,55);else acc.classList.add('ala-typed-done')},700);
+  const typed=acc.querySelector('.ala-typed'),rest=acc.querySelector('.ala-rest'),chars=Array.from(full);let n=0;
+  rest.textContent=full;
+  setTimeout(function tick(){n++;typed.textContent=chars.slice(0,n).join('');rest.textContent=chars.slice(n).join('');if(n<chars.length)setTimeout(tick,45);else acc.classList.add('ala-typed-done')},600);
  }
  // Small icons drift gently, each a little out of step with the next.
  function floatIcons(active){active.querySelectorAll('.ref-benefits .line-icon,.ref-option svg').forEach((e,i)=>{e.classList.add('ala-float');e.style.setProperty('--ala-float-delay',(i%4)*-1.1+'s')})}

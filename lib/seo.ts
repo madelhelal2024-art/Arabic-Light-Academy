@@ -59,7 +59,7 @@ export function seoHead(p: SeoInput, html: string) {
       name: "Arabic Light Academy",
       alternateName: "أكاديمية نور العربية",
       url: p.origin + "/",
-      logo: { "@type": "ImageObject", url: p.origin + "/v18/logo.png", width: 452, height: 100 },
+      logo: { "@type": "ImageObject", url: p.origin + "/brand/logo-color.png", width: 812, height: 971 },
       ...(sameAs.length ? { sameAs } : {}),
       contactPoint: {
         "@type": "ContactPoint",
@@ -123,10 +123,14 @@ export function seoHead(p: SeoInput, html: string) {
     ...(p.description ? ['<meta name="twitter:description" content="' + esc(p.description) + '">'] : []),
     '<meta name="twitter:image" content="' + esc(image) + '">',
     '<meta name="theme-color" content="#a65324">',
+    // Ownership checks for Google Search Console and Bing Webmaster Tools,
+    // set as environment variables (the code from each tool's "HTML tag").
+    ...verification(),
     '<link rel="icon" href="/favicon.ico" sizes="48x48">',
     '<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">',
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
-    '<link rel="manifest" href="/manifest.webmanifest">',
+    // With credentials, so a protected preview serves it too.
+    '<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">',
     '<script type="application/ld+json">' +
       JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c") +
       "</script>",
@@ -146,4 +150,15 @@ export function sizeImages(html: string) {
     const wh = src && (sizes as Record<string, number[]>)[src];
     return wh ? tag.replace(/^<img\b/, '<img width="' + wh[0] + '" height="' + wh[1] + '"') : tag;
   });
+}
+
+function verification() {
+  const tag = (name: string, value?: string) =>
+    value && /^[\w-]{10,100}$/.test(value.trim())
+      ? ['<meta name="' + name + '" content="' + value.trim() + '">']
+      : [];
+  return [
+    ...tag("google-site-verification", process.env.GOOGLE_SITE_VERIFICATION),
+    ...tag("msvalidate.01", process.env.BING_SITE_VERIFICATION),
+  ];
 }
