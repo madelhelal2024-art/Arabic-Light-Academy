@@ -35,7 +35,8 @@ export function strictCsp(nonce: string) {
     "frame-ancestors 'self'",
     "object-src 'none'",
     "base-uri 'none'",
-    "upgrade-insecure-requests",
+    // Only meaningful when enforced (browsers warn about it in Report-Only).
+    ...(cspEnforced() ? ["upgrade-insecure-requests"] : []),
     "report-uri /api/csp-report",
     "report-to csp",
   ].join("; ");
