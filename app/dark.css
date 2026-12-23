@@ -332,4 +332,25 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .sitebar-item{background:#211810}
 :where(html[data-theme="dark"]) .tone-pick .tone{border:3px solid #333333}
 :where(html[data-theme="dark"]) .done-note{color:#72d492}
+:where(html[data-theme="dark"]) .tag.ok{color:#64e2bf;background:#152b23}
+:where(html[data-theme="dark"]) .tag.off{color:#d58078;background:#251312}
+:where(html[data-theme="dark"]) .person-photo.empty{background:#2f2116;color:#d79c78}
+:where(html[data-theme="dark"]) .person-id .row small{color:#b6b8c3}
+:where(html[data-theme="dark"]) .person-contact .wa{color:#6ed9a1}
+:where(html[data-theme="dark"]) .person-bio{color:#bfc6cd}
+:where(html[data-theme="dark"]) .person-actions small{color:#b6b8c3}
+:where(html[data-theme="dark"]) .person-tiles > div{background:#1e2127;border:1px solid #333641}
+:where(html[data-theme="dark"]) .person-tiles small{color:#b6b8c3}
+:where(html[data-theme="dark"]) .visit-strip span{background:#1e1a25}
+:where(html[data-theme="dark"]) .kid-card{border:1px solid #333641}
+:where(html[data-theme="dark"]) .kid-card small{color:#b6b8c3}
+:where(html[data-theme="dark"]) .kid-card svg,:where(html[data-theme="dark"]) .person-file a.entry svg{color:#9ea8b3}
+:where(html[data-theme="dark"]) .pay-table tr.unmarked td{color:#a4a8b2}
+:where(html[data-theme="dark"]) .pay-total{background:#271c13}
+:where(html[data-theme="dark"]) .pay-total strong{color:#d59472}
+:where(html[data-theme="dark"]) .person-file .hint{color:#b6b8c3}
+:where(html[data-theme="dark"]) .figures button{border:1px solid #333641;background:#1e2127}
+:where(html[data-theme="dark"]) .figures small{color:#b6b8c3}
+:where(html[data-theme="dark"]) .figures strong{color:#cfd0d9}
+:where(html[data-theme="dark"]) .figures span{color:#a4a8b2}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

@@ -55,6 +55,13 @@ export type Row = {
   paired?: string[];
   // A class's recording, added after it took place.
   recording?: string;
+  // Presence (kind "presence", ref = the user): the days the account opened
+  // the platform, newest first.
+  visits?: string[];
+  // A teacher's monthly pay statement (kind "payslip"): the month, the
+  // classes counted and the hourly rate used.
+  month?: string;
+  classes?: PayClass[];
   // Profile details (row kind "profile", ref = the user).
   phone?: string;
   city?: string;
@@ -544,6 +551,176 @@ export function boardTeaches(s: State, u: User, student: string) {
 }
 // What the board shows for one learner: the teacher's recorded errors and
 // the last place. The teacher sees only their own records (admins: all).
+// ── Teacher pay ──────────────────────────────────────────────────────────
+// One class a teacher gave, as it counts towards a monthly pay statement.
+export type PayClass = {
+  id: string;
+  start: string;
+  course: string;
+  title: string;
+  minutes: number;
+  marked: number;
+  present: number;
+};
+export const PAY_CURRENCY = "EGP";
+// The academy's months follow Cairo time.
+export function cairoMonth(iso: string | number) {
+  return new Date(iso)
+    .toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" })
+    .slice(0, 7);
+}
+// A teacher's past classes in a month (not cancelled), with how many
+// learners were marked and present. Classes older than the archive window
+// are no longer in the live state.
+export function teacherClasses(s: State, teacher: string, month: string): PayClass[] {
+  const now = Date.now();
+  const marks = new Map<string, { marked: number; present: number }>();
+  for (const a of s.rows)
+    if (a.kind === "attendance" && a.ref) {
+      const m = marks.get(a.ref) || { marked: 0, present: 0 };
+      m.marked++;
+      if (a.status === "Present") m.present++;
+      marks.set(a.ref, m);
+    }
+  const titles = new Map(
+    s.rows.filter((r) => r.kind === "course").map((r) => [r.id, r.title]),
+  );
+  return s.rows
+    .filter(
+      (r) =>
+        r.kind === "session" &&
+        r.teacher === teacher &&
+        r.status !== "Cancelled" &&
+        !!r.start &&
+        Date.parse(r.start) < now &&
+        cairoMonth(r.start) === month,
+    )
+    .map((r) => {
+      const start = Date.parse(r.start!),
+        end = r.end ? Date.parse(r.end) : start + 36e5;
+      return {
+        id: r.id,
+        start: r.start!,
+        course: titles.get(r.course!) || "",
+        title: r.title,
+        minutes: Math.max(0, Math.round((end - start) / 6e4)),
+        ...(marks.get(r.id) || { marked: 0, present: 0 }),
+      };
+    })
+    .sort((a, b) => a.start.localeCompare(b.start));
+}
+export function payRate(s: State, teacher: string) {
+  return s.rows.find((r) => r.kind === "payrate" && r.ref === teacher)?.amount || 0;
+}
+// What the administrator needs to prepare a teacher's statement for a month.
+export function payDraft(s: State, u: User, teacher: string, month: string) {
+  check(u?.enabled && u.role === "admin", "Access denied", 403);
+  check(/^\d{4}-(0[1-9]|1[0-2])$/.test(month), "Choose a month", 400);
+  const t = s.users.find((x) => x.id === teacher && x.role === "teacher");
+  check(t, "Account unavailable", 400);
+  return {
+    classes: teacherClasses(s, teacher, month),
+    rate: payRate(s, teacher),
+    currency: PAY_CURRENCY,
+  };
+}
+// ── Presence ─────────────────────────────────────────────────────────────
+// Records that the account opened the platform today (Cairo date). Returns
+// true when that changed the state, at most once a day per account.
+export function touchPresence(s: State, u: User) {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const r = s.rows.find((x) => x.kind === "presence" && x.ref === u.id);
+  if (r?.visits?.[0] === today) return false;
+  if (r) {
+    r.visits = [today, ...(r.visits || [])].slice(0, 90);
+    r.updated = new Date().toISOString();
+  } else
+    s.rows.unshift(
+      record("presence", u.name, "Active", u.id, { ref: u.id, visits: [today] }),
+    );
+  return true;
+}
+// ── Administrator dashboard figures ──────────────────────────────────────
+// Computed on the server: attendance is not part of the administrator's
+// loaded data.
+export function adminStats(s: State, u: User) {
+  check(u?.enabled && u.role === "admin", "Access denied", 403);
+  const now = Date.now(),
+    since = now - 30 * 864e5,
+    month = cairoMonth(now);
+  const revenue: Record<string, { total: number; month: number }> = {};
+  for (const r of s.rows) {
+    const paid =
+      (r.kind === "payment" && r.status === "Confirmed") ||
+      (r.kind === "order" && r.status === "Approved");
+    if (!paid || !r.amount) continue;
+    const c = (r as any).currency || "USD";
+    revenue[c] ||= { total: 0, month: 0 };
+    revenue[c].total += r.amount;
+    if (cairoMonth(r.updated) === month) revenue[c].month += r.amount;
+  }
+  const students = s.users.filter((x) => x.role === "student");
+  const studying = new Set<string>();
+  for (const r of s.rows)
+    if (
+      (r.kind === "enrollment" && r.status === "Active") ||
+      (r.kind === "subscription" &&
+        r.status === "Active" &&
+        (!r.end || Date.parse(r.end) > now))
+    )
+      studying.add(r.student!);
+  const active = students.filter((x) => x.enabled && studying.has(x.id)).length;
+  const learnerIds = new Set(students.map((x) => x.id));
+  const messages = s.rows.filter(
+    (r) =>
+      r.kind === "message" &&
+      learnerIds.has(r.ref!) &&
+      Date.parse(r.created) >= since,
+  );
+  const held = new Set<string>();
+  let present = 0,
+    marked = 0;
+  for (const a of s.rows)
+    if (a.kind === "attendance") {
+      if (a.ref) held.add(a.ref);
+      if (Date.parse(a.created) >= since) {
+        marked++;
+        if (a.status === "Present") present++;
+      }
+    }
+  const teachers = s.users
+    .filter((x) => x.role === "teacher" && x.enabled)
+    .map((t) => {
+      const due = s.rows.filter(
+        (r) =>
+          r.kind === "session" &&
+          r.teacher === t.id &&
+          r.status !== "Cancelled" &&
+          !!r.start &&
+          Date.parse(r.start) >= since &&
+          Date.parse(r.end || r.start) < now,
+      );
+      return {
+        id: t.id,
+        name: t.name,
+        due: due.length,
+        held: due.filter((r) => r.status === "Completed" || held.has(r.id)).length,
+        messages: messages.filter((m) => m.author === t.id).length,
+      };
+    });
+  return {
+    revenue,
+    students: { total: students.length, active, stopped: students.length - active },
+    messages: {
+      toStudents: messages.length,
+      fromTeachers: messages.filter((m) =>
+        s.users.some((x) => x.id === m.author && x.role === "teacher"),
+      ).length,
+    },
+    teachers,
+    attendance: { present, marked },
+  };
+}
 export function boardRecord(s: State, u: User, student: string) {
   check(u.role === "admin" || u.role === "teacher", "Access denied", 403);
   const learners = boardLearners(s, u).map((x) => ({ id: x.id, name: x.name }));
@@ -768,6 +945,9 @@ export function view(s: State, u: User) {
         return r.student === u.id || r.author === u.id;
       if (r.kind === "earning" || r.kind === "payout")
         return r.teacher === u.id;
+      // Pay statements: the teacher's own, once approved.
+      if (r.kind === "payslip")
+        return r.teacher === u.id && r.status !== "Draft";
       // Teachers see their own learners' profiles, for contact and time zone.
       if (r.kind === "profile")
         return (
@@ -2573,6 +2753,64 @@ export function operate(s: State, u: User, p: any) {
       p.items === undefined ? old?.bankItems || [] : cleanItems(p.items);
     if (old) patch(old, { ...fields, bankItems });
     else add("bank", fields.title, fields.status, { ...fields, bankItems });
+    return;
+  }
+  // Teacher pay: the hourly rate, then a statement per month that the
+  // administrator prepares from the classes given, approves and sends.
+  if (p.action === "payRate") {
+    check(admin);
+    const t = account(p.teacher, "teacher");
+    const amount = num(p.amount, 100000);
+    const old = s.rows.find((r) => r.kind === "payrate" && r.ref === t.id);
+    if (old) patch(old, { amount });
+    else add("payrate", t.name, "Active", { ref: t.id, amount });
+    return;
+  }
+  if (p.action === "payPrepare") {
+    check(admin);
+    const t = account(p.teacher, "teacher");
+    const month = str(p.month, 7, true);
+    const { classes, rate } = payDraft(s, u, t.id, month);
+    check(cairoMonth(Date.now()) >= month, "Choose a month that has started", 400);
+    const chosen = new Set(
+      Array.isArray(p.classes) ? p.classes.map((x: unknown) => String(x)) : [],
+    );
+    const counted = classes.filter((c) => chosen.has(c.id));
+    check(counted.length, "Choose at least one class", 400);
+    check(rate > 0, "Set the hourly rate first", 400);
+    const minutes = counted.reduce((n, c) => n + c.minutes, 0);
+    const hours = Math.round((minutes / 60) * 100) / 100;
+    const props = {
+      teacher: t.id,
+      month,
+      classes: counted,
+      hours,
+      rate,
+      amount: Math.round(hours * rate * 100) / 100,
+      body: str(p.body, 1000),
+    };
+    const old = s.rows.find(
+      (r) => r.kind === "payslip" && r.teacher === t.id && r.month === month,
+    );
+    check(!old || old.status === "Draft", "This month's statement was already approved", 400);
+    if (old) patch(old, props);
+    else add("payslip", t.name + " · " + month, "Draft", props);
+    return;
+  }
+  if (p.action === "payApprove" || p.action === "payDiscard") {
+    check(admin);
+    const r = find(p.id, "payslip");
+    check(r.status === "Draft", "This statement was already approved", 400);
+    if (p.action === "payDiscard") {
+      s.rows.splice(s.rows.indexOf(r), 1);
+      return;
+    }
+    patch(r, { status: "Approved", respondedAt: new Date().toISOString() });
+    notify(
+      r.teacher!,
+      "Pay statement · " + r.month,
+      r.hours + " h · " + r.amount + " " + PAY_CURRENCY,
+    );
     return;
   }
   if (p.action === "rename") {

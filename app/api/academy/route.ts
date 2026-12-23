@@ -18,6 +18,7 @@ import {
 } from "../../../lib/server";
 import {
   sendMail,
+  payslipMail,
   resetMail,
   welcomeMail,
   placementConfirmation,
@@ -41,6 +42,10 @@ import {
   listRows,
   boardRecord,
   boardTeaches,
+  adminStats,
+  payDraft,
+  touchPresence,
+  PAY_CURRENCY,
 } from "../../../lib/domain";
 import { NextRequest, after } from "next/server";
 export const dynamic = "force-dynamic";
@@ -57,6 +62,9 @@ export async function GET() {
     clock.mark("personal");
     const body = compactView(state, u);
     clock.mark("view");
+    // The day this account last opened the platform (once a day; a failed
+    // save is only a missed mark).
+    if (touchPresence(state, u)) after(() => save(snapshot).catch(() => {}));
     return Response.json(body, {
       headers: {
         "Cache-Control": "private, no-store",
@@ -205,6 +213,14 @@ export async function POST(req: NextRequest) {
       await login(s, { email: u.email, password: p.password });
       return Response.json({ ok: true });
     }
+    if (p.action === "adminStats")
+      return Response.json(adminStats(s, u), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    if (p.action === "payDraft")
+      return Response.json(payDraft(s, u, str(p.teacher, 64), str(p.month, 7)), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
     if (p.action === "list")
       return Response.json(listRows(s, u, p), {
         headers: { "Cache-Control": "private, no-store" },
@@ -455,6 +471,33 @@ export async function POST(req: NextRequest) {
               ? s.rows.find((r) => r.id === p.id && r.kind === "order")?.status
               : undefined;
           operate(s, u, p);
+          // An approved pay statement goes to the teacher with its PDF,
+          // drawn in the administrator's browser (Arabic text included).
+          if (p.action === "payApprove") {
+            const slip = s.rows.find((r) => r.id === p.id && r.kind === "payslip");
+            const t = slip && s.users.find((x) => x.id === slip.teacher);
+            const pdf = typeof p.pdf === "string" ? p.pdf : "";
+            if (
+              slip &&
+              t &&
+              pdf.length < 4_000_000 &&
+              pdf.startsWith("JVBERi0") // "%PDF-"
+            )
+              mails.push(() =>
+                sendMail(
+                  payslipMail(
+                    t.email,
+                    t.name,
+                    slip.month!,
+                    slip.hours || 0,
+                    slip.amount || 0,
+                    PAY_CURRENCY,
+                    pdf,
+                    site + "/lms",
+                  ),
+                ),
+              );
+          }
           // An order approved by hand gets the same receipt as a paid one.
           const order = s.rows.find((r) => r.id === p.id && r.kind === "order");
           const buyer = order && s.users.find((x) => x.id === order.student);

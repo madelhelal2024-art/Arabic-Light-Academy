@@ -690,15 +690,23 @@ test("Quiz creation, secret key isolation, automatic grading and profile history
   await page.reload();
   await page.locator("nav").getByText("People Management").click();
   await page.locator("nav").getByText("Students", { exact: true }).click();
-  await page
-    .getByRole("row")
-    .filter({ hasText: "student@academy.test" })
-    .getByText("View profile")
-    .click();
-  await expect(page.getByRole("dialog")).toContainText("Word classes");
-  await expect(page.getByRole("dialog")).toContainText("100/100");
-  await page.getByLabel("Display name").fill("Review learner");
-  await page.getByText("Save name").click();
+  // The learner's full file opens in its own tab.
+  const [file] = await Promise.all([
+    page.waitForEvent("popup"),
+    page
+      .getByRole("row")
+      .filter({ hasText: "student@academy.test" })
+      .getByText("Open file")
+      .click(),
+  ]);
+  await expect(file.locator(".person-file")).toContainText("Word classes");
+  await expect(file.locator(".person-file")).toContainText("100/100");
+  await expect(file.locator(".person-file")).toContainText("Attendance record");
+  await file.getByLabel("Display name").fill("Review learner");
+  await file.getByText("Save name").click();
+  await expect(file.locator(".person-head h2")).toHaveText("Review learner");
+  await file.close();
+  await page.reload();
   await expect(page.locator("tbody")).toContainText("Review learner");
   await teacher.close();
   await learner.close();

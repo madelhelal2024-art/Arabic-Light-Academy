@@ -1,0 +1,123 @@
+// A teacher's monthly pay statement as a PDF. The page is drawn as HTML in
+// the browser (so Arabic names and course titles join and run right to
+// left), captured as an image, and placed on an A4 PDF page.
+import type { Row } from "../lib/domain";
+import { PAY_CURRENCY } from "../lib/domain";
+
+const esc = (v: unknown) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+
+const W = 794, // A4 at 96 dpi
+  H = 1123;
+
+function sheet(slip: Row, teacher: string) {
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-GB", {
+      timeZone: "Africa/Cairo",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+  const time = (iso: string) =>
+    new Date(iso).toLocaleTimeString("en-GB", {
+      timeZone: "Africa/Cairo",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  const rows = (slip.classes || [])
+    .map(
+      (c, i) =>
+        `<tr><td>${i + 1}</td><td dir="ltr">${day(c.start)} · ${time(c.start)}</td><td dir="auto">${esc(c.course || c.title)}</td><td>${c.minutes}</td><td>${c.present}/${c.marked}</td></tr>`,
+    )
+    .join("");
+  const el = document.createElement("div");
+  el.dir = "rtl";
+  el.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;min-height:${H}px;background:#fff;color:#2f3640;font:14px Arial,Tahoma,sans-serif;padding:48px 54px;box-sizing:border-box`;
+  el.innerHTML = `
+  <style>
+    .ps-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #a65324;padding-bottom:16px;margin-bottom:22px}
+    .ps-head h1{margin:0;font-size:24px;color:#a65324}
+    .ps-head p{margin:4px 0 0;color:#626677}
+    .ps-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 20px}
+    .ps-meta div{background:#fbf2ea;border-radius:10px;padding:10px 12px}
+    .ps-meta small{display:block;color:#626677;font-size:12px}
+    .ps-meta b{font-size:17px}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th{background:#f2f1f4;text-align:right;padding:8px}
+    td{border-bottom:1px solid #e2dfe3;padding:7px 8px}
+    .ps-total{margin-top:18px;display:flex;justify-content:flex-end}
+    .ps-total div{background:#a65324;color:#fff;border-radius:12px;padding:12px 18px;font-size:18px;font-weight:bold}
+    .ps-foot{margin-top:26px;color:#626677;font-size:12px;line-height:1.7}
+  </style>
+  <div class="ps-head">
+    <div><h1>كشف مستحقات المعلم</h1><p>Teacher pay statement</p></div>
+    <div style="text-align:left"><b>أكاديمية نور العربية</b><p>Arabic Light Academy</p></div>
+  </div>
+  <div class="ps-meta">
+    <div><small>المعلم · Teacher</small><b dir="auto">${esc(teacher)}</b></div>
+    <div><small>الشهر · Month</small><b dir="ltr">${esc(slip.month)}</b></div>
+    <div><small>الساعات · Hours</small><b dir="ltr">${slip.hours}</b></div>
+    <div><small>سعر الساعة · Rate</small><b dir="ltr">${slip.rate} ${PAY_CURRENCY}</b></div>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>التاريخ · Date</th><th>الدورة · Course</th><th>دقائق · Min</th><th>حضور · Present</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="ps-total"><div>الإجمالي · Total: <span dir="ltr">${slip.amount} ${PAY_CURRENCY}</span></div></div>
+  ${slip.body ? `<p class="ps-foot" dir="auto">${esc(slip.body)}</p>` : ""}
+  <p class="ps-foot">صدر هذا الكشف بعد مراجعة الإدارة واعتمادها${slip.respondedAt ? " بتاريخ " + day(slip.respondedAt) : ""}. · Issued after the administration's review.</p>`;
+  return el;
+}
+
+// The statement as a PDF, base64-encoded (for the email) and as a Blob (to
+// download).
+export async function payslipPdf(slip: Row, teacher: string) {
+  const el = sheet(slip, teacher);
+  document.body.appendChild(el);
+  try {
+    const [{ toJpeg }, { PDFDocument }] = await Promise.all([
+      import("html-to-image"),
+      import("pdf-lib"),
+    ]);
+    const height = Math.max(H, el.scrollHeight);
+    const opts = { width: W, height, pixelRatio: 2, quality: 0.9, backgroundColor: "#fff" };
+    // A first pass makes sure fonts are in; the second is complete.
+    await toJpeg(el, opts);
+    const url = await toJpeg(el, opts);
+    const bytes = Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0));
+    const pdf = await PDFDocument.create();
+    pdf.setTitle("Pay statement " + slip.month);
+    const img = await pdf.embedJpg(bytes);
+    // A4 in points; a long statement continues on further pages.
+    const pageW = 595.28,
+      pageH = 841.89,
+      scale = pageW / W,
+      total = height * scale;
+    for (let top = 0; top < total; top += pageH) {
+      const page = pdf.addPage([pageW, pageH]);
+      page.drawImage(img, { x: 0, y: pageH - total + top, width: pageW, height: total });
+    }
+    const out = await pdf.save();
+    let bin = "";
+    for (let i = 0; i < out.length; i += 0x8000)
+      bin += String.fromCharCode(...out.subarray(i, i + 0x8000));
+    return { base64: btoa(bin), blob: new Blob([out as BlobPart], { type: "application/pdf" }) };
+  } finally {
+    el.remove();
+  }
+}
+
+export async function downloadPayslip(slip: Row, teacher: string) {
+  const { blob } = await payslipPdf(slip, teacher);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "pay-statement-" + slip.month + ".pdf";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}

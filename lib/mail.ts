@@ -3,7 +3,14 @@
 // subject only, never its links.
 const env = process.env;
 
-export type Mail = { to: string; subject: string; html: string; text: string };
+export type Mail = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  // Files sent with the message, base64-encoded.
+  attachments?: { filename: string; content: string }[];
+};
 
 export function mailConfigured() {
   return !!(env.RESEND_API_KEY && env.EMAIL_FROM);
@@ -30,6 +37,7 @@ export async function sendMail(m: Mail): Promise<boolean> {
         subject: m.subject,
         html: m.html,
         text: m.text,
+        ...(m.attachments?.length ? { attachments: m.attachments } : {}),
         // Replies to automated mail reach the academy inbox.
         ...(env.EMAIL_REPLY_TO ? { reply_to: env.EMAIL_REPLY_TO } : {}),
       }),
@@ -229,5 +237,37 @@ export function storeReceipt(
     text:
       `Order ${ref} confirmed. ${o.titles.join(", ")}. Total ${total}.` +
       ` Open your library: ${libraryUrl}`,
+  };
+}
+
+// A teacher's approved monthly pay statement, with the PDF attached.
+export function payslipMail(
+  to: string,
+  name: string,
+  month: string,
+  hours: number,
+  amount: number,
+  currency: string,
+  pdf: string,
+  url: string,
+): Mail {
+  const ar = [
+      `مرحبًا ${esc(name)}،`,
+      `مرفق كشف مستحقاتك عن شهر <bdi dir="ltr">${esc(month)}</bdi>.`,
+      `عدد الساعات: <bdi dir="ltr">${esc(hours)}</bdi> · المستحق: <bdi dir="ltr">${esc(amount)} ${esc(currency)}</bdi>`,
+      "تجد الكشف أيضًا في المنصة، في صفحة أرباحي.",
+    ],
+    en = [
+      `Hello ${esc(name)},`,
+      `Your pay statement for ${esc(month)} is attached.`,
+      `Hours: ${esc(hours)} · Amount due: ${esc(amount)} ${esc(currency)}`,
+      "You can also find it on the platform, under My earnings.",
+    ];
+  return {
+    to,
+    subject: `كشف المستحقات ${month} · Pay statement ${month}`,
+    html: layout(ar, en, { url, ar: "فتح المنصة", en: "Open the platform" }),
+    text: plain(ar, en, url),
+    attachments: [{ filename: `pay-statement-${month}.pdf`, content: pdf }],
   };
 }

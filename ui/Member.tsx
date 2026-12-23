@@ -11,7 +11,10 @@ export default function Member({
   send,
   busy,
   message,
+  compact,
 }: {
+  // In the full file page, the record and payments have their own sections.
+  compact?: boolean;
   person: Omit<User, "epoch">;
   admin: boolean;
   rows: Row[];
@@ -90,15 +93,17 @@ export default function Member({
       ];
   return (
     <div className="stack">
+      {!compact && (
       <div className="row">
         <UserRound />
         <strong>{person.name}</strong>
         <span className="tag">{person.role}</span>
         <small>{person.enabled ? tx("Active") : tx("Disabled")}</small>
       </div>
+      )}
       {admin && (
         <>
-          <p>{person.email}</p>
+          {!compact && <p>{person.email}</p>}
           <form
             className="row"
             onSubmit={(e) => {
@@ -125,7 +130,7 @@ export default function Member({
           </form>
         </>
       )}
-      {message && (
+      {message && !compact && (
         <button onClick={message}>
           <Mail />
           {tx("Send message")}
@@ -133,6 +138,7 @@ export default function Member({
       )}
       {person.role !== "admin" && (
         <>
+          {!compact && (
           <div className="student-summary">
             {summary.map(([k, v]) => (
               <div key={k}>
@@ -141,6 +147,7 @@ export default function Member({
               </div>
             ))}
           </div>
+          )}
           <h3>
             {tx("Courses ·")} {courses.length}
           </h3>
@@ -199,7 +206,7 @@ export default function Member({
               <small>{c.status}</small>
             </button>
           ))}
-          {learner && (
+          {learner && !compact && (
             <>
               <h3>{tx("Learning history")}</h3>
               {own

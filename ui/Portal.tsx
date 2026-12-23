@@ -54,6 +54,7 @@ import dynamic from "next/dynamic";
 import { useRows, EARLY } from "./shared";
 import type { QuizPage } from "./QuizAdmin";
 import Member from "./Member";
+import PersonFile, { MyPayslips } from "./PersonFile";
 import {
   QuizAuthor,
   QuizKey,
@@ -1452,6 +1453,18 @@ export default function Portal({
       clearTimeout(t);
     };
   }, [pagedMode, pagedKey]);
+  // The administrator's dashboard figures, computed on the server.
+  const [figures, setFigures] = useState<any>(null);
+  useEffect(() => {
+    if (!admin || page !== "Dashboard") return;
+    let live = true;
+    api({ action: "adminStats" })
+      .then((f) => live && setFigures(f))
+      .catch(() => live && setFigures(null));
+    return () => {
+      live = false;
+    };
+  }, [admin, page, d.version]);
   useEffect(() => {
     if (!admin || !memberId) return setPersonRows([]);
     let live = true;
@@ -1512,6 +1525,18 @@ export default function Portal({
       try {
         label = decodeURIComponent(location.hash.slice(1));
       } catch {}
+      // A person's full file (administrators), opened in its own tab.
+      if (label.startsWith("person/")) {
+        selectMember(label.slice(7));
+        setShortcut("");
+        setPage("Person file");
+        group("");
+        toggle(false);
+        dialog("");
+        err("");
+        window.scrollTo(0, 0);
+        return;
+      }
       // The lesson board replaced the Teaching Studio; old links open it.
       if (label === "Teaching Studio") label = "Lesson board";
       // The administrator menu lists courses as shortcuts; older links to
@@ -2015,6 +2040,7 @@ export default function Portal({
         </div>
       </section>
       {metrics}
+      {admin && figures && <AdminFigures f={figures} go={go} />}
       <div className="columns">
         {queue(
           admin
@@ -2232,14 +2258,25 @@ export default function Portal({
                 </td>
                 <td>
                   <div className="row">
-                    <button
-                      onClick={() => {
-                        selectMember(x.id);
-                        show("profile");
-                      }}
-                    >
-                      {tx("View profile")}
-                    </button>
+                    {admin ? (
+                      <a
+                        className="button"
+                        href={"#person/" + x.id}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {tx("Open file")}
+                      </a>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          selectMember(x.id);
+                          show("profile");
+                        }}
+                      >
+                        {tx("View profile")}
+                      </button>
+                    )}
                     {admin && x.id !== me.id && (
                       <button
                         disabled={busy}
@@ -2814,6 +2851,36 @@ export default function Portal({
                 rows={rows}
                 update={update}
               />
+            ) : page === "Person file" && admin ? (
+              (() => {
+                const who = d.users.find((x) => x.id === memberId);
+                return who ? (
+                  <PersonFile
+                    person={who}
+                    users={d.users}
+                    rows={[...rows, ...personRows]}
+                    busy={busy}
+                    send={send}
+                    show={(r) => show("details", r)}
+                    message={
+                      who.id !== me.id && who.enabled
+                        ? () =>
+                            show("message", {
+                              id: who.id,
+                              kind: "recipient",
+                              title: who.name,
+                              author: "",
+                              created: "",
+                              updated: "",
+                              status: "",
+                            })
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <p className="empty">{tx("Account not found")}</p>
+                );
+              })()
             ) : page === "Lesson board" && (teacher || admin) ? (
               <LessonBoard lang={lang} user={me.id} embedded />
             ) : page === "Reports" || page === "Progress" ? (
@@ -2904,13 +2971,16 @@ export default function Portal({
                 send={send}
               />
             ) : page === "Earnings" && (admin || teacher) ? (
-              <Earnings
-                rows={rows}
-                users={users}
-                me={me}
-                busy={busy}
-                send={send}
-              />
+              <div className="stack">
+                {teacher && <MyPayslips rows={rows} me={me} />}
+                <Earnings
+                  rows={rows}
+                  users={users}
+                  me={me}
+                  busy={busy}
+                  send={send}
+                />
+              </div>
             ) : page === "Payout requests" && admin ? (
               <Payouts
                 rows={rows}
@@ -3368,3 +3438,79 @@ const sectionsForRoles = [
     "Linked children's schedule, attendance, results and billing, read-only",
   ],
 ];
+
+// The administrator's quick figures: money, learners, contact with learners
+// and whether teachers held their classes (the last 30 days).
+function AdminFigures({ f, go }: { f: any; go: (page: string) => void }) {
+  const money = Object.entries(f.revenue as Record<string, { total: number; month: number }>);
+  const due = f.teachers.reduce((n: number, t: any) => n + t.due, 0),
+    held = f.teachers.reduce((n: number, t: any) => n + t.held, 0);
+  const contacted = f.teachers.filter((t: any) => t.messages > 0).length;
+  const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + "%" : "—");
+  const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const tiles: [string, string, string, string][] = [
+    [
+      "Revenue this month",
+      money.length ? money.map(([c, v]) => fmt(v.month) + " " + c).join(" + ") : "0",
+      money.length ? tx("Total") + ": " + money.map(([c, v]) => fmt(v.total) + " " + c).join(" + ") : "",
+      "Payments",
+    ],
+    ["Active students", String(f.students.active), tx("of") + " " + f.students.total, "Students"],
+    ["Stopped students", String(f.students.stopped), tx("No active course or subscription"), "Students"],
+    ["Messages to students", String(f.messages.toStudents), f.messages.fromTeachers + " " + tx("from teachers") + " · 30 " + tx("days"), "Messages"],
+    ["Teachers in contact", contacted + " / " + f.teachers.length, tx("Sent a message to a student · 30 days"), "Teacher monitoring"],
+    ["Classes held by teachers", pct(held, due), held + " / " + due + " · " + tx("Missed") + " " + (due - held), "Session statistics"],
+    ["Student attendance", pct(f.attendance.present, f.attendance.marked), f.attendance.present + " / " + f.attendance.marked + " · 30 " + tx("days"), "Attendance"],
+  ];
+  return (
+    <section className="panel stack">
+      <div className="row between">
+        <h2>{tx("Quick figures")}</h2>
+        <small>{tx("Last 30 days, unless stated")}</small>
+      </div>
+      <div className="figures">
+        {tiles.map(([k, v, sub, dest]) => (
+          <button key={k} onClick={() => go(dest)}>
+            <small>{tx(k)}</small>
+            <strong dir="ltr">{v}</strong>
+            <span>{sub}</span>
+          </button>
+        ))}
+      </div>
+      {!!f.teachers.length && (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{tx("Teacher")}</th>
+                <th>{tx("Classes due")}</th>
+                <th>{tx("Held")}</th>
+                <th>{tx("Missed")}</th>
+                <th>{tx("Rate")}</th>
+                <th>{tx("Messages to students")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {f.teachers.map((t: any) => (
+                <tr key={t.id}>
+                  <td>
+                    <a href={"#person/" + t.id} target="_blank" rel="noreferrer" dir="auto">
+                      {t.name}
+                    </a>
+                  </td>
+                  <td>{t.due}</td>
+                  <td>{t.held}</td>
+                  <td>{t.due - t.held}</td>
+                  <td>
+                    <span className={"tag " + (t.due && t.held / t.due < 0.8 ? "off" : "ok")}>{pct(t.held, t.due)}</span>
+                  </td>
+                  <td>{t.messages}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,645 @@
+"use client";
+// A person's full file for administrators, opened in its own tab: who they
+// are, how to reach them, and, by role, their learning record and payments
+// (students), their children and follow-up (parents), or their classes,
+// hours and pay statements (teachers). Managing courses stays in Member.
+import { useEffect, useMemo, useState } from "react";
+import {
+  Mail,
+  Phone,
+  MapPin,
+  MessageCircle,
+  Printer,
+  Clock3,
+  CalendarCheck,
+  Wallet,
+  Users,
+  BookOpen,
+  GraduationCap,
+  FileDown,
+  CheckCircle,
+  Eye,
+  ExternalLink,
+} from "lucide-react";
+import { activeLocale, tx } from "./i18n";
+import { api } from "./api";
+import Member from "./Member";
+import { downloadPayslip, payslipPdf } from "./payslip";
+import { PAY_CURRENCY, cairoMonth, type PayClass, type Row, type User } from "../lib/domain";
+
+type Person = Omit<User, "epoch">;
+const day = (iso?: string) =>
+  iso ? new Date(iso).toLocaleDateString(activeLocale(), { day: "numeric", month: "short", year: "numeric" }) : "—";
+const money = (n: number, c = "USD") => n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " " + c;
+// Link to another person's file, in a new tab.
+const fileLink = (id: string) => "#person/" + id;
+
+export default function PersonFile({
+  person,
+  users,
+  rows,
+  busy,
+  send,
+  show,
+  message,
+}: {
+  person: Person;
+  users: Person[];
+  rows: Row[];
+  busy: boolean;
+  send: (data: any) => Promise<boolean | unknown>;
+  show: (r: Row) => void;
+  message?: () => void;
+}) {
+  const profile = rows.find((r) => r.kind === "profile" && r.ref === person.id);
+  const presence = rows.find((r) => r.kind === "presence" && r.ref === person.id);
+  const visits = presence?.visits || [];
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const recent = visits.filter((d) => Date.parse(d) >= Date.now() - 30 * 864e5).length;
+  const lastSeen = !visits[0] ? tx("Never") : visits[0] === today ? tx("Today") : day(visits[0]);
+  const phone = (profile?.phone || "").replace(/[^\d+]/g, "");
+  const role = person.role;
+  return (
+    <div className="stack person-file">
+      <section className="panel person-head">
+        {profile?.photo ? (
+          <img className="person-photo" src={"/api/files/" + profile.photo} alt="" />
+        ) : (
+          <span className="person-photo empty">{person.name[0]}</span>
+        )}
+        <div className="person-id">
+          <h2 dir="auto">{person.name}</h2>
+          <div className="row">
+            <span className="tag">{tx(role)}</span>
+            <span className={"tag " + (person.enabled ? "ok" : "off")}>
+              {person.enabled ? tx("Active") : tx("Disabled")}
+            </span>
+            <small>
+              <Eye /> {tx("Last seen")}: {lastSeen}
+            </small>
+          </div>
+          <ul className="person-contact">
+            <li>
+              <Mail /> <a href={"mailto:" + person.email} dir="ltr">{person.email}</a>
+            </li>
+            {phone && (
+              <li>
+                <Phone /> <a href={"tel:" + phone} dir="ltr">{profile!.phone}</a>
+                <a className="wa" href={"https://wa.me/" + phone.replace(/^\+/, "")} target="_blank" rel="noreferrer">
+                  <MessageCircle /> WhatsApp
+                </a>
+              </li>
+            )}
+            {profile?.city && (
+              <li>
+                <MapPin /> <span dir="auto">{profile.city}</span>
+              </li>
+            )}
+          </ul>
+          {profile?.details && <p className="person-bio" dir="auto">{profile.details}</p>}
+        </div>
+        <div className="person-actions">
+          {message && (
+            <button className="primary" onClick={message}>
+              <Mail /> {tx("Send message")}
+            </button>
+          )}
+          {role !== "admin" && (
+            <button disabled={busy} onClick={() => send({ action: "toggle", id: person.id })}>
+              {person.enabled ? tx("Disable") : tx("Enable")}
+            </button>
+          )}
+          <button onClick={() => print()}>
+            <Printer /> {tx("Print")}
+          </button>
+          <small>{tx("Messages are delivered inside the platform, in Messages.")}</small>
+        </div>
+      </section>
+      {role === "student" && <StudentFile person={person} users={users} rows={rows} recent={recent} />}
+      {role === "parent" && (
+        <ParentFile person={person} users={users} rows={rows} recent={recent} lastSeen={lastSeen} visits={visits} />
+      )}
+      {role === "teacher" && <TeacherFile person={person} rows={rows} busy={busy} send={send} />}
+      {(role === "student" || role === "teacher") && (
+        <section className="panel">
+          <h2>{role === "teacher" ? tx("Courses and assignment") : tx("Courses and enrolment")}</h2>
+          <Member key={person.id} person={person} admin rows={rows} show={show} busy={busy} send={send} compact />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Tiles({ items }: { items: [string, string | number, any][] }) {
+  return (
+    <div className="person-tiles">
+      {items.map(([k, v, Icon]) => (
+        <div key={k}>
+          <i>
+            <Icon />
+          </i>
+          <span>
+            <strong>{v}</strong>
+            <small>{tx(k)}</small>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Money the person (or, for a parent, their children) paid or owes.
+function Payments({ rows, ids }: { rows: Row[]; ids: string[] }) {
+  const list = rows
+    .filter((r) => ["order", "payment", "subscription"].includes(r.kind) && ids.includes(r.student!))
+    .sort((a, b) => b.created.localeCompare(a.created));
+  return (
+    <section className="panel">
+      <h2>{tx("Payments and subscriptions")}</h2>
+      {!list.length ? (
+        <p className="empty">{tx("No payments yet")}</p>
+      ) : (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{tx("Date")}</th>
+                <th>{tx("Item")}</th>
+                <th>{tx("Type")}</th>
+                <th>{tx("Amount")}</th>
+                <th>{tx("Status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r.id}>
+                  <td>{day(r.created)}</td>
+                  <td dir="auto">{r.title}</td>
+                  <td>{tx(r.kind === "order" ? "Store order" : r.kind === "payment" ? "Payment" : "Subscription")}</td>
+                  <td dir="ltr">
+                    {r.amount != null ? money(r.amount, (r as any).currency || "USD") : r.hours != null ? r.hours + " h" : "—"}
+                  </td>
+                  <td>
+                    <span className="tag">{tx(r.status)}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+export function paidTotal(rows: Row[], ids: string[]) {
+  const t: Record<string, number> = {};
+  for (const r of rows)
+    if (
+      ids.includes(r.student!) &&
+      ((r.kind === "payment" && r.status === "Confirmed") || (r.kind === "order" && r.status === "Approved")) &&
+      r.amount
+    ) {
+      const c = (r as any).currency || "USD";
+      t[c] = (t[c] || 0) + r.amount;
+    }
+  const parts = Object.entries(t).map(([c, n]) => money(n, c));
+  return parts.length ? parts.join(" + ") : "0";
+}
+
+function StudentFile({ person, users, rows, recent }: { person: Person; users: Person[]; rows: Row[]; recent: number }) {
+  const own = rows.filter((r) => r.student === person.id);
+  const attendance = own.filter((r) => r.kind === "attendance").sort((a, b) => b.created.localeCompare(a.created));
+  const tally = rows.find((r) => r.kind === "tally" && r.ref === person.id);
+  const present = attendance.filter((r) => r.status === "Present").length + (tally?.present || 0),
+    marked = attendance.length + (tally?.marked || 0);
+  const graded = own.filter((r) => ["submission", "evaluation"].includes(r.kind) && r.score != null);
+  const mean = graded.length ? Math.round(graded.reduce((n, r) => n + r.score!, 0) / graded.length) + "%" : "—";
+  const courses = own.filter((r) => r.kind === "enrollment" && r.status === "Active").length;
+  const parents = rows
+    .filter((r) => r.kind === "guardian" && r.student === person.id && r.status === "Active")
+    .map((r) => users.find((x) => x.id === r.ref))
+    .filter(Boolean) as Person[];
+  const titles = new Map(rows.filter((r) => r.kind === "course").map((r) => [r.id, r.title]));
+  const certificates = own.filter((r) => r.kind === "certificate");
+  return (
+    <>
+      <Tiles
+        items={[
+          ["Active courses", courses, BookOpen],
+          ["Attendance", marked ? Math.round((present / marked) * 100) + "% · " + present + "/" + marked : "—", CalendarCheck],
+          ["Mean grade", mean, GraduationCap],
+          ["Paid", paidTotal(rows, [person.id]), Wallet],
+          ["Days active · 30 days", recent, Eye],
+        ]}
+      />
+      <div className="columns">
+        <section className="panel">
+          <h2>{tx("Guardians")}</h2>
+          {!parents.length ? (
+            <p className="empty">{tx("No parent linked")}</p>
+          ) : (
+            parents.map((p) => (
+              <a key={p.id} className="entry" href={fileLink(p.id)} target="_blank" rel="noreferrer">
+                <span dir="auto">{p.name}</span>
+                <small dir="ltr">{p.email}</small>
+                <ExternalLink />
+              </a>
+            ))
+          )}
+          <h2>{tx("Certificates")}</h2>
+          {!certificates.length ? (
+            <p className="empty">{tx("No certificates yet")}</p>
+          ) : (
+            certificates.map((c) => (
+              <div key={c.id} className="entry">
+                <CheckCircle />
+                <span dir="auto">{c.title}</span>
+                <small>{day(c.created)}</small>
+              </div>
+            ))
+          )}
+        </section>
+        <section className="panel">
+          <h2>{tx("Grades")}</h2>
+          {!graded.length ? (
+            <p className="empty">{tx("No grades yet")}</p>
+          ) : (
+            graded.slice(0, 30).map((r) => (
+              <div key={r.id} className="entry">
+                <span dir="auto">{r.title}</span>
+                <small>{titles.get(r.course!) || ""}</small>
+                <span className="tag">{r.score}/100</span>
+              </div>
+            ))
+          )}
+        </section>
+      </div>
+      <section className="panel">
+        <h2>{tx("Attendance record")}</h2>
+        {!attendance.length ? (
+          <p className="empty">{tx("No attendance recorded yet")}</p>
+        ) : (
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>{tx("Date")}</th>
+                  <th>{tx("Class")}</th>
+                  <th>{tx("Course")}</th>
+                  <th>{tx("Status")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {attendance.slice(0, 60).map((r) => (
+                  <tr key={r.id}>
+                    <td>{day(r.created)}</td>
+                    <td dir="auto">{r.title}</td>
+                    <td dir="auto">{titles.get(r.course!) || ""}</td>
+                    <td>
+                      <span className={"tag " + (r.status === "Present" ? "ok" : "off")}>{tx(r.status)}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <Payments rows={rows} ids={[person.id]} />
+    </>
+  );
+}
+
+function ParentFile({
+  person,
+  users,
+  rows,
+  recent,
+  lastSeen,
+  visits,
+}: {
+  person: Person;
+  users: Person[];
+  rows: Row[];
+  recent: number;
+  lastSeen: string;
+  visits: string[];
+}) {
+  const kids = rows
+    .filter((r) => r.kind === "guardian" && r.ref === person.id && r.status === "Active")
+    .map((r) => users.find((x) => x.id === r.student))
+    .filter(Boolean) as Person[];
+  const ids = [person.id, ...kids.map((k) => k.id)];
+  // The last fourteen days, oldest first, marked when the parent came in.
+  const strip = Array.from({ length: 14 }, (_, i) =>
+    new Date(Date.now() - (13 - i) * 864e5).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }),
+  );
+  const follow = recent >= 8 ? "Follows closely" : recent >= 3 ? "Follows sometimes" : "Rarely follows";
+  return (
+    <>
+      <Tiles
+        items={[
+          ["Children", kids.length, Users],
+          ["Paid", paidTotal(rows, ids), Wallet],
+          ["Days active · 30 days", recent, Eye],
+          ["Last seen", lastSeen, Clock3],
+        ]}
+      />
+      <section className="panel">
+        <div className="row between">
+          <h2>{tx("Follow-up")}</h2>
+          <span className={"tag " + (recent >= 3 ? "ok" : "off")}>{tx(follow)}</span>
+        </div>
+        <div className="visit-strip" aria-label={tx("Days the parent opened the platform")}>
+          {strip.map((d) => (
+            <span key={d} className={visits.includes(d) ? "on" : ""} title={d} />
+          ))}
+        </div>
+        <small>{tx("Each square is a day; filled squares are days the parent opened the platform.")}</small>
+      </section>
+      <section className="panel">
+        <h2>{tx("Children")}</h2>
+        {!kids.length ? (
+          <p className="empty">{tx("No child linked yet")}</p>
+        ) : (
+          <div className="kid-cards">
+            {kids.map((k) => {
+              const enrolled = rows.filter((r) => r.kind === "enrollment" && r.student === k.id && r.status === "Active").length;
+              const seen = rows.find((r) => r.kind === "presence" && r.ref === k.id)?.visits?.[0];
+              return (
+                <a key={k.id} className="kid-card" href={fileLink(k.id)} target="_blank" rel="noreferrer">
+                  <span className="person-photo empty">{k.name[0]}</span>
+                  <span>
+                    <strong dir="auto">{k.name}</strong>
+                    <small>
+                      {enrolled} {tx("active courses")} · {tx("Last seen")}: {seen ? day(seen) : tx("Never")}
+                    </small>
+                  </span>
+                  <ExternalLink />
+                </a>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      <Payments rows={rows} ids={ids} />
+    </>
+  );
+}
+
+function TeacherFile({
+  person,
+  rows,
+  busy,
+  send,
+}: {
+  person: Person;
+  rows: Row[];
+  busy: boolean;
+  send: (data: any) => Promise<boolean | unknown>;
+}) {
+  const thisMonth = cairoMonth(Date.now());
+  const [month, setMonth] = useState(thisMonth);
+  const [draft, setDraft] = useState<{ classes: PayClass[]; rate: number } | null>(null);
+  const [chosen, choose] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState("");
+  const savedRate = rows.find((r) => r.kind === "payrate" && r.ref === person.id)?.amount || 0;
+  const [rate, setRate] = useState(String(savedRate || ""));
+  useEffect(() => setRate(String(savedRate || "")), [savedRate]);
+  const slips = rows
+    .filter((r) => r.kind === "payslip" && r.teacher === person.id)
+    .sort((a, b) => (b.month || "").localeCompare(a.month || ""));
+  const courses = rows.filter((r) => r.kind === "course" && (r.teacher === person.id || r.team?.includes(person.id)));
+  const learners = new Set(
+    rows
+      .filter((r) => r.kind === "enrollment" && r.status === "Active" && courses.some((c) => c.id === r.course))
+      .map((r) => r.student),
+  ).size;
+  const load = async (m = month) => {
+    setLoading(true);
+    setProblem("");
+    try {
+      const d = await api({ action: "payDraft", teacher: person.id, month: m });
+      setDraft(d);
+      const old = slips.find((s) => s.month === m);
+      // A draft keeps the classes chosen before; otherwise the classes with
+      // attendance taken are proposed.
+      choose(new Set(old ? (old.classes || []).map((c) => c.id) : d.classes.filter((c: PayClass) => c.marked > 0).map((c: PayClass) => c.id)));
+      setNote(old?.body || "");
+    } catch (e: any) {
+      setProblem(tx(e.message || "Could not load the classes"));
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    load(month);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month, person.id]);
+  const counted = (draft?.classes || []).filter((c) => chosen.has(c.id));
+  const minutes = counted.reduce((n, c) => n + c.minutes, 0);
+  const hours = Math.round((minutes / 60) * 100) / 100;
+  const allMinutes = (draft?.classes || []).filter((c) => c.marked > 0).reduce((n, c) => n + c.minutes, 0);
+  const current = slips.find((s) => s.month === month);
+  const locked = !!current && current.status !== "Draft";
+  const approve = async (slip: Row) => {
+    if (!confirm(tx("Approve this statement and send it to the teacher?"))) return;
+    setProblem("");
+    try {
+      const { base64 } = await payslipPdf({ ...slip, status: "Approved", respondedAt: new Date().toISOString() }, person.name);
+      await send({ action: "payApprove", id: slip.id, pdf: base64 });
+    } catch {
+      setProblem(tx("The PDF could not be made. Try again."));
+    }
+  };
+  return (
+    <>
+      <Tiles
+        items={[
+          ["Courses", courses.length, BookOpen],
+          ["Learners", learners, Users],
+          ["Hours with attendance · this month", month === thisMonth && draft ? Math.round((allMinutes / 60) * 10) / 10 : "…", Clock3],
+          ["Hourly rate", savedRate ? money(savedRate, PAY_CURRENCY) : tx("Not set"), Wallet],
+        ]}
+      />
+      <section className="panel stack">
+        <div className="row between">
+          <h2>{tx("Teaching hours and pay")}</h2>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send({ action: "payRate", teacher: person.id, amount: Number(rate) });
+            }}
+          >
+            <label>
+              {tx("Hourly rate")} ({PAY_CURRENCY})
+              <input type="number" min={0} max={100000} step="0.5" value={rate} onChange={(e) => setRate(e.target.value)} required />
+            </label>
+            <button disabled={busy || Number(rate) === savedRate}>{tx("Save rate")}</button>
+          </form>
+        </div>
+        <div className="row">
+          <label>
+            {tx("Month")}
+            <input type="month" value={month} max={thisMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          </label>
+          {current && <span className="tag">{tx(current.status)}</span>}
+        </div>
+        {problem && <p className="error">{problem}</p>}
+        {loading ? (
+          <p className="empty">{tx("Loading…")}</p>
+        ) : !draft?.classes.length ? (
+          <p className="empty">{tx("No classes in this month yet.")}</p>
+        ) : (
+          <>
+            <p className="hint">
+              {tx("Classes with attendance taken are ticked. Untick a class that should not be paid, or tick one that took place without attendance.")}
+            </p>
+            <div className="scroll">
+              <table className="pay-table">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>{tx("Date")}</th>
+                    <th>{tx("Course")}</th>
+                    <th>{tx("Minutes")}</th>
+                    <th>{tx("Attendance")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {draft.classes.map((c) => (
+                    <tr key={c.id} className={c.marked ? "" : "unmarked"}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={tx("Count this class")}
+                          disabled={locked}
+                          checked={chosen.has(c.id)}
+                          onChange={(e) => {
+                            const next = new Set(chosen);
+                            if (e.target.checked) next.add(c.id);
+                            else next.delete(c.id);
+                            choose(next);
+                          }}
+                        />
+                      </td>
+                      <td dir="ltr">{new Date(c.start).toLocaleString(activeLocale(), { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                      <td dir="auto">{c.course || c.title}</td>
+                      <td>{c.minutes}</td>
+                      <td>{c.marked ? c.present + "/" + c.marked : tx("Not taken")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="pay-total">
+              <span>
+                {counted.length} {tx("classes")} · {hours} {tx("hours")} × {savedRate || 0} {PAY_CURRENCY}
+              </span>
+              <strong dir="ltr">= {money(Math.round(hours * savedRate * 100) / 100, PAY_CURRENCY)}</strong>
+            </div>
+            {!locked && (
+              <form
+                className="row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send({ action: "payPrepare", teacher: person.id, month, classes: [...chosen], body: note });
+                }}
+              >
+                <label className="grow">
+                  {tx("Note on the statement (optional)")}
+                  <input dir="auto" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+                </label>
+                <button className="primary" disabled={busy || !counted.length || !savedRate}>
+                  {current ? tx("Update draft") : tx("Save as draft")}
+                </button>
+              </form>
+            )}
+          </>
+        )}
+      </section>
+      <section className="panel">
+        <h2>{tx("Pay statements")}</h2>
+        {!slips.length ? (
+          <p className="empty">{tx("No statements yet")}</p>
+        ) : (
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>{tx("Month")}</th>
+                  <th>{tx("Classes")}</th>
+                  <th>{tx("Hours")}</th>
+                  <th>{tx("Amount")}</th>
+                  <th>{tx("Status")}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {slips.map((s) => (
+                  <tr key={s.id}>
+                    <td dir="ltr">{s.month}</td>
+                    <td>{s.classes?.length || 0}</td>
+                    <td>{s.hours}</td>
+                    <td dir="ltr">{money(s.amount || 0, PAY_CURRENCY)}</td>
+                    <td>
+                      <span className={"tag " + (s.status === "Draft" ? "" : "ok")}>{tx(s.status)}</span>
+                    </td>
+                    <td>
+                      <div className="row">
+                        {s.status === "Draft" ? (
+                          <>
+                            <button className="primary" disabled={busy} onClick={() => approve(s)}>
+                              {tx("Approve and send")}
+                            </button>
+                            <button disabled={busy} onClick={() => confirm(tx("Discard this draft?")) && send({ action: "payDiscard", id: s.id })}>
+                              {tx("Discard")}
+                            </button>
+                          </>
+                        ) : null}
+                        <button onClick={() => downloadPayslip(s, person.name)}>
+                          <FileDown /> PDF
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+// The teacher's own approved statements, on their earnings page.
+export function MyPayslips({ rows, me }: { rows: Row[]; me: Person }) {
+  const slips = useMemo(
+    () =>
+      rows
+        .filter((r) => r.kind === "payslip" && r.teacher === me.id && r.status !== "Draft")
+        .sort((a, b) => (b.month || "").localeCompare(a.month || "")),
+    [rows, me.id],
+  );
+  if (!slips.length) return null;
+  return (
+    <section className="panel">
+      <h2>{tx("Pay statements")}</h2>
+      {slips.map((s) => (
+        <div key={s.id} className="entry">
+          <span dir="ltr">{s.month}</span>
+          <small>
+            {s.hours} {tx("hours")} · <bdi dir="ltr">{money(s.amount || 0, PAY_CURRENCY)}</bdi>
+          </small>
+          <button onClick={() => downloadPayslip(s, me.name)}>
+            <FileDown /> PDF
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
