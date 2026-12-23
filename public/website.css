@@ -1479,3 +1479,8 @@ a.tk-item:hover { text-decoration: underline; text-underline-offset: 4px; }
   .tk-row[aria-hidden="true"] { display: none; }
   .ala-motion .ala-hero::before, .ala-motion .ala-hero-art > img, .ala-motion .ala-float, .ala-motion .btn::after, .ala-caret::after { animation: none !important; }
 }
+
+/* Footer: the white logo straight on the dark background, no white box. */
+.footer-brand { background: none !important; padding: 0 !important; width: 190px !important; }
+.footer-brand img { width: 100% !important; height: auto !important; max-height: 48px !important; object-fit: contain; object-position: left center; }
+[dir="rtl"] .footer-brand img { object-position: right center; }
