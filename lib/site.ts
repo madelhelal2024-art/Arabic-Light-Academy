@@ -42,6 +42,9 @@ export type Block = {
 type Template = {
   label: string;
   texts: string[];
+  // Arabic texts written for this section (instead of the shared
+  // dictionary), in the same order as texts.
+  ar?: string[];
   links: string[];
   images: string[];
   alts: string[];
@@ -143,9 +146,10 @@ export function siteMenu(page: Page) {
 // The academy's programs, under "Programs" in the header.
 const programPages = [
   ["Arabic Language", "اللغة العربية", "/arabic"],
+  ["Qur’an Reading", "قراءة القرآن الكريم", "/quran"],
+  ["Tajweed", "التجويد", "/tajweed"],
   ["Islamic Studies", "الدراسات الإسلامية", "/islamic"],
   ["Qur’anic Arabic", "عربية القرآن", "/quranic-arabic"],
-  ["Qur’an & Tajweed", "القرآن والتجويد", "/quran-tajweed"],
 ];
 // Turns the header's Programs link into a dropdown of the programs, keeping
 // the link's own label and a first entry for the programs overview page.
@@ -209,7 +213,7 @@ export function categoriesMenu(
 export function block(type: string, key: string = crypto.randomUUID()): Block {
   let t = templates[type],
     en = t?.texts || ["Section title", "Write your content here."],
-    ar = en.map((x) => dict[x] || x);
+    ar = t?.ar ? [...t.ar] : en.map((x) => dict[x] || x);
   if (type === "home-0") ar[4] = "والدراسات الإسلامية";
 
   let imgs: string[] = [],

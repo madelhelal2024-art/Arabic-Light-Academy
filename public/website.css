@@ -57,7 +57,7 @@ body[data-editor="true"] .header {
   position: relative;
 }
 html[dir="rtl"] body {
-  font-family: Arial, Tahoma, sans-serif;
+  font-family: "ALA Honorific", Arial, Tahoma, sans-serif;
 }
 html[dir="rtl"] :is(h1, h2, h3, .eyebrow, .top, .lead) {
   letter-spacing: normal;
@@ -1491,3 +1491,39 @@ a.tk-item:hover { text-decoration: underline; text-underline-offset: 4px; }
 .theme-toggle .i-sun, [data-theme="dark"] .theme-toggle .i-moon { display: none; }
 [data-theme="dark"] .theme-toggle .i-sun { display: block; }
 .theme-toggle:hover { border-color: #ad653c; color: #ad653c; }
+
+/* Programs overview: one long card per program (picture beside the text),
+   with what it suits and what the student learns. */
+.ala-lead-panel { max-width: 980px; margin: 0 auto; padding: 22px 28px; border-radius: 20px; background: #fbf2ea;
+  border: 1px solid #efd9c8; }
+.ala-lead-panel p { margin: 0 0 10px; line-height: 1.9; font-size: 1.05rem; color: #303240; }
+.ala-lead-panel p:last-child { margin: 0; }
+.ala-programs { display: grid; gap: 18px; margin-top: 26px; }
+.ala-program { display: grid; grid-template-columns: minmax(0, 34%) 1fr; background: #fff; border: 1px solid var(--line, #e2dfe3);
+  border-radius: 22px; overflow: hidden; box-shadow: var(--shadow, 0 6px 18px #30324012); }
+.ala-program { min-height: 240px; }
+.ala-program > img { width: 100%; height: 0; min-height: 100%; object-fit: cover; }
+.ala-program-body { padding: 22px 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ala-program-body h3 { margin: 0; font-size: 1.35rem; }
+.ala-program-body p { margin: 0; line-height: 1.8; }
+.ala-program-tag { display: inline-block; background: #fbf2ea; color: #a65324; font-weight: 700; font-size: .85rem;
+  border-radius: 999px; padding: 4px 12px; }
+.ala-program-fit strong { color: #a65324; }
+.ala-program-body .btn { margin-top: 6px; }
+.ala-faq-lead { margin: -6px 0 16px; color: #626677; }
+.ala-track-outcome { background: #fbf2ea; border-radius: 12px; padding: 10px 12px; }
+.ala-track-outcome strong { color: #a65324; }
+@media (max-width: 760px) {
+  .ala-program { grid-template-columns: 1fr; }
+  .ala-program > img { min-height: 0; height: 190px; }
+  .ala-program { min-height: 0; }
+  .ala-program-body { padding: 18px; }
+  .ala-lead-panel { padding: 18px; }
+}
+
+/* ﷺ: Arial lacks it, and some browsers then draw the whole line in another
+   font. This face covers only that sign (and ﷻ), from Amiri, already on the
+   site; it loads only on pages that use them. */
+@font-face { font-family: "ALA Honorific"; src: url("/board/fonts/amiri-quran.woff2") format("woff2"); unicode-range: U+FDFA, U+FDFB; font-display: swap; }
+body { font-family: "ALA Honorific", Arial, Tahoma, sans-serif; }
+.ala-pill { display: inline-block; background: #fbf2ea; color: #a65324; font-weight: 700; font-size: .78rem; border-radius: 999px; padding: 3px 10px; }

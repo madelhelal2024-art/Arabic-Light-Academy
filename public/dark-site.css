@@ -297,4 +297,13 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .tk-item::before{background:#4e4126}
 :where(html[data-theme="dark"]) .theme-toggle{border:1px solid var(--line, #403942);color:var(--ink, #cfd0d9)}
 :where(html[data-theme="dark"]) .theme-toggle:hover{color:#d5ab94}
+:where(html[data-theme="dark"]) .ala-lead-panel{background:#271c13;border:1px solid #523d2c}
+:where(html[data-theme="dark"]) .ala-lead-panel p{color:#cfd0d9}
+:where(html[data-theme="dark"]) .ala-program{background:#1e2127;border:1px solid var(--line, #403942)}
+:where(html[data-theme="dark"]) .ala-program-tag{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) .ala-program-fit strong{color:#d99670}
+:where(html[data-theme="dark"]) .ala-faq-lead{color:#b6b8c3}
+:where(html[data-theme="dark"]) .ala-track-outcome{background:#271c13}
+:where(html[data-theme="dark"]) .ala-track-outcome strong{color:#d99670}
+:where(html[data-theme="dark"]) .ala-pill{background:#271c13;color:#d99670}
 /* Hand-written dark-theme rules for the website (appended to public/dark-site.css). */

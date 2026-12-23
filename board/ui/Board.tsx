@@ -404,7 +404,11 @@ export default function Board({
       })
       .catch(() => setFailed(true));
   }, []);
+  // Only the latest request draws: a slower answer for pages the teacher has
+  // already left must not replace the pages now asked for.
+  const latestLoad = useRef(0);
   const loadPage = useCallback((list: number[], withLayout: boolean) => {
+    const ticket = ++latestLoad.current;
     setVerses(null);
     setMadani(null);
     setFailed(false);
@@ -433,11 +437,12 @@ export default function Board({
       : Promise.resolve(null);
     Promise.all([text, layoutData, document.fonts?.load('36px "Board Quran"').catch(() => null)])
       .then(([pages, mp]) => {
+        if (ticket !== latestLoad.current) return;
         if (withLayout && !mp) setMadaniFailed(true);
         setMadani(mp);
         setVerses(pages.flatMap((d: { verses: Verse[] }) => d.verses));
       })
-      .catch(() => setFailed(true));
+      .catch(() => ticket === latestLoad.current && setFailed(true));
   }, []);
   useEffect(() => {
     if (mode === "quran") loadPage(shown, printed);

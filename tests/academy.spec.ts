@@ -1693,9 +1693,10 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
   await expect(nav.locator(".programs-menu a")).toHaveText([
     "كل البرامج",
     "اللغة العربية",
+    "قراءة القرآن الكريم",
+    "التجويد",
     "الدراسات الإسلامية",
     "عربية القرآن",
-    "القرآن والتجويد",
   ]);
   await nav.locator(".programs-menu summary").click();
   // A category filter still works from the courses page address.
@@ -3992,4 +3993,35 @@ test("Lesson board: the printed Madani mushaf, two facing pages with tappable wo
   await page.getByRole("button", { name: "الصفحة التالية" }).click();
   await expect(page.locator(".bd-mpage").first()).toHaveAttribute("data-page", "43");
   await expect(page.locator(".bd-credit")).toContainText("الملك فهد");
+});
+
+test("Programs page: five programs with who they suit, and a FAQ; program pages' new sections", async ({ page }) => {
+  await page.goto("/ar/programs");
+  await expect(page.locator(".ala-program")).toHaveCount(5);
+  await expect(page.locator(".ala-program h3")).toHaveText([
+    "برنامج اللغة العربية",
+    "برنامج قراءة القرآن الكريم",
+    "برنامج التجويد",
+    "برنامج الدراسات الإسلامية",
+    "برنامج عربية القرآن",
+  ]);
+  expect(await page.locator(".ala-program a").evaluateAll((a) => a.map((x) => new URL((x as HTMLAnchorElement).href).pathname))).toEqual([
+    "/ar/arabic", "/ar/quran", "/ar/tajweed", "/ar/islamic", "/ar/quranic-arabic",
+  ]);
+  await expect(page.locator(".ala-faq details")).toHaveCount(7);
+  await expect(page.locator(".ala-lead-panel")).toContainText("حصص مباشرة أونلاين مع معلمين متخصصين");
+  // English stays in step.
+  await page.goto("/programs");
+  await expect(page.locator(".ala-program h3").first()).toHaveText("Arabic Language Program");
+  await expect(page.locator("footer")).toContainText("Qur’an Reading");
+  // Program pages.
+  await page.goto("/ar/quran");
+  await expect(page.locator(".ala-stage")).toHaveCount(5);
+  await expect(page.locator(".ala-stage h3").nth(4)).toHaveText("القراءة المستقلة");
+  await page.goto("/ar/tajweed");
+  await expect(page.locator(".ala-stage h3").nth(2)).toHaveText("صفات الحروف ودقة النطق");
+  await page.goto("/ar/islamic");
+  await expect(page.getByRole("heading", { name: "اختر مسارك الدراسي" })).toBeVisible();
+  await page.goto("/ar/arabic");
+  await expect(page.getByRole("heading", { name: "المرحلة الرابعة: المتميزة" })).toBeVisible();
 });
