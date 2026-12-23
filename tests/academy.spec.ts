@@ -641,7 +641,8 @@ test("Quiz creation, secret key isolation, automatic grading and profile history
   await form.getByLabel("Prompt").fill("أيّ الكلمات اسم؟");
   await form.getByLabel("Option 1", { exact: true }).fill("كِتَابٌ");
   await form.getByLabel("Option 2", { exact: true }).fill("يَكْتُبُ");
-  await form.locator("fieldset select").last().selectOption("0");
+  // The correct answer is ticked beside it.
+  await form.getByLabel("Correct answer 1", { exact: true }).check();
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toHaveCount(0);
   const data = await get(learner),
@@ -1079,7 +1080,7 @@ test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, pub
   await drawer.getByLabel("Lesson duration").fill("1:30");
   await drawer.getByRole("tab", { name: "Content" }).click();
   await drawer.locator(".rich-area").nth(1).fill("Introductions text");
-  await drawer.getByRole("button", { name: "Save and add another" }).click();
+  await drawer.getByRole("button", { name: "Save and add another" }).first().click();
   await drawer.getByLabel("Lesson title").fill("Farewells");
   await drawer.getByRole("tab", { name: "Content" }).click();
   await drawer.locator(".rich-area").nth(1).fill("Farewells text");
@@ -1298,8 +1299,8 @@ test("Question bank: build a bank, generate questions and turn them into a quiz"
   const options = page.locator(".question input[maxlength='240']");
   await options.nth(0).fill("Good morning");
   await options.nth(1).fill("Good night");
-  await page.locator(".question select").last().selectOption("0");
-  await page.getByRole("button", { name: "Save question" }).click();
+  await page.locator(".option-edit .mark input").first().check();
+  await page.getByRole("button", { name: "Save question" }).first().click();
   await expect(page.locator(".question-card")).toHaveCount(1);
   await page.getByRole("button", { name: "Generate with AI" }).click();
   await page.getByRole("button", { name: "Generate questions" }).click();
@@ -2454,8 +2455,8 @@ test("Question editor: full formatting for questions and passages, shown to lear
   const options = page.locator(".question input[maxlength='240']");
   await options.nth(0).fill("كتاب");
   await options.nth(1).fill("يكتب");
-  await page.locator(".question select").last().selectOption("0");
-  await page.getByRole("button", { name: "Save question" }).click();
+  await page.locator(".option-edit .mark input").first().check();
+  await page.getByRole("button", { name: "Save question" }).first().click();
   await expect(page.locator(".question-card")).toHaveCount(1);
   let rows = (await (await page.request.get("/api/academy")).json()).rows;
   const saved = rows.find(

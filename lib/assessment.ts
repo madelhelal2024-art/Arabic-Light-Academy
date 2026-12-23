@@ -8,6 +8,7 @@ export const questionTypes = [
   "truefalse",
   "short",
   "fill",
+  "wordbank",
   "matching",
   "ordering",
   "essay",
@@ -158,6 +159,25 @@ export function prepareQuestions(input: unknown) {
       );
       key.push(q.accepted.map(accepted));
       questions.push({ ...base, options: [] });
+    } else if (type === "wordbank") {
+      // Learners drag words from a bank into the blanks: the right word for
+      // each blank, plus optional extra words. Graded automatically.
+      const n = blanks(prompt);
+      check(n >= 1 && n <= 10, "Mark each blank with ___", 400);
+      check(
+        Array.isArray(q.answers) && q.answers.length === n,
+        "Add the right word for every blank",
+        400,
+      );
+      const answers = q.answers.map((v: unknown) => text(v, 80, "Add the right word for every blank"));
+      const extra = (Array.isArray(q.distractors) ? q.distractors : [])
+        .map((v: unknown) => String(v ?? "").trim())
+        .filter(Boolean);
+      check(extra.length <= 8, "Use up to 8 extra words", 400);
+      const bank = [...answers, ...extra.map((v: string) => text(v, 80, "Check the extra words"))];
+      const order = shuffled(bank.length);
+      questions.push({ ...base, options: order.map((i) => bank[i]) });
+      key.push(answers);
     } else if (type === "matching") {
       check(
         Array.isArray(q.pairs) && q.pairs.length >= 2 && q.pairs.length <= 10,
@@ -214,6 +234,7 @@ function answerText(q: Question, a: unknown) {
   if (type === "ordering")
     return (a as number[]).map((i) => q.options[i]).join(" → ");
   if (type === "fill") return (a as string[]).join(" · ");
+  if (type === "wordbank") return (a as number[]).map((i) => q.options[i] ?? "—").join(" · ");
   return String(a);
 }
 function keyText(q: Question, k: KeyEntry) {
@@ -221,6 +242,7 @@ function keyText(q: Question, k: KeyEntry) {
   if (type === "short") return (k as string[]).join(" / ");
   if (type === "fill")
     return (k as string[][]).map((x) => x.join(" / ")).join(" · ");
+  if (type === "wordbank") return (k as string[]).join(" · ");
   if (type === "essay") return "";
   return answerText(q, k);
 }
@@ -288,6 +310,16 @@ export function gradeAnswers(
         ),
       ).length;
       part = hits / list.length;
+    } else if (type === "wordbank") {
+      const words = k as string[];
+      check(
+        Array.isArray(a) && a.length === words.length,
+        "Fill every blank",
+        400,
+      );
+      const picked = a.map((v) => index(v, q.options.length));
+      check(new Set(picked).size === picked.length, "Use each word once", 400);
+      part = picked.filter((v, n) => q.options[v] === words[n]).length / words.length;
     } else if (type === "matching" || type === "ordering") {
       const size = type === "matching" ? q.items!.length : q.options.length;
       check(

@@ -20,6 +20,22 @@ function pdfjs() {
   return lib;
 }
 
+// The text of a PDF's pages (from first to last, 1-based), for the question
+// factory. Scanned pages have no text; some Arabic PDFs keep their letters
+// in display order, which the reader should check.
+export async function pdfText(file: File, first = 1, last = 30) {
+  const lib = await pdfjs();
+  const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const to = Math.min(doc.numPages, Math.max(first, last));
+  const out: string[] = [];
+  for (let n = Math.max(1, first); n <= to; n++) {
+    const page = await doc.getPage(n);
+    const content = await page.getTextContent();
+    out.push(content.items.map((it: any) => it.str + (it.hasEOL ? "\n" : " ")).join("").replace(/[ \t]+/g, " ").trim());
+  }
+  return { text: out.filter(Boolean).join("\n\n"), pages: doc.numPages };
+}
+
 async function draw(page: any, width: number) {
   const base = page.getViewport({ scale: 1 });
   const ratio = Math.min(window.devicePixelRatio || 1, 2);

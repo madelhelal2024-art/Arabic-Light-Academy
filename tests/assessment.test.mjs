@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { view, operate, record } from "../lib/domain.ts";
-import { normalize } from "../lib/assessment.ts";
+import { normalize, prepareQuestions, gradeAnswers } from "../lib/assessment.ts";
 
 function world() {
   const users = [
@@ -769,4 +769,34 @@ test("Website assistant: stored answers come first and match the question", asyn
   assert.match(ask("Do you give certificates?", "en"), /end of each level/);
   // Nothing stored fits: the AI (or WhatsApp) handles it.
   assert.equal(ask("ما رأيك في الطقس اليوم في لندن"), "");
+});
+
+test("drag-into-the-blank questions: the bank holds every word, grading is automatic", () => {
+  const { questions, key } = prepareQuestions([
+    { type: "wordbank", prompt: "ذهب أحمد ___ المدرسة ___ الصباح", answers: ["إلى", "في"], distractors: ["على", "من"], points: 2 },
+  ]);
+  const q = questions[0];
+  assert.equal(q.options.length, 4);
+  assert.deepEqual([...q.options].sort(), ["إلى", "على", "في", "من"].sort());
+  assert.deepEqual(key[0], ["إلى", "في"]);
+  const at = (w) => q.options.indexOf(w);
+  const right = gradeAnswers(questions, key, [[at("إلى"), at("في")]]);
+  assert.equal(right.score, 100);
+  const half = gradeAnswers(questions, key, [[at("إلى"), at("من")]]);
+  assert.equal(half.earned, 1);
+  // Each word once; every blank filled; only words from the bank.
+  assert.throws(() => gradeAnswers(questions, key, [[at("إلى"), at("إلى")]]), /once/);
+  assert.throws(() => gradeAnswers(questions, key, [[at("إلى")]]), /blank/);
+  assert.throws(() => gradeAnswers(questions, key, [[0, 9]]));
+  // The learner's copy has no key.
+  assert.equal(JSON.stringify(q).includes("answers"), false);
+});
+
+test("drag-into-the-blank questions need a word for every blank", () => {
+  assert.throws(() => prepareQuestions([{ type: "wordbank", prompt: "a ___ b ___", answers: ["x"] }]), /every blank/);
+  assert.throws(() => prepareQuestions([{ type: "wordbank", prompt: "no blank", answers: [] }]), /___/);
+  assert.throws(
+    () => prepareQuestions([{ type: "wordbank", prompt: "a ___", answers: ["x"], distractors: Array(9).fill("y") }]),
+    /8 extra/,
+  );
 });

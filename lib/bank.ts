@@ -24,6 +24,9 @@ export type BankItem = {
   accepted?: string[] | string[][];
   pairs?: { left: string; right: string }[];
   items?: string[];
+  // Drag-into-the-blank questions: the right word per blank, extra words.
+  answers?: string[];
+  distractors?: string[];
   difficulty: string;
   bloom: string;
   tags: string[];
@@ -86,6 +89,10 @@ export function cleanItem(q: any): BankItem {
       right: String(x?.right ?? "").trim(),
     }));
   else if (type === "ordering") core.items = strings(q.items);
+  else if (type === "wordbank") {
+    core.answers = strings(q.answers);
+    core.distractors = strings(q.distractors).filter(Boolean);
+  }
   prepareQuestions([core]);
   const tags = (
     Array.isArray(q.tags) ? q.tags : String(q.tags ?? "").split(/[,،]/)

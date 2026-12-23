@@ -11,6 +11,7 @@ export type Kind =
   | "truefalse"
   | "short"
   | "fill"
+  | "wordbank"
   | "matching"
   | "ordering"
   | "essay";
@@ -21,6 +22,9 @@ export type EditableQuestion = {
   correct: number | number[];
   accepted?: string[];
   blanks?: string[][];
+  // Drag into the blanks: the right word for each blank, and extra words.
+  answers?: string[];
+  distractors?: string[];
   pairs?: { left: string; right: string }[];
   items?: string[];
   points?: number;
@@ -53,6 +57,7 @@ export const kindLabels: Record<Kind, string> = {
   truefalse: "True or false",
   short: "Short answer",
   fill: "Fill in the blanks",
+  wordbank: "Drag words into the blanks",
   matching: "Matching",
   ordering: "Ordering",
   essay: "Written answer",
@@ -83,6 +88,8 @@ export function blank(type: Kind): EditableQuestion {
     return { type, prompt: "", options: [], correct: -1, accepted: [] };
   if (type === "fill")
     return { type, prompt: "", options: [], correct: -1, blanks: [] };
+  if (type === "wordbank")
+    return { type, prompt: "", options: [], correct: -1, answers: [], distractors: [] };
   if (type === "multiple")
     return { type, prompt: "", options: ["", "", ""], correct: [] };
   if (type === "truefalse" || type === "essay")
@@ -110,6 +117,12 @@ export function toPayload(q: EditableQuestion) {
     };
   if (type === "matching") return { ...base, pairs: q.pairs };
   if (type === "ordering") return { ...base, items: q.items };
+  if (type === "wordbank")
+    return {
+      ...base,
+      answers: (q.answers || []).map((x) => x.trim()),
+      distractors: (q.distractors || []).map((x) => x.trim()).filter(Boolean),
+    };
   return base;
 }
 // Rebuild an editable copy from a quiz and its key, for staff only.
@@ -138,6 +151,15 @@ export function fromQuiz(quiz: Row, key?: Row): EditableQuestion[] {
     if (type === "truefalse") return { ...base, correct: k ?? -1 };
     if (type === "short") return { ...base, accepted: k ?? [] };
     if (type === "fill") return { ...base, blanks: k ?? [] };
+    if (type === "wordbank") {
+      // The bank minus the right words (each once) are the extra words.
+      const rest = [...q.options];
+      for (const w of (k || []) as string[]) {
+        const at = rest.indexOf(w);
+        if (at >= 0) rest.splice(at, 1);
+      }
+      return { ...base, answers: k ?? [], distractors: rest };
+    }
     if (type === "matching")
       return {
         ...base,
@@ -283,8 +305,14 @@ export function QuizAuthor({
                 value={q.html || asHtml(q.prompt)}
                 onChange={(html, text) => {
                   const prompt = text.slice(0, 1000);
-                  if (type !== "fill") return update(i, { prompt, html });
+                  if (type !== "fill" && type !== "wordbank") return update(i, { prompt, html });
                   const n = Math.min(10, countBlanks(prompt));
+                  if (type === "wordbank")
+                    return update(i, {
+                      prompt,
+                      html,
+                      answers: Array.from({ length: n }, (_, b) => q.answers?.[b] ?? ""),
+                    });
                   update(i, {
                     prompt,
                     html,
@@ -296,105 +324,108 @@ export function QuizAuthor({
                 }}
               />
             </div>
-            {type === "fill" && (
+            {(type === "fill" || type === "wordbank") && (
               <small>{t("Write ___ where each blank goes.")}</small>
             )}
-            {(type === "single" || type === "multiple") &&
-              q.options.map((v, j) => (
-                <label key={j}>
-                  {t("Option")} {j + 1}
-                  <input
-                    dir="auto"
-                    required
-                    maxLength={240}
-                    value={v}
-                    onChange={(e) =>
-                      update(i, {
-                        options: q.options.map((x, n) =>
-                          n === j ? e.target.value : x,
-                        ),
-                      })
-                    }
-                  />
-                </label>
-              ))}
-            {type === "multiple" && (
-              <div className="row">
-                {q.options.map((_, j) => (
-                  <label className="check" key={j}>
-                    <input
-                      type="checkbox"
-                      checked={correctList.includes(j)}
-                      onChange={(e) =>
-                        update(i, {
-                          correct: e.target.checked
-                            ? [...correctList, j]
-                            : correctList.filter((n) => n !== j),
-                        })
-                      }
-                    />{" "}
-                    {t("Correct")} {j + 1}
-                  </label>
-                ))}
-              </div>
-            )}
             {(type === "single" || type === "multiple") && (
-              <div className="row">
-                {q.options.length < (type === "single" ? 5 : 8) && (
+              <>
+                <small className="author-hint">
+                  {type === "single"
+                    ? t("Tick the correct answer.")
+                    : t("Tick every correct answer.")}
+                </small>
+                <div className="option-grid">
+                  {q.options.map((v, j) => {
+                    const right =
+                      type === "multiple" ? correctList.includes(j) : q.correct === j;
+                    return (
+                      <div className={"option-edit" + (right ? " right" : "")} key={j}>
+                        <label className="mark" title={t("Correct answer")}>
+                          <input
+                            type="checkbox"
+                            aria-label={t("Correct answer") + " " + (j + 1)}
+                            checked={right}
+                            onChange={(e) =>
+                              update(i, {
+                                correct:
+                                  type === "multiple"
+                                    ? e.target.checked
+                                      ? [...correctList, j].sort((x, y) => x - y)
+                                      : correctList.filter((n) => n !== j)
+                                    : e.target.checked
+                                      ? j
+                                      : -1,
+                              })
+                            }
+                          />
+                        </label>
+                        <span className="letter">{String.fromCharCode(65 + j)}</span>
+                        <input
+                          dir="auto"
+                          required
+                          maxLength={240}
+                          aria-label={t("Option") + " " + (j + 1)}
+                          placeholder={t("Option") + " " + (j + 1)}
+                          value={v}
+                          onChange={(e) =>
+                            update(i, {
+                              options: q.options.map((x, n) => (n === j ? e.target.value : x)),
+                            })
+                          }
+                        />
+                        {q.options.length > 2 && (
+                          <button
+                            type="button"
+                            className="plain remove"
+                            aria-label={t("Remove option")}
+                            onClick={() =>
+                              update(i, {
+                                options: q.options.filter((_, n) => n !== j),
+                                correct:
+                                  type === "multiple"
+                                    ? correctList.filter((n) => n !== j).map((n) => (n > j ? n - 1 : n))
+                                    : q.correct === j
+                                      ? -1
+                                      : (q.correct as number) > j
+                                        ? (q.correct as number) - 1
+                                        : q.correct,
+                              })
+                            }
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {q.options.length < 8 && (
                   <button
                     type="button"
+                    className="add-option"
                     onClick={() => update(i, { options: [...q.options, ""] })}
                   >
-                    {t("Add option")}
+                    <Plus /> {t("Add option")}
                   </button>
                 )}
-                {q.options.length > 2 && (
+              </>
+            )}
+            {type === "truefalse" && (
+              <div className="tf-pick" role="radiogroup" aria-label={t("Correct answer")}>
+                {["True", "False"].map((label, j) => (
                   <button
                     type="button"
-                    onClick={() =>
-                      update(i, {
-                        options: q.options.slice(0, -1),
-                        correct:
-                          type === "multiple"
-                            ? correctList.filter(
-                                (n) => n < q.options.length - 1,
-                              )
-                            : q.correct === q.options.length - 1
-                              ? -1
-                              : q.correct,
-                      })
-                    }
+                    key={j}
+                    role="radio"
+                    aria-checked={q.correct === j}
+                    className={(q.correct === j ? "on " : "") + (j === 0 ? "yes" : "no")}
+                    onClick={() => update(i, { correct: j })}
                   >
-                    {t("Remove last option")}
+                    {j === 0 ? "✓" : "✗"} {t(label)}
                   </button>
-                )}
+                ))}
+                <small>{t("Choose the correct answer.")}</small>
               </div>
-            )}
-            {(type === "single" || type === "truefalse") && (
-              <label>
-                {t("Correct answer")}
-                <select
-                  required
-                  value={(q.correct as number) < 0 ? "" : (q.correct as number)}
-                  onChange={(e) =>
-                    update(i, {
-                      correct:
-                        e.target.value === "" ? -1 : Number(e.target.value),
-                    })
-                  }
-                >
-                  <option value="">{t("Choose…")}</option>
-                  {(type === "truefalse" ? ["True", "False"] : q.options).map(
-                    (label, j) => (
-                      <option key={j} value={j}>
-                        {type === "truefalse"
-                          ? t(label)
-                          : t("Option") + " " + (j + 1)}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </label>
             )}
             {type === "short" && (
               <label>
@@ -429,6 +460,41 @@ export function QuizAuthor({
                   />
                 </label>
               ))}
+            {type === "wordbank" && (
+              <div className="stack wordbank-edit">
+                {!(q.answers || []).length && (
+                  <small className="author-hint">
+                    {t("Example: The cat sat ___ the mat. Each ___ becomes a blank.")}
+                  </small>
+                )}
+                {(q.answers || []).map((w, b) => (
+                  <label key={b}>
+                    {t("Blank")} {b + 1} · {t("The right word")}
+                    <input
+                      dir="auto"
+                      required
+                      maxLength={80}
+                      value={w}
+                      onChange={(e) =>
+                        update(i, {
+                          answers: (q.answers || []).map((x, n) => (n === b ? e.target.value : x)),
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <label>
+                  {t("Extra words (optional), one per line")}
+                  <textarea
+                    dir="auto"
+                    rows={2}
+                    value={(q.distractors || []).join("\n")}
+                    onChange={(e) => update(i, { distractors: e.target.value.split("\n") })}
+                  />
+                  <small>{t("Words that do not fit any blank, to make the learner think.")}</small>
+                </label>
+              </div>
+            )}
             {type === "matching" && (
               <>
                 {(q.pairs || []).map((pair, j) => (
@@ -620,6 +686,11 @@ export function readAnswers(questions: Question[], form: FormData) {
       return Array.from({ length: countBlanks(q.prompt) }, (_, b) =>
         String(form.get("answer" + i + "_" + b) ?? ""),
       );
+    if (type === "wordbank")
+      return Array.from({ length: countBlanks(q.prompt) }, (_, b) => {
+        const v = form.get("answer" + i + "_" + b);
+        return v === null || v === "" ? -1 : Number(v);
+      });
     if (type === "matching" || type === "ordering") {
       const size = type === "matching" ? q.items!.length : q.options.length;
       return Array.from({ length: size }, (_, n) =>
@@ -703,9 +774,9 @@ export function QuizResponse({
               )}
             <legend dir="auto">
               {exam ? "" : place + 1 + ". "}
-              {type === "fill" || !q.html ? (
-                type === "fill" ? (
-                  t("Fill in the blanks")
+              {type === "fill" || type === "wordbank" || !q.html ? (
+                type === "fill" || type === "wordbank" ? (
+                  t(type === "wordbank" ? "Drag each word into its place" : "Fill in the blanks")
                 ) : (
                   q.prompt
                 )
@@ -716,7 +787,7 @@ export function QuizResponse({
                 ? " · " + q.points + " " + t("points")
                 : ""}
             </legend>
-            {type !== "fill" && q.html && (
+            {type !== "fill" && type !== "wordbank" && q.html && (
               <div className="prompt-rich" aria-hidden="true">
                 <RichView html={q.html} />
               </div>
@@ -784,10 +855,12 @@ export function QuizResponse({
                 ))}
               </p>
             )}
+            {type === "wordbank" && <WordBank q={q} i={i} required={!paged} />}
             {type === "matching" &&
               q.items!.map((left, n) => (
-                <label key={n}>
+                <label key={n} className="match-row">
                   <span dir="auto">{left}</span>
+                  <span className="match-arrow" aria-hidden="true">⟷</span>
                   <select
                     required={!paged}
                     name={"answer" + i + "_" + n}
@@ -892,6 +965,17 @@ export function QuizKey({ quiz, keyRow }: { quiz: Row; keyRow?: Row }) {
                   {t("Blank")} {b + 1}: ✓ {alts.join(" / ")}
                 </span>
               ))
+            ) : type === "wordbank" ? (
+              <>
+                {(k || []).map((w: string, b: number) => (
+                  <span dir="auto" key={b}>
+                    {t("Blank")} {b + 1}: ✓ {w}
+                  </span>
+                ))}
+                <small dir="auto">
+                  {t("Word bank")}: {q.options.join(" · ")}
+                </small>
+              </>
             ) : type === "essay" ? (
               <small>{t("A teacher grades this answer.")}</small>
             ) : (
@@ -906,5 +990,89 @@ export function QuizKey({ quiz, keyRow }: { quiz: Row; keyRow?: Row }) {
         );
       })}
     </>
+  );
+}
+
+// Drag a word from the bank into a blank (or tap a word, then a blank, on a
+// phone). Each word is used once; each blank keeps the word's bank number in
+// a hidden field, so the form sends it like any other answer.
+function WordBank({ q, i, required }: { q: Question; i: number; required: boolean }) {
+  const t = useT();
+  const parts = q.prompt.split(blankMark);
+  const n = parts.length - 1;
+  const [placed, setPlaced] = useState<(number | null)[]>(() => Array(n).fill(null));
+  const [held, hold] = useState<number | null>(null);
+  const used = new Set(placed.filter((x): x is number => x != null));
+  const put = (word: number, blankAt: number) =>
+    setPlaced((p) => p.map((x, b) => (b === blankAt ? word : x === word ? null : x)));
+  return (
+    <div className="wordbank">
+      <div className="word-pool" aria-label={t("Word bank")}>
+        {q.options.map((w, k) =>
+          used.has(k) ? null : (
+            <button
+              type="button"
+              key={k}
+              className={"word-chip" + (held === k ? " held" : "")}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData("text/plain", String(k));
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onClick={() => hold(held === k ? null : k)}
+              dir="auto"
+            >
+              {w}
+            </button>
+          ),
+        )}
+        {used.size === q.options.length && <small>{t("All words are placed.")}</small>}
+      </div>
+      <p dir="auto" className="word-sentence">
+        {parts.map((part, b) => (
+          <span key={b}>
+            {part}
+            {b < n && (
+              <span
+                className={"word-slot" + (placed[b] != null ? " filled" : "") + (held != null ? " ready" : "")}
+                role="button"
+                tabIndex={0}
+                aria-label={t("Blank") + " " + (b + 1) + (placed[b] != null ? ": " + q.options[placed[b]!] : "")}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const k = Number(e.dataTransfer.getData("text/plain"));
+                  if (Number.isInteger(k)) put(k, b);
+                }}
+                onClick={() => {
+                  if (held != null) {
+                    put(held, b);
+                    hold(null);
+                  } else if (placed[b] != null) setPlaced((p) => p.map((x, j) => (j === b ? null : x)));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    (e.currentTarget as HTMLElement).click();
+                  }
+                }}
+              >
+                <b className="slot-no">{b + 1}</b>
+                {placed[b] != null ? q.options[placed[b]!] : "\u00a0"}
+                <input
+                  type="hidden"
+                  name={"answer" + i + "_" + b}
+                  value={placed[b] ?? ""}
+                />
+              </span>
+            )}
+          </span>
+        ))}
+      </p>
+      {required && placed.some((x) => x == null) && (
+        <input className="sr-only" tabIndex={-1} required aria-hidden="true" value="" onChange={() => {}} />
+      )}
+      <small className="hint">{t("Drag a word to a blank, or tap a word and then a blank. Tap a filled blank to empty it.")}</small>
+    </div>
   );
 }

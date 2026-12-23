@@ -44,6 +44,8 @@ export function toEditable(q: BankItem): EditableQuestion {
       correct: -1,
       blanks: (q.accepted as string[][]) || [],
     };
+  if (q.type === "wordbank")
+    return { ...base, options: [], correct: -1, answers: q.answers || [], distractors: q.distractors || [] };
   if (q.type === "matching")
     return { ...base, options: [], correct: -1, pairs: q.pairs || [] };
   if (q.type === "ordering")
@@ -73,6 +75,10 @@ export function fromEditable(
     out.accepted = (q.blanks || []).map((b) => clean(b));
   else if (type === "matching") out.pairs = q.pairs;
   else if (type === "ordering") out.items = q.items;
+  else if (type === "wordbank") {
+    out.answers = (q.answers || []).map((x) => x.trim());
+    out.distractors = clean(q.distractors);
+  }
   return out;
 }
 // What the quiz create action takes.
@@ -96,6 +102,7 @@ export function quizPayload(q: BankItem) {
     return { ...base, accepted: q.accepted };
   if (type === "matching") return { ...base, pairs: q.pairs };
   if (type === "ordering") return { ...base, items: q.items };
+  if (type === "wordbank") return { ...base, answers: q.answers, distractors: q.distractors };
   return base;
 }
 
@@ -145,6 +152,10 @@ export function toCsv(items: BankItem[]) {
     else if (q.type === "matching")
       options = (q.pairs || []).map((p) => p.left + " = " + p.right);
     else if (q.type === "ordering") options = q.items || [];
+    else if (q.type === "wordbank") {
+      accepted = (q.answers || []).join(";");
+      options = q.distractors || [];
+    }
     return [
       q.type,
       q.prompt,
@@ -245,6 +256,10 @@ export function fromCsv(text: string): any[] {
         return { left: left.trim(), right: right.join("=").trim() };
       });
     else if (type === "ordering") q.items = options;
+    else if (type === "wordbank") {
+      q.answers = accepted.split(";").map((w) => w.trim());
+      q.distractors = options;
+    }
     return q;
   });
 }
@@ -430,6 +445,16 @@ export function examPaper(items: BankItem[], s: PaperSettings, seed: number) {
               .map((o) => '<li dir="auto">( &nbsp; ) ' + esc(o) + "</li>")
               .join("") +
             "</ul>";
+        else if (q.type === "wordbank")
+          // The words in a box above the sentence; the learner writes each
+          // in its blank on paper.
+          html +=
+            '<p class="bank">' +
+            [...(q.answers || []), ...(q.distractors || [])]
+              .map((w) => '<span dir="auto">' + esc(w) + "</span>")
+              .sort()
+              .join(" ") +
+            "</p>";
         else if (q.type === "short") html += '<div class="lines one"></div>';
         else if (q.type === "essay") html += '<div class="lines"></div>';
         if (s.hints && q.hint)
@@ -452,6 +477,7 @@ export function examPaper(items: BankItem[], s: PaperSettings, seed: number) {
     if (q.type === "short") return (q.accepted as string[]).join(" / ");
     if (q.type === "fill")
       return (q.accepted as string[][]).map((b) => b.join(" / ")).join(" · ");
+    if (q.type === "wordbank") return (q.answers || []).join(" · ");
     if (q.type === "matching")
       return (q.pairs || [])
         .map((p, i) => i + 1 + "→" + abc[right.indexOf(p.right)])
@@ -550,7 +576,7 @@ body{font:15px/1.7 Arial,Tahoma,sans-serif;color:#1f2933;margin:0;background:#ee
 .qh{display:flex;gap:6px;align-items:baseline}.qh span{flex:1}.qh em{font-style:normal;font-size:12px;color:#555;white-space:nowrap}
 .opts{list-style:none;padding:0;margin:6px 0;display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}
 .opts i,.match i{font-style:normal;font-weight:700;color:${accent};margin-inline-end:6px}
-.tf{margin:6px 0}.order{list-style:none;padding:0}
+.tf{margin:6px 0}.bank{border:1.5px dashed #999;border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px 14px}.bank span{font-weight:bold}.order{list-style:none;padding:0}
 .match{width:100%}.match td{vertical-align:top;width:50%}
 .lines{height:110px;background:repeating-linear-gradient(transparent 0 26px,#c9ced6 26px 27px)}.lines.one{height:54px}
 .passage{border:1px dashed ${accent};border-radius:8px;padding:10px 12px;margin:0 0 12px;background:#fffaf6}

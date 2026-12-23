@@ -826,6 +826,7 @@ function answerText(q: any, a: any) {
   if (type === "single" || type === "truefalse") return pick(a);
   if (type === "multiple") return (a as number[]).map(pick).join("، ");
   if (type === "fill") return (a as string[]).join(" / ");
+  if (type === "wordbank") return (a as number[]).map(pick).join(" / ");
   if (type === "matching")
     return (q.items || [])
       .map((left: string, n: number) => left + " ← " + pick(a[n]))
@@ -839,6 +840,7 @@ function keyText(q: any, k: any) {
   if (type === "short") return (k as string[]).join(" / ");
   if (type === "fill")
     return (k as string[][]).map((alts) => alts.join(" | ")).join(" / ");
+  if (type === "wordbank") return (k as string[]).join(" / ");
   return answerText(q, k);
 }
 

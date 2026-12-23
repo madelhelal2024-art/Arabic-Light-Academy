@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 import { tx } from "./i18n";
 import { ai, api } from "./api";
-import { QuizAuthor, asHtml, blank, kindLabels, type Kind } from "./Quiz";
+import { QuizAuthor, QuizResponse, asHtml, blank, kindLabels, type Kind, type EditableQuestion } from "./Quiz";
+import type { Question } from "../lib/domain";
 import RichText, { RichView } from "./RichText";
 import {
   toEditable,
@@ -52,14 +53,15 @@ const blooms = [
 ];
 const groups: [string, Kind[]][] = [
   ["Objective questions", ["single", "multiple", "truefalse"]],
-  ["Interactive questions", ["fill", "matching", "ordering"]],
-  ["Written questions", ["short", "essay"]],
+  ["Interactive questions", ["wordbank", "matching", "ordering"]],
+  ["Written questions", ["fill", "short", "essay"]],
 ];
 const typeNotes: Record<Kind, string> = {
   single: "One correct answer",
   multiple: "More than one correct answer",
   truefalse: "True or false only",
-  fill: "Complete the sentence",
+  fill: "The learner types the missing words",
+  wordbank: "Drag words into the blanks, graded automatically",
   matching: "Connect matching items",
   ordering: "Put items in order",
   short: "A word or short sentence",
@@ -161,7 +163,7 @@ export default function QuestionBank({
     return <PaperMaker banks={banks} bank={bank} done={() => back(bank?.id)} />;
   if (view.v === "factory" && bank)
     return (
-      <Factory bank={bank} busy={busy} save={save} done={() => back(bank.id)} />
+      <Factory bank={bank} rows={rows} busy={busy} save={save} done={() => back(bank.id)} />
     );
   if (view.v === "quiz" && bank)
     return (
@@ -1038,6 +1040,16 @@ function QuestionEditor({
               />
             </label>
           </div>
+          {/* Saving at the end of the form too, without scrolling back up. */}
+          <div className="panel row save-bar">
+            <button type="button" className="primary" disabled={busy} onClick={() => store(false)}>
+              <CircleCheck /> {tx("Save question")}
+            </button>
+            <button type="button" disabled={busy} onClick={() => store(true)}>
+              <Plus /> {tx("Save and add another")}
+            </button>
+            {problem && <p role="alert">{problem}</p>}
+          </div>
         </div>
         <aside className="stack">
           <div className="panel stack">
@@ -1125,31 +1137,12 @@ function QuestionEditor({
                 <RichView html={meta.passageHtml || asHtml(meta.passage)} />
               </div>
             )}
-            {q.html && q.prompt ? (
-              <RichView html={q.html} />
-            ) : (
-              <b dir="auto">{q.prompt || tx("Start writing the question…")}</b>
-            )}
-            {(type === "single" || type === "multiple") && (
-              <ol className="opts" dir="auto">
-                {q.options.map((o, k) => (
-                  <li
-                    key={k}
-                    className={
-                      (
-                        Array.isArray(q.correct)
-                          ? q.correct.includes(k)
-                          : q.correct === k
-                      )
-                        ? "right"
-                        : ""
-                    }
-                  >
-                    {o || "…"}
-                  </li>
-                ))}
-              </ol>
-            )}
+            {!q.prompt && <b dir="auto">{tx("Start writing the question…")}</b>}
+            {q.prompt ? (
+              <form className="learner-preview" key={JSON.stringify(previewOf(q))} onSubmit={(e) => e.preventDefault()}>
+                <QuizResponse questions={[previewOf(q)]} />
+              </form>
+            ) : null}
             {meta.hint && <small dir="auto">💡 {meta.hint}</small>}
           </div>
         </aside>
@@ -1664,11 +1657,13 @@ const arPaper: Record<string, string> = {
 
 function Factory({
   bank,
+  rows,
   busy,
   save,
   done,
 }: {
   bank: Row;
+  rows: Row[];
   busy: boolean;
   save: (b: Row, items: BankItem[]) => Promise<boolean>;
   done: () => void;
@@ -1687,6 +1682,8 @@ function Factory({
     items: BankItem[];
   } | null>(null);
   const [chosen, choose] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [range, setRange] = useState({ from: "1", to: "30" });
   const [working, work] = useState(false);
   const [problem, fail] = useState("");
   return (
@@ -1788,6 +1785,69 @@ function Factory({
             ),
           )}
         </fieldset>
+        <div className="source-pick">
+          <label>
+            {tx("Take the text from a lesson")}
+            <select
+              value=""
+              onChange={(e) => {
+                const l = rows.find((r) => r.id === e.target.value);
+                if (!l) return;
+                const text = (l.body || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+                setBrief({ ...brief, source: text.slice(0, 6000), topic: brief.topic || l.title });
+                setNote(text ? "" : tx("This lesson has no text; choose another or upload a PDF."));
+              }}
+            >
+              <option value="">{tx("Choose a lesson…")}</option>
+              {rows
+                .filter((r) => r.kind === "course")
+                .map((c) => {
+                  const lessons = rows.filter((l) => l.kind === "lesson" && l.course === c.id);
+                  return lessons.length ? (
+                    <optgroup key={c.id} label={c.title}>
+                      {lessons.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.title}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null;
+                })}
+            </select>
+          </label>
+          <label>
+            {tx("Or upload a PDF")}
+            <input
+              type="file"
+              accept="application/pdf"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                setNote(tx("Reading the PDF…"));
+                try {
+                  const { pdfText } = await import("./PdfView");
+                  const { text, pages } = await pdfText(f, Number(range.from) || 1, Number(range.to) || 30);
+                  setBrief({ ...brief, source: text.slice(0, 6000) });
+                  setNote(
+                    text
+                      ? tx("Text taken from the PDF") + " (" + pages + " " + tx("pages") + "). " + tx("Check it below before generating.")
+                      : tx("No text found: the PDF may be scanned pictures."),
+                  );
+                } catch {
+                  setNote(tx("The PDF could not be read."));
+                }
+              }}
+            />
+          </label>
+          <label>
+            {tx("Pages")}
+            <span className="row">
+              <input type="number" min={1} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} aria-label={tx("From page")} />
+              <input type="number" min={1} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} aria-label={tx("To page")} />
+            </span>
+          </label>
+        </div>
+        {note && <small className="hint">{note}</small>}
         <label>
           {tx("Lesson text or notes to base the questions on")}{" "}
           {tx("(optional)")}
@@ -2065,4 +2125,21 @@ function QuizFromBank({
       {!courses.length && <small>{tx("Publish a course first.")}</small>}
     </form>
   );
+}
+
+// The question as a learner will see it, for the editor's live preview.
+function previewOf(q: EditableQuestion): Question {
+  const type = (q.type ?? "single") as Kind;
+  const base = { type, prompt: q.prompt, html: q.html, points: q.points ?? 1 } as Question;
+  if (type === "single" || type === "multiple") return { ...base, options: q.options.map((o, i) => o || "…" + (i + 1)) };
+  if (type === "truefalse") return { ...base, options: ["True · صح", "False · خطأ"] };
+  if (type === "wordbank") {
+    const words = [...(q.answers || []), ...(q.distractors || [])].map((w) => w.trim()).filter(Boolean);
+    // A steady mix (not the author's order), so the preview does not jump.
+    return { ...base, options: words.map((w, i) => [w, (i * 7919) % 101] as const).sort((x, y) => x[1] - y[1]).map((x) => x[0]) };
+  }
+  if (type === "matching")
+    return { ...base, items: (q.pairs || []).map((p) => p.left || "…"), options: (q.pairs || []).map((p) => p.right || "…").reverse() };
+  if (type === "ordering") return { ...base, options: [...(q.items || [])].reverse() };
+  return { ...base, options: [] };
 }
