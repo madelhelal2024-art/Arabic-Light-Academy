@@ -3804,7 +3804,6 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   await expect(page.locator(".bd")).toHaveAttribute("dir", "rtl");
   // Page 1 is Al-Fatiha, verse by verse from the Tanzil text.
   await expect(page.locator(".bd-verse")).toHaveCount(7);
-  await expect(page.locator(".bd-credit a")).toHaveAttribute("href", "https://tanzil.net");
   // Ayat al-Kursi in three steps: surah, verse, go. It is on page 42.
   await page.locator(".bd-side select").selectOption("2");
   await page.locator(".bd-side input[inputmode=numeric]").fill("255");
@@ -3833,6 +3832,24 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   await expect.poll(lines).toBe(1);
   await page.getByRole("button", { name: "إعادة" }).click();
   await expect.poll(lines).toBe(2);
+  // Typed Arabic text on the page, erased and brought back with undo.
+  await page.getByRole("button", { name: "كتابة" }).click();
+  await page.mouse.click(520, 500);
+  await page.locator(".bd-note-edit").fill("بَ بِ بُ");
+  await page.locator(".bd-note-edit").press("Tab");
+  await expect(page.locator(".bd-note-text")).toHaveText("بَ بِ بُ");
+  await page.getByRole("button", { name: "ممحاة" }).click();
+  await page.locator(".bd-note-text").click();
+  await expect(page.locator(".bd-note-text")).toHaveCount(0);
+  await page.getByRole("button", { name: "تراجع" }).click();
+  await expect(page.locator(".bd-note-text")).toHaveCount(1);
+  // The page downloads as a picture named after it, with the source on it.
+  await expect(page.locator(".bd-sheet .bd-credit a")).toHaveAttribute("href", "https://tanzil.net");
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "تحميل كصورة" }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe("mushaf-page-042.png");
   // Letter card: ب has four positional forms; د joins only to the letter before it.
   await page.getByRole("button", { name: "الحروف" }).click();
   await page.getByRole("option", { name: "ب" }).click();

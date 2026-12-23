@@ -15,6 +15,7 @@
     "@fontsource/amiri-quran": "^5.3.1",
     "@fontsource/noto-naskh-arabic": "^5.3.1",
     "@supabase/supabase-js": "2.120.1",
+    "html-to-image": "^2.3.3",
     "konva": "^10.14.0",
     "lucide-react": "1.92.0",
     "next": "16.5.1",

@@ -13,9 +13,18 @@ const Ink = dynamic(() => import("./Ink"), { ssr: false });
 
 type Lang = "ar" | "en";
 type Mode = "quran" | "letters" | "blank";
-type Tool = "point" | "highlight" | "hide" | "pen" | "marker" | "eraser";
+type Tool = "point" | "highlight" | "hide" | "pen" | "marker" | "text" | "eraser";
 type Background = "plain" | "lines" | "grid";
-type Surface = { strokes: Stroke[]; marks: Record<string, "hl" | "hide">; bg?: Background };
+// Typed text is HTML over the page (not drawn on the canvas), so Arabic
+// letters join and their vowel marks stay in place at every zoom.
+type Note = { id: string; x: number; y: number; text: string; color: string; size: number };
+type Surface = {
+  strokes: Stroke[];
+  marks: Record<string, "hl" | "hide">;
+  notes?: Note[];
+  bg?: Background;
+};
+const TEXT_SIZES: Record<number, number> = { 3: 24, 5: 34, 9: 50 };
 type Verse = { s: number; a: number; t: string };
 type Sura = { n: number; ayas: number; name: string; tname: string; page: number };
 
@@ -33,6 +42,11 @@ const words: Record<string, [string, string]> = {
   hide: ["إخفاء للتسميع", "Hide to recite"],
   pen: ["قلم", "Pen"],
   marker: ["قلم تحديد", "Highlighter"],
+  text: ["كتابة", "Text"],
+  textHint: ["اكتب هنا…", "Type here…"],
+  download: ["تحميل كصورة", "Download as image"],
+  downloading: ["جارٍ التحميل…", "Preparing…"],
+  downloadFailed: ["تعذّر تجهيز الصورة. أعد المحاولة.", "The image could not be made. Try again."],
   eraser: ["ممحاة", "Eraser"],
   undo: ["تراجع", "Undo"],
   redo: ["إعادة", "Redo"],
@@ -110,6 +124,10 @@ export default function Board({
   const [flash, setFlash] = useState<string | null>(null);
   const [ayah, setAyah] = useState("");
   const [height, setHeight] = useState(1100);
+  const [editing, setEditing] = useState<Note | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const sheetBox = useRef<HTMLDivElement>(null);
   // Drawings and marks of every surface, with their undo history.
   const [surfaces, setSurfaces] = useState<Record<string, Surface>>({});
   const history = useRef<Record<string, { past: Surface[]; future: Surface[] }>>({});
@@ -259,6 +277,48 @@ export default function Board({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Download the page as a picture: the browser draws the same page that is
+  // on screen (text, marks, writing and drawing), at twice its size.
+  const download = async () => {
+    const el = sheetBox.current;
+    if (!el || saving) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      const { toBlob } = await import("html-to-image");
+      const opts = {
+        width: WIDTH,
+        height,
+        pixelRatio: 2,
+        cacheBust: false,
+        style: { transform: "none", boxShadow: "none", borderRadius: "0" },
+        filter: (n: HTMLElement) => !n.classList?.contains("bd-catch"),
+      };
+      // Safari can miss fonts on the first pass; the second is complete.
+      await toBlob(el, opts);
+      const blob = await toBlob(el, opts);
+      if (!blob) throw new Error("empty");
+      const url = URL.createObjectURL(blob);
+      // Latin file names: some browsers drop names in Arabic letters.
+      const name =
+        mode === "quran"
+          ? "mushaf-page-" + String(page).padStart(3, "0")
+          : mode === "letters"
+            ? "letter-" + LETTERS[letter - 1].en.toLowerCase().replace(/[^a-z]+/g, "-").replace(/-$/, "")
+            : "board-" + blank;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name + ".png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      setNotice(t("downloadFailed"));
+    } finally {
+      setSaving(false);
+    }
+  };
   const pageOf = (s: number, a: number) => {
     let p = 1;
     starts.forEach(([ss, aa], i) => {
@@ -338,6 +398,20 @@ export default function Board({
         }
       : {};
   const Area = embedded ? "section" : "main";
+  // Typing on the page: a new note where the teacher taps, or an existing one.
+  const commitNote = (value: string) => {
+    const note = editing;
+    setEditing(null);
+    if (!note) return;
+    const text = value.replace(/\s+$/, "");
+    const exists = (current.notes || []).some((x) => x.id === note.id);
+    if (!exists && !text) return;
+    if (exists && text === note.text) return;
+    change((s) => {
+      const notes = (s.notes || []).filter((x) => x.id !== note.id);
+      return { ...s, notes: text ? [...notes, { ...note, text }] : notes };
+    });
+  };
   const ink: InkTool = tool === "pen" || tool === "marker" || tool === "eraser" ? tool : null;
   const cell = (c: Cell, big = false) => (
     <div className={"bd-cell" + (big ? " big" : "")} key={c.text}>
@@ -427,9 +501,10 @@ export default function Board({
           {toolButton("hide", "▭", mode === "quran")}
           {toolButton("pen", "✎")}
           {toolButton("marker", "▬")}
+          {toolButton("text", "T")}
           {toolButton("eraser", "⌫")}
           <span className="bd-sep" />
-          {(tool === "pen" || tool === "marker") && (
+          {(tool === "pen" || tool === "marker" || tool === "text") && (
             <>
               <span className="bd-swatches" role="radiogroup" aria-label={t("color")}>
                 {COLORS.map((c) => (
@@ -471,8 +546,8 @@ export default function Board({
           <button
             type="button"
             className="bd-tool"
-            disabled={!current.strokes.length}
-            onClick={() => change((s) => ({ ...s, strokes: [] }))}
+            disabled={!current.strokes.length && !current.notes?.length}
+            onClick={() => change((s) => ({ ...s, strokes: [], notes: [] }))}
             title={t("clear")}
             aria-label={t("clear")}
           >
@@ -485,6 +560,18 @@ export default function Board({
           <output className="bd-zoom" onClick={fit}>{Math.round(zoom * 100)}%</output>
           <button type="button" className="bd-tool" onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))} title={t("zoomIn")} aria-label={t("zoomIn")}>
             <span aria-hidden="true">+</span>
+          </button>
+          <span className="bd-sep" />
+          <button
+            type="button"
+            className="bd-tool"
+            onClick={download}
+            disabled={saving || (mode === "quran" && !verses)}
+            title={saving ? t("downloading") : t("download")}
+            aria-label={saving ? t("downloading") : t("download")}
+            aria-busy={saving}
+          >
+            <span aria-hidden="true">⤓</span>
           </button>
         </div>
         <div className="bd-end">
@@ -641,8 +728,14 @@ export default function Board({
               </button>
             </div>
           )}
+          {notice && (
+            <p className="bd-alert" role="alert">
+              {notice}
+            </p>
+          )}
           <div className="bd-frame" style={{ width: WIDTH * zoom, height: height * zoom }}>
             <div
+              ref={sheetBox}
               className={"bd-sheet bg-" + (mode === "blank" ? bg : "plain") + " tool-" + tool}
               style={{ width: WIDTH, height, transform: `scale(${zoom})` }}
             >
@@ -735,13 +828,85 @@ export default function Board({
                 onAdd={(st) => change((s) => ({ ...s, strokes: [...s.strokes, st] }))}
                 onErase={(ids) => change((s) => ({ ...s, strokes: s.strokes.filter((x) => !ids.includes(x.id)) }))}
               />
+              {/* Tanzil's terms: the source is named on the page, and so in
+                  every picture made from it. */}
+              {mode === "quran" && verses && (
+                <p className="bd-credit">
+                  {t("source")} · <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">tanzil.net</a>
+                </p>
+              )}
+              <div className={"bd-notes" + (tool === "text" || tool === "eraser" ? " live" : "")}>
+                {tool === "text" && (
+                  <div
+                    className="bd-catch"
+                    onPointerDown={(e) => {
+                      if (editing) return;
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const k = r.width / WIDTH;
+                      const note: Note = {
+                        id: Math.random().toString(36).slice(2, 10),
+                        x: Math.round((e.clientX - r.left) / k),
+                        y: Math.round((e.clientY - r.top) / k),
+                        text: "",
+                        color,
+                        size: TEXT_SIZES[size] || 34,
+                      };
+                      e.preventDefault();
+                      setEditing(note);
+                    }}
+                  />
+                )}
+                {(current.notes || []).map((n) =>
+                  editing?.id === n.id ? null : (
+                    <div
+                      key={n.id}
+                      className="bd-note-text"
+                      dir="auto"
+                      style={{ left: n.x, top: n.y, color: n.color, fontSize: n.size }}
+                      onPointerDown={(e) => {
+                        if (tool === "eraser") {
+                          e.preventDefault();
+                          change((s) => ({ ...s, notes: (s.notes || []).filter((x) => x.id !== n.id) }));
+                        } else if (tool === "text") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setEditing(n);
+                        }
+                      }}
+                    >
+                      {n.text}
+                    </div>
+                  ),
+                )}
+                {editing && (
+                  <textarea
+                    key={editing.id}
+                    className="bd-note-edit"
+                    dir="auto"
+                    lang="ar"
+                    autoFocus
+                    aria-label={t("text")}
+                    placeholder={t("textHint")}
+                    defaultValue={editing.text}
+                    rows={Math.max(1, editing.text.split("\n").length)}
+                    style={{ left: editing.x, top: editing.y, color: editing.color, fontSize: editing.size }}
+                    onInput={(e) => {
+                      const el = e.currentTarget;
+                      el.rows = Math.max(1, el.value.split("\n").length);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setEditing(null);
+                      }
+                    }}
+                    onBlur={(e) => commitNote(e.currentTarget.value)}
+                  />
+                )}
+              </div>
             </div>
           </div>
-          {mode === "quran" && (
-            <p className="bd-credit">
-              {t("source")} · <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">tanzil.net</a>
-            </p>
-          )}
+
         </Area>
       </div>
     </div>
