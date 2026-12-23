@@ -72,6 +72,11 @@ function couponFits(s: State, c: Row | undefined, currency: string) {
     400,
   );
   check(
+    !c.start || Date.parse(c.start) <= Date.now(),
+    "This code is not active yet.",
+    400,
+  );
+  check(
     !c.limit || couponUses(s, c.id) < c.limit,
     "This code has been used up.",
     400,
@@ -177,9 +182,14 @@ export function quote(
     coupon: Row | undefined;
   if (String(code ?? "").trim()) {
     coupon = couponFits(s, findCoupon(s, code), currency);
+    check(
+      !coupon.min || subtotal >= coupon.min,
+      "This code needs a purchase of at least " + coupon.min + " " + currency + ".",
+      400,
+    );
     discount = cents(
       coupon.mode === "Percent"
-        ? (subtotal * (coupon.amount || 0)) / 100
+        ? Math.min((subtotal * (coupon.amount || 0)) / 100, coupon.cap || Infinity)
         : Math.min(subtotal, coupon.amount || 0),
     );
   }
@@ -406,13 +416,29 @@ export function cleanCoupon(p: any) {
     "Check the usage limit.",
     400,
   );
-  let end: string | undefined;
+  let end: string | undefined, start: string | undefined;
   if (p.end) {
     const d = new Date(String(p.end));
     check(Number.isFinite(d.valueOf()), "Check the end date.", 400);
     end = d.toISOString();
   }
+  if (p.start) {
+    const d = new Date(String(p.start));
+    check(Number.isFinite(d.valueOf()), "Check the start date.", 400);
+    start = d.toISOString();
+  }
+  check(!start || !end || start < end, "The coupon must start before it ends.", 400);
+  // Optional limits: the most a percentage takes off, and the least a cart
+  // must cost for the code to apply.
+  const cap = p.cap == null || p.cap === "" ? 0 : Number(p.cap);
+  const min = p.min == null || p.min === "" ? 0 : Number(p.min);
+  check(Number.isFinite(cap) && cap >= 0 && cap <= 100000, "Check the maximum discount.", 400);
+  check(Number.isFinite(min) && min >= 0 && min <= 100000, "Check the minimum purchase.", 400);
   return {
+    body: String(p.body ?? "").trim().slice(0, 300) || undefined,
+    start,
+    cap: mode === "Percent" && cap ? cap : undefined,
+    min: min || undefined,
     code,
     mode,
     amount,

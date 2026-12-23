@@ -55,6 +55,7 @@ import { useRows, EARLY } from "./shared";
 import type { QuizPage } from "./QuizAdmin";
 import Member from "./Member";
 import PersonFile, { MyPayslips } from "./PersonFile";
+import { Payments as PaymentsPage, Subscriptions as SubscriptionsPage } from "./Billing";
 import {
   QuizAuthor,
   QuizKey,
@@ -1372,6 +1373,8 @@ export default function Portal({
   );
   const canAdd =
     !parent &&
+    // Payments and class hours have their own page and form.
+    !["payment", "subscription"].includes(kind) &&
     allowed(kind) &&
     !!descriptors[kind] &&
     (kind === "message" ||
@@ -2851,6 +2854,10 @@ export default function Portal({
                 rows={rows}
                 update={update}
               />
+            ) : page === "Payments" ? (
+              <PaymentsPage rows={rows} users={d.users} me={me} busy={busy} send={send} />
+            ) : page === "Subscriptions" ? (
+              <SubscriptionsPage rows={rows} users={d.users} me={me} />
             ) : page === "Person file" && admin ? (
               (() => {
                 const who = d.users.find((x) => x.id === memberId);

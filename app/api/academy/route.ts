@@ -19,6 +19,7 @@ import {
 import {
   sendMail,
   payslipMail,
+  receiptMail,
   resetMail,
   welcomeMail,
   placementConfirmation,
@@ -217,6 +218,29 @@ export async function POST(req: NextRequest) {
       return Response.json(adminStats(s, u), {
         headers: { "Cache-Control": "private, no-store" },
       });
+    // A confirmed payment's receipt (drawn in the administrator's browser)
+    // to the learner and their parents.
+    if (p.action === "sendReceipt") {
+      check(u.role === "admin", "Access denied", 403);
+      const r = s.rows.find((x) => x.kind === "payment" && x.id === p.id);
+      check(r && r.status === "Confirmed" && r.receipt, "Record not found", 404);
+      const pdf = typeof p.pdf === "string" ? p.pdf : "";
+      check(pdf.length < 4_000_000 && pdf.startsWith("JVBERi0"), "Invalid file", 400);
+      const learner = s.users.find((x) => x.id === r!.student);
+      const parents = s.rows
+        .filter((g) => g.kind === "guardian" && g.student === r!.student && g.status === "Active")
+        .map((g) => s.users.find((x) => x.id === g.ref && x.enabled))
+        .filter(Boolean);
+      const site = (process.env.ACADEMY_SITE_URL || new URL(req.url).origin).replace(/\/$/, "");
+      let sent = false;
+      for (const to of [learner, ...parents])
+        if (to?.enabled)
+          sent =
+            (await sendMail(
+              receiptMail(to.email, to.name, learner?.name || "", r!, pdf, site + "/lms"),
+            )) || sent;
+      return Response.json({ ok: true, sent });
+    }
     if (p.action === "payDraft")
       return Response.json(payDraft(s, u, str(p.teacher, 64), str(p.month, 7)), {
         headers: { "Cache-Control": "private, no-store" },

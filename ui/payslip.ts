@@ -4,7 +4,7 @@
 import type { Row } from "../lib/domain";
 import { PAY_CURRENCY } from "../lib/domain";
 
-const esc = (v: unknown) =>
+export const esc = (v: unknown) =>
   String(v ?? "").replace(
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
@@ -33,9 +33,7 @@ function sheet(slip: Row, teacher: string) {
         `<tr><td>${i + 1}</td><td dir="ltr">${day(c.start)} · ${time(c.start)}</td><td dir="auto">${esc(c.course || c.title)}</td><td>${c.minutes}</td><td>${c.present}/${c.marked}</td></tr>`,
     )
     .join("");
-  const el = document.createElement("div");
-  el.dir = "rtl";
-  el.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;min-height:${H}px;background:#fff;color:#2f3640;font:14px Arial,Tahoma,sans-serif;padding:48px 54px;box-sizing:border-box`;
+  const el = a4Sheet();
   el.innerHTML = `
   <style>
     .ps-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #a65324;padding-bottom:16px;margin-bottom:22px}
@@ -66,16 +64,16 @@ function sheet(slip: Row, teacher: string) {
     <thead><tr><th>#</th><th>التاريخ · Date</th><th>الدورة · Course</th><th>دقائق · Min</th><th>حضور · Present</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>
-  <div class="ps-total"><div>الإجمالي · Total: <span dir="ltr">${slip.amount} ${PAY_CURRENCY}</span></div></div>
+  <div class="ps-total"><div>الإجمالي <span dir="ltr">${slip.amount} ${PAY_CURRENCY}</span> · <span dir="ltr">Total</span></div></div>
   ${slip.body ? `<p class="ps-foot" dir="auto">${esc(slip.body)}</p>` : ""}
   <p class="ps-foot">صدر هذا الكشف بعد مراجعة الإدارة واعتمادها${slip.respondedAt ? " بتاريخ " + day(slip.respondedAt) : ""}. · Issued after the administration's review.</p>`;
   return el;
 }
 
-// The statement as a PDF, base64-encoded (for the email) and as a Blob (to
-// download).
-export async function payslipPdf(slip: Row, teacher: string) {
-  const el = sheet(slip, teacher);
+// Any page drawn as HTML (Arabic included) as an A4 PDF: captured as an
+// image and placed on as many pages as it needs. Base64 for email, Blob to
+// download.
+export async function pdfFromElement(el: HTMLElement, title: string) {
   document.body.appendChild(el);
   try {
     const [{ toJpeg }, { PDFDocument }] = await Promise.all([
@@ -83,20 +81,28 @@ export async function payslipPdf(slip: Row, teacher: string) {
       import("pdf-lib"),
     ]);
     const height = Math.max(H, el.scrollHeight);
-    const opts = { width: W, height, pixelRatio: 2, quality: 0.9, backgroundColor: "#fff" };
+    // The sheet waits off screen; the copy that is drawn sits at the origin.
+    const opts = {
+      width: W,
+      height,
+      pixelRatio: 2,
+      quality: 0.9,
+      backgroundColor: "#fff",
+      style: { position: "static", left: "0", top: "0", margin: "0" },
+    };
     // A first pass makes sure fonts are in; the second is complete.
     await toJpeg(el, opts);
     const url = await toJpeg(el, opts);
     const bytes = Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0));
     const pdf = await PDFDocument.create();
-    pdf.setTitle("Pay statement " + slip.month);
+    pdf.setTitle(title);
     const img = await pdf.embedJpg(bytes);
-    // A4 in points; a long statement continues on further pages.
     const pageW = 595.28,
       pageH = 841.89,
       scale = pageW / W,
       total = height * scale;
-    for (let top = 0; top < total; top += pageH) {
+    // A sliver past a page's end (rounding) does not start another page.
+    for (let top = 0; top < total - 4; top += pageH) {
       const page = pdf.addPage([pageW, pageH]);
       page.drawImage(img, { x: 0, y: pageH - total + top, width: pageW, height: total });
     }
@@ -109,15 +115,28 @@ export async function payslipPdf(slip: Row, teacher: string) {
     el.remove();
   }
 }
-
-export async function downloadPayslip(slip: Row, teacher: string) {
-  const { blob } = await payslipPdf(slip, teacher);
+// A blank A4 sheet to draw on, off screen.
+export function a4Sheet() {
+  const el = document.createElement("div");
+  el.dir = "rtl";
+  el.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;min-height:${H}px;background:#fff;color:#2f3640;font:14px Arial,Tahoma,sans-serif;padding:48px 54px;box-sizing:border-box`;
+  return el;
+}
+export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "pay-statement-" + slip.month + ".pdf";
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+export function payslipPdf(slip: Row, teacher: string) {
+  return pdfFromElement(sheet(slip, teacher), "Pay statement " + slip.month);
+}
+
+export async function downloadPayslip(slip: Row, teacher: string) {
+  const { blob } = await payslipPdf(slip, teacher);
+  saveBlob(blob, "pay-statement-" + slip.month + ".pdf");
 }

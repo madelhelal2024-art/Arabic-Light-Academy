@@ -5129,3 +5129,42 @@ table.attempts td {
 .figures small { color: #626677; font-weight: 600; }
 .figures strong { font-size: 21px; color: #303240; }
 .figures span { color: #8a8f9c; font-size: 12px; }
+/* Payments */
+.figure { display: grid; gap: 4px; padding: 15px; border: 1px solid #e8e9ed; border-radius: 15px; background: #fff; }
+.figure small { color: #626677; font-weight: 600; }
+.figure strong { font-size: 21px; color: #303240; }
+.billing .panel.row.between .row { flex-wrap: wrap; gap: 8px; }
+.billing .notice { background: #eaf6f0; color: #10785b; border-radius: 12px; padding: 10px 14px; margin: 0; }
+.pay-list td small { display: block; color: #8a8f9c; }
+.pay-list td .row { flex-wrap: wrap; gap: 6px; }
+.pay-list td button svg { width: 15px; height: 15px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.form-grid .wide { grid-column: 1 / -1; }
+.form-grid small, .pay-form .hint, .billing .hint { color: #626677; }
+.pay-form fieldset { border: 0; padding: 0; margin: 0; gap: 18px; flex-wrap: wrap; }
+.pay-form label.check { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.tag.Refunded, .tag.Cancelled, .tag.Disabled { color: #a3352b; background: #fdeceb; }
+/* Coupons: the form beside a live preview */
+.coupon-editor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.coupon-editor .columns.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.coupon-code { align-items: flex-end; gap: 10px; }
+.coupon-code .grow { flex: 1; }
+.coupon-code button.dark { background: #303240; color: #fff; border-color: #303240; height: 44px; }
+.coupon-preview { position: sticky; top: 90px; display: grid; gap: 12px; }
+.coupon-preview h3 { margin: 0; }
+.coupon-card { position: relative; display: grid; justify-items: center; gap: 4px; padding: 26px 16px; border-radius: 16px; color: #fff; text-align: center;
+  background: repeating-linear-gradient(135deg, #b8652f 0 14px, #ad5c28 14px 28px); border: 2px dashed #ffffff88; outline: 1px solid #a65324; overflow: hidden; }
+.coupon-card::before, .coupon-card::after { content: ""; position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: #fff; transform: translateY(-50%); }
+.coupon-card::before { left: -12px; }
+.coupon-card::after { right: -12px; }
+.coupon-card small { font-weight: 700; text-shadow: 0 1px 2px #0005; }
+.coupon-card strong { font-size: 24px; letter-spacing: 2px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px #0006; }
+.coupon-card b { font-size: 26px; text-shadow: 0 1px 3px #0006; }
+.coupon-card span { font-size: 12px; opacity: .9; }
+.coupon-card.off { filter: grayscale(1); opacity: .7; }
+@media (max-width: 900px) {
+  .coupon-editor { grid-template-columns: 1fr; }
+  .coupon-editor .columns.three { grid-template-columns: 1fr 1fr; }
+  .coupon-preview { position: static; }
+}
+.muted-line { display: block; color: #8a8f9c; font-size: 12px; }

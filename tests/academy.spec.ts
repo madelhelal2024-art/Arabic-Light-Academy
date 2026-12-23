@@ -824,22 +824,24 @@ test("Subscription delivery, payment confirmation, notifications, messages and r
   expect(payment.status).toBe("Pending");
   await act(
     student,
-    { action: "status", id: payment.id, status: "Confirmed" },
+    { action: "paymentStatus", id: payment.id, status: "Confirmed" },
     403,
   );
-  await act(page, { action: "status", id: payment.id, status: "Confirmed" });
-  expect(
-    (await read(student)).rows.find((r: any) => r.id === payment.id).status,
-  ).toBe("Confirmed");
+  // Payments change status only through their own action (receipts).
+  await act(page, { action: "status", id: payment.id, status: "Confirmed" }, 400);
+  await act(page, { action: "paymentStatus", id: payment.id, status: "Confirmed" });
+  const confirmed = (await read(student)).rows.find((r: any) => r.id === payment.id);
+  expect(confirmed.status).toBe("Confirmed");
+  expect(confirmed.receipt).toMatch(/^ALA-\d{4}-\d{5}$/);
   const notification = (await read(student)).rows.find(
-    (r: any) => r.kind === "notice" && r.title.includes("Confirmed"),
+    (r: any) => r.kind === "notice" && r.title.includes("Payment confirmed"),
   );
   await act(student, { action: "read", id: notification.id });
   expect(
     (await read(student)).rows.find((r: any) => r.id === notification.id)
       .status,
   ).toBe("Read");
-  await act(page, { action: "status", id: payment.id, status: "Refunded" });
+  await act(page, { action: "paymentStatus", id: payment.id, status: "Refunded" });
   await page.reload();
   await expect(page.locator(".metrics")).toContainText("$0.00");
   const message = await add("message", {

@@ -353,4 +353,14 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .figures small{color:#b6b8c3}
 :where(html[data-theme="dark"]) .figures strong{color:#cfd0d9}
 :where(html[data-theme="dark"]) .figures span{color:#a4a8b2}
+:where(html[data-theme="dark"]) .figure{border:1px solid #333641;background:#1e2127}
+:where(html[data-theme="dark"]) .figure small{color:#b6b8c3}
+:where(html[data-theme="dark"]) .figure strong{color:#cfd0d9}
+:where(html[data-theme="dark"]) .billing .notice{background:#13281e;color:#64e2bf}
+:where(html[data-theme="dark"]) .pay-list td small{color:#a4a8b2}
+:where(html[data-theme="dark"]) .form-grid small,:where(html[data-theme="dark"]) .pay-form .hint,:where(html[data-theme="dark"]) .billing .hint{color:#b6b8c3}
+:where(html[data-theme="dark"]) .tag.Refunded,:where(html[data-theme="dark"]) .tag.Cancelled,:where(html[data-theme="dark"]) .tag.Disabled{color:#d58078;background:#251312}
+:where(html[data-theme="dark"]) .coupon-card{border:2px dashed #33333388}
+:where(html[data-theme="dark"]) .coupon-card::before,:where(html[data-theme="dark"]) .coupon-card::after{background:#1e2127}
+:where(html[data-theme="dark"]) .muted-line{color:#a4a8b2}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

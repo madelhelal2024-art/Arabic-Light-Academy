@@ -1122,92 +1122,13 @@ export function CouponsAdmin({
         </button>
       </div>
       {editing !== undefined && (
-        <form
-          className="panel stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const data = Object.fromEntries(new FormData(e.currentTarget));
-            const ok = await send({
-              action: "saveCoupon",
-              id: editing?.id,
-              ...data,
-              end: data.end ? new Date(String(data.end)).toISOString() : "",
-            });
-            if (ok) edit(undefined);
-          }}
-        >
-          <div className="columns">
-            <label>
-              {tx("Code")}
-              <input
-                name="code"
-                required
-                dir="ltr"
-                maxLength={30}
-                defaultValue={editing?.code}
-                style={{ textTransform: "uppercase" }}
-              />
-            </label>
-            <label>
-              {tx("Discount type")}
-              <select name="mode" defaultValue={editing?.mode || "Percent"}>
-                <option value="Percent">{tx("Percentage")}</option>
-                <option value="Amount">{tx("Fixed amount")}</option>
-              </select>
-            </label>
-            <label>
-              {tx("Value")}
-              <input
-                name="amount"
-                type="number"
-                min={0.01}
-                step="0.01"
-                required
-                defaultValue={editing?.amount}
-              />
-            </label>
-            <label>
-              {tx("Currency (fixed amount)")}
-              <select name="currency" defaultValue={editing?.currency || "USD"}>
-                {currencies.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {tx("Ends")} {tx("(optional)")}
-              <input
-                name="end"
-                type="datetime-local"
-                defaultValue={localDate(editing?.end)}
-              />
-            </label>
-            <label>
-              {tx("Usage limit")} {tx("(optional)")}
-              <input
-                name="limit"
-                type="number"
-                min={0}
-                defaultValue={editing?.limit}
-              />
-            </label>
-            <label>
-              {tx("Status")}
-              <select name="status" defaultValue={editing?.status || "Active"}>
-                <option value="Active">{tx("Active")}</option>
-                <option value="Disabled">{tx("Disabled")}</option>
-              </select>
-            </label>
-          </div>
-          <div className="row">
-            <button className="primary" disabled={busy}>
-              {tx("Save")}
-            </button>
-            <button type="button" onClick={() => edit(undefined)}>
-              {tx("Cancel")}
-            </button>
-          </div>
-        </form>
+        <CouponForm
+          key={editing?.id || "new"}
+          editing={editing}
+          busy={busy}
+          send={send}
+          close={() => edit(undefined)}
+        />
       )}
       <div className="panel scroll">
         {coupons.length ? (
@@ -1232,6 +1153,13 @@ export function CouponsAdmin({
                     {c.mode === "Percent"
                       ? c.amount + "%"
                       : money(c.amount || 0, c.currency)}
+                    {(c.cap || c.min) && (
+                      <small className="muted-line">
+                        {c.cap ? tx("Maximum discount") + " " + money(c.cap, c.currency || "USD") : ""}
+                        {c.cap && c.min ? " · " : ""}
+                        {c.min ? tx("Minimum purchase") + " " + money(c.min, c.currency || "USD") : ""}
+                      </small>
+                    )}
                   </td>
                   <td>
                     {couponUses(state as any, c.id)}
@@ -1263,6 +1191,166 @@ export function CouponsAdmin({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// A coupon: its code (typed or generated), what it takes off and when it
+// works, with a live preview of how learners see it.
+function CouponForm({
+  editing,
+  busy,
+  send,
+  close,
+}: {
+  editing: Row | null;
+  busy: boolean;
+  send: (data: any) => Promise<boolean | unknown>;
+  close: () => void;
+}) {
+  const [f, set] = useState({
+    code: editing?.code || "",
+    body: editing?.body || "",
+    mode: editing?.mode || "Percent",
+    amount: editing?.amount != null ? String(editing.amount) : "",
+    cap: editing?.cap != null ? String(editing.cap) : "",
+    min: editing?.min != null ? String(editing.min) : "",
+    currency: editing?.currency || "USD",
+    start: localDate(editing?.start),
+    end: localDate(editing?.end),
+    limit: editing?.limit != null ? String(editing.limit) : "",
+    status: editing?.status || "Active",
+  });
+  const up = (k: keyof typeof f) => (e: { target: { value: string } }) =>
+    set({ ...f, [k]: k === "code" ? e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") : e.target.value });
+  const generate = () => {
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    set({ ...f, code: "ALA-" + Array.from(bytes, (b) => abc[b % abc.length]).join("") });
+  };
+  const value = Number(f.amount) || 0;
+  const off = f.mode === "Percent" ? value + "%" : value + " " + f.currency;
+  return (
+    <div className="coupon-editor">
+      <form
+        className="panel stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const ok = await send({
+            action: "saveCoupon",
+            id: editing?.id,
+            ...f,
+            start: f.start ? new Date(f.start).toISOString() : "",
+            end: f.end ? new Date(f.end).toISOString() : "",
+          });
+          if (ok) close();
+        }}
+      >
+        <h2>
+          <Ticket /> {tx("Coupon details")}
+        </h2>
+        <div className="row coupon-code">
+          <label className="grow">
+            {tx("Coupon code")} *
+            <input
+              required
+              dir="ltr"
+              minLength={3}
+              maxLength={30}
+              value={f.code}
+              onChange={up("code")}
+              placeholder="SUMMER2026"
+            />
+          </label>
+          <button type="button" className="dark" onClick={generate}>
+            {tx("Generate a code")}
+          </button>
+        </div>
+        <label>
+          {tx("Description")}
+          <textarea dir="auto" maxLength={300} rows={2} value={f.body} onChange={up("body")} placeholder={tx("What the coupon is for…")} />
+        </label>
+        <div className="columns three">
+          <label>
+            {tx("Discount type")} *
+            <select value={f.mode} onChange={up("mode")}>
+              <option value="Percent">{tx("Percentage (%)")}</option>
+              <option value="Amount">{tx("Fixed amount")}</option>
+            </select>
+          </label>
+          <label>
+            {tx("Discount value")} *
+            <input type="number" required min={0.01} max={f.mode === "Percent" ? 100 : 100000} step="0.01" value={f.amount} onChange={up("amount")} />
+          </label>
+          <label>
+            {tx("Maximum discount")}
+            <input type="number" min={0} step="0.01" disabled={f.mode !== "Percent"} value={f.cap} onChange={up("cap")} />
+            <small>{tx("Percentage only")}</small>
+          </label>
+          <label>
+            {tx("Minimum purchase")}
+            <input type="number" min={0} step="0.01" value={f.min} onChange={up("min")} />
+          </label>
+          <label>
+            {tx("Currency")}
+            <select value={f.currency} onChange={up("currency")}>
+              {currencies.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {tx("Usage limit")}
+            <input type="number" min={0} value={f.limit} onChange={up("limit")} placeholder={tx("Unlimited")} />
+          </label>
+          <label>
+            {tx("Valid from")}
+            <input type="datetime-local" value={f.start} onChange={up("start")} />
+          </label>
+          <label>
+            {tx("Valid until")}
+            <input type="datetime-local" value={f.end} onChange={up("end")} />
+          </label>
+          <label>
+            {tx("Status")}
+            <select value={f.status} onChange={up("status")}>
+              <option value="Active">{tx("Active")}</option>
+              <option value="Disabled">{tx("Disabled")}</option>
+            </select>
+          </label>
+        </div>
+        <p className="hint">{tx("Coupons apply in the store: books, packages, recorded courses and live-class plans bought online.")}</p>
+        <div className="row">
+          <button className="primary" disabled={busy}>
+            {tx("Save coupon")}
+          </button>
+          <button type="button" onClick={close}>
+            {tx("Cancel")}
+          </button>
+        </div>
+      </form>
+      <aside className="panel coupon-preview">
+        <h3>{tx("Coupon preview")}</h3>
+        <div className={"coupon-card" + (f.status === "Disabled" ? " off" : "")}>
+          <small>{tx("Discount code")}</small>
+          <strong dir="ltr">{f.code || "COUPON"}</strong>
+          <b dir="ltr">{off}</b>
+          <small>{tx("off")}</small>
+          {(f.end || f.min) && (
+            <span>
+              {f.end ? tx("Until") + " " + new Date(f.end).toLocaleDateString() : ""}
+              {f.end && f.min ? " · " : ""}
+              {f.min ? tx("Min.") + " " + f.min + " " + f.currency : ""}
+            </span>
+          )}
+        </div>
+        <p className="hint">{tx("Learners see the coupon like this when they apply it.")}</p>
+        {f.code && (
+          <button type="button" onClick={() => navigator.clipboard?.writeText(f.code)}>
+            {tx("Copy code")}
+          </button>
+        )}
+      </aside>
     </div>
   );
 }

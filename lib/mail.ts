@@ -271,3 +271,34 @@ export function payslipMail(
     attachments: [{ filename: `pay-statement-${month}.pdf`, content: pdf }],
   };
 }
+
+// A payment receipt, with the PDF attached, to the learner or a parent.
+export function receiptMail(
+  to: string,
+  name: string,
+  learner: string,
+  r: { receipt?: string; title: string; amount?: number; currency?: string },
+  pdf: string,
+  url: string,
+): Mail {
+  const amount = `${r.amount ?? 0} ${r.currency || "USD"}`;
+  const ar = [
+      `مرحبًا ${esc(name)}،`,
+      `مرفق إيصال الدفع رقم <bdi dir="ltr">${esc(r.receipt)}</bdi> للطالب ${esc(learner)}.`,
+      `البيان: ${esc(r.title)} · المبلغ: <bdi dir="ltr">${esc(amount)}</bdi>`,
+      "شكرًا لثقتكم في أكاديمية نور العربية.",
+    ],
+    en = [
+      `Hello ${esc(name)},`,
+      `Attached is receipt ${esc(r.receipt)} for ${esc(learner)}.`,
+      `Paid for: ${esc(r.title)} · Amount: ${esc(amount)}`,
+      "Thank you for learning with Arabic Light Academy.",
+    ];
+  return {
+    to,
+    subject: `إيصال الدفع ${r.receipt} · Payment receipt ${r.receipt}`,
+    html: layout(ar, en, { url, ar: "فتح المنصة", en: "Open the platform" }),
+    text: plain(ar, en, url),
+    attachments: [{ filename: `receipt-${r.receipt}.pdf`, content: pdf }],
+  };
+}

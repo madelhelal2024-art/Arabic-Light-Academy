@@ -62,6 +62,14 @@ export type Row = {
   // classes counted and the hourly rate used.
   month?: string;
   classes?: PayClass[];
+  // A payment's receipt number (given when confirmed) and the transfer or
+  // transaction reference the learner gave.
+  receipt?: string;
+  reference?: string;
+  // A coupon's limits: the most a percentage takes off, the least a cart
+  // must cost.
+  cap?: number;
+  min?: number;
   // Profile details (row kind "profile", ref = the user).
   phone?: string;
   city?: string;
@@ -563,6 +571,16 @@ export type PayClass = {
   present: number;
 };
 export const PAY_CURRENCY = "EGP";
+export const PAYMENT_METHODS = [
+  "Cash",
+  "Bank transfer",
+  "InstaPay",
+  "Vodafone Cash",
+  "PayPal",
+  "Card",
+  "XPay",
+  "Other",
+] as const;
 // The academy's months follow Cairo time.
 export function cairoMonth(iso: string | number) {
   return new Date(iso)
@@ -2755,6 +2773,92 @@ export function operate(s: State, u: User, p: any) {
     else add("bank", fields.title, fields.status, { ...fields, bankItems });
     return;
   }
+  // Payments recorded by the administration: what was paid for (program,
+  // level, plan, hours and period), how, and the receipt. Confirming one
+  // gives it the next receipt number and opens the learner's class hours.
+  const confirmPayment = (r: Row) => {
+    const year = new Date().getFullYear();
+    const used = s.rows.filter(
+      (x) => x.kind === "payment" && x.receipt?.startsWith("ALA-" + year + "-"),
+    ).length;
+    r.receipt = "ALA-" + year + "-" + String(used + 1).padStart(5, "0");
+    r.paidAt ||= new Date().toISOString();
+    if (r.hours && r.end) {
+      const sub = add("subscription", r.title, "Active", {
+        student: r.student,
+        hours: r.hours,
+        start: r.start,
+        end: r.end,
+        mode: "Classes",
+        program: r.program,
+        level: r.level,
+        ref: r.id,
+        body: "Receipt " + r.receipt,
+      });
+      r.ref = sub.id;
+    }
+    notify(r.student!, "Payment confirmed · " + r.receipt, r.title);
+  };
+  if (p.action === "recordPayment") {
+    check(admin);
+    const learner = account(p.student, "student");
+    const hours = num(p.hours ?? 0, 500);
+    const start = p.start ? date(p.start) : new Date().toISOString();
+    const months = Math.max(1, Math.min(24, Math.round(Number(p.months) || 1)));
+    const end = new Date(Date.parse(start) + months * 30 * 864e5).toISOString();
+    const program = p.program ? choice(p.program, programs) : undefined;
+    const level = str(p.level, 60);
+    const plan = str(p.plan, 60);
+    const label = [
+      program,
+      level,
+      plan,
+      hours ? hours + " h" : "",
+    ].filter(Boolean).join(" · ");
+    const r = add("payment", str(p.title, 160) || label || "Payment", "Pending", {
+      student: learner.id,
+      amount: num(p.amount, 999999, 0.01),
+      currency: choice(p.currency || "USD", currencies),
+      program,
+      level,
+      mode: plan,
+      hours: hours || undefined,
+      start,
+      end: hours ? end : undefined,
+      method: choice(p.method || "Cash", PAYMENT_METHODS as unknown as string[]),
+      reference: str(p.reference, 80),
+      paidAt: p.paidAt ? date(p.paidAt) : undefined,
+      body: str(p.body, 1000),
+    });
+    if (p.status === "Confirmed") {
+      r.status = "Confirmed";
+      confirmPayment(r);
+    }
+    return;
+  }
+  if (p.action === "paymentStatus") {
+    check(admin);
+    const r = find(p.id, "payment");
+    const next = choice(p.status, ["Confirmed", "Refunded", "Cancelled"]);
+    // A payment confirmed before receipts existed can be given one.
+    if (r.status === "Confirmed" && next === "Confirmed" && !r.receipt) {
+      confirmPayment(r);
+      return;
+    }
+    check(
+      (r.status === "Pending" && ["Confirmed", "Cancelled"].includes(next)) ||
+        (r.status === "Confirmed" && next === "Refunded"),
+      "This change is not allowed for the payment's status",
+      400,
+    );
+    patch(r, { status: next });
+    if (next === "Confirmed") confirmPayment(r);
+    if (next === "Refunded") {
+      const sub = s.rows.find((x) => x.kind === "subscription" && x.id === r.ref);
+      if (sub && sub.status === "Active") patch(sub, { status: "Cancelled" });
+    }
+    return;
+  }
   // Teacher pay: the hourly rate, then a statement per month that the
   // administrator prepares from the classes given, approves and sends.
   if (p.action === "payRate") {
@@ -2914,7 +3018,6 @@ export function operate(s: State, u: User, p: any) {
       subscription: ["Active", "Cancelled"],
       ticket: ["New", "In progress", "Resolved"],
       order: ["Approved", "Rejected", "Revoked"],
-      payment: ["Pending", "Confirmed", "Refunded"],
     };
     check(r.mode !== "Schedule request");
     const status = choice(p.status, choices[r.kind] || []);
