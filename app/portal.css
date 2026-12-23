@@ -5031,3 +5031,9 @@ table.attempts td {
 .tone-pick .tone.on { box-shadow: 0 0 0 3px #1c2533; }
 .done-note { color: #1f7a3d; font-weight: 700; }
 @media (max-width: 900px) { .sitebar-item { grid-template-columns: 34px minmax(0, 1fr); } .sitebar-item label, .sitebar-item .row { grid-column: 2; } }
+
+/* While a dashboard page's code loads (it keeps room, so nothing jumps). */
+.page-loading { min-height: 320px; display: grid; place-items: center; }
+.page-loading .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: page-spin .8s linear infinite; }
+@keyframes page-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .page-loading .spinner { animation-duration: 2.4s; } }

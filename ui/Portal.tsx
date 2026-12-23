@@ -50,39 +50,9 @@ import {
   type Role,
 } from "../lib/domain";
 import { api } from "./api";
-import CourseBuilder, { Outline, HtmlLesson } from "./CourseBuilder";
-import CourseGallery from "./CourseGallery";
-import { CourseDetails, LessonsManager, UnitsManager } from "./CourseAdmin";
-import {
-  AttemptsManager,
-  ProctoringManager,
-  QuizView,
-  QuizzesManager,
-  useRows,
-  type QuizPage,
-  LevelResults,
-} from "./QuizAdmin";
-import QuestionBank from "./QuestionBank";
-import { MyCourses, CoursePlayer } from "./Learn";
-import { SiteBar } from "./SiteBar";
-import { BooksAdmin, CouponsAdmin } from "./StoreAdmin";
-import { OffersManager } from "./OfferAdmin";
-import { Discussions, Reviews, Faq } from "./Community";
-import { TeamManager, Earnings, Payouts, Affiliates } from "./Finance";
-import { Profile } from "./Profile";
-import { Help } from "./Help";
-import { LiveSessions, Recordings } from "./Sessions";
-import { LiveCourses } from "./LiveCourses";
-import { FileStorage } from "./Storage";
-import {
-  TeacherClasses,
-  StudentClasses,
-  TeacherMonitor,
-  SessionRoster,
-  EARLY,
-} from "./Classes";
-import Builder from "./Builder";
-import Board from "./Board";
+import dynamic from "next/dynamic";
+import { useRows, EARLY } from "./shared";
+import type { QuizPage } from "./QuizAdmin";
 import Member from "./Member";
 import {
   QuizAuthor,
@@ -102,8 +72,55 @@ import {
   tx,
   type Lang,
 } from "./i18n";
-import Calendar from "./Calendar";
-import Permissions from "./Permissions";
+
+// Each page of the dashboard loads its code when it is first opened, so the
+// dashboard itself starts fast (less JavaScript to run before it responds).
+const Loading = () => (
+  <div className="panel page-loading" role="status" aria-live="polite">
+    <span className="spinner" aria-hidden="true" />
+  </div>
+);
+const later = <T,>(load: () => Promise<T>) => dynamic(load as any, { loading: Loading, ssr: false }) as T;
+const CourseBuilder = later(() => import("./CourseBuilder").then((m) => m.default));
+const Outline = later(() => import("./CourseBuilder").then((m) => m.Outline));
+const HtmlLesson = later(() => import("./CourseBuilder").then((m) => m.HtmlLesson));
+const CourseGallery = later(() => import("./CourseGallery").then((m) => m.default));
+const CourseDetails = later(() => import("./CourseAdmin").then((m) => m.CourseDetails));
+const LessonsManager = later(() => import("./CourseAdmin").then((m) => m.LessonsManager));
+const UnitsManager = later(() => import("./CourseAdmin").then((m) => m.UnitsManager));
+const AttemptsManager = later(() => import("./QuizAdmin").then((m) => m.AttemptsManager));
+const ProctoringManager = later(() => import("./QuizAdmin").then((m) => m.ProctoringManager));
+const QuizView = later(() => import("./QuizAdmin").then((m) => m.QuizView));
+const QuizzesManager = later(() => import("./QuizAdmin").then((m) => m.QuizzesManager));
+const LevelResults = later(() => import("./QuizAdmin").then((m) => m.LevelResults));
+const QuestionBank = later(() => import("./QuestionBank").then((m) => m.default));
+const MyCourses = later(() => import("./Learn").then((m) => m.MyCourses));
+const CoursePlayer = later(() => import("./Learn").then((m) => m.CoursePlayer));
+const SiteBar = later(() => import("./SiteBar").then((m) => m.SiteBar));
+const BooksAdmin = later(() => import("./StoreAdmin").then((m) => m.BooksAdmin));
+const CouponsAdmin = later(() => import("./StoreAdmin").then((m) => m.CouponsAdmin));
+const OffersManager = later(() => import("./OfferAdmin").then((m) => m.OffersManager));
+const Discussions = later(() => import("./Community").then((m) => m.Discussions));
+const Reviews = later(() => import("./Community").then((m) => m.Reviews));
+const Faq = later(() => import("./Community").then((m) => m.Faq));
+const TeamManager = later(() => import("./Finance").then((m) => m.TeamManager));
+const Earnings = later(() => import("./Finance").then((m) => m.Earnings));
+const Payouts = later(() => import("./Finance").then((m) => m.Payouts));
+const Affiliates = later(() => import("./Finance").then((m) => m.Affiliates));
+const Profile = later(() => import("./Profile").then((m) => m.Profile));
+const Help = later(() => import("./Help").then((m) => m.Help));
+const LiveSessions = later(() => import("./Sessions").then((m) => m.LiveSessions));
+const Recordings = later(() => import("./Sessions").then((m) => m.Recordings));
+const LiveCourses = later(() => import("./LiveCourses").then((m) => m.LiveCourses));
+const FileStorage = later(() => import("./Storage").then((m) => m.FileStorage));
+const TeacherClasses = later(() => import("./Classes").then((m) => m.TeacherClasses));
+const StudentClasses = later(() => import("./Classes").then((m) => m.StudentClasses));
+const TeacherMonitor = later(() => import("./Classes").then((m) => m.TeacherMonitor));
+const SessionRoster = later(() => import("./Classes").then((m) => m.SessionRoster));
+const Builder = later(() => import("./Builder").then((m) => m.default));
+const Board = later(() => import("./Board").then((m) => m.default));
+const Calendar = later(() => import("./Calendar").then((m) => m.default));
+const Permissions = later(() => import("./Permissions").then((m) => m.default));
 type Data = {
   rows: Row[];
   users: Omit<User, "epoch">[];

@@ -70,31 +70,7 @@ export function outcome(a: Row, quiz?: Row) {
 }
 // Attempts for administrators are loaded on demand; staff of a course have
 // them in their own data already.
-export function useRows(
-  kind: string,
-  rows: Row[],
-  admin: boolean,
-  active = true,
-) {
-  const [loaded, keep] = useState<Row[] | null>(null);
-  const [version, bump] = useState(0);
-  const stamp = rows.length;
-  useEffect(() => {
-    if (!admin || !active) return;
-    let live = true;
-    api({ action: "list", kind, export: true, limit: 5000 })
-      .then((d) => live && keep(d.rows))
-      .catch(() => live && keep([]));
-    return () => {
-      live = false;
-    };
-  }, [admin, active, kind, stamp, version]);
-  return {
-    rows: admin ? loaded || [] : rows.filter((r) => r.kind === kind),
-    loading: admin && loaded == null,
-    reload: () => bump((v) => v + 1),
-  };
-}
+export { useRows } from "./shared";
 function Kpi({
   label,
   value,

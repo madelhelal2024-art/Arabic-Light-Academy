@@ -23,7 +23,8 @@ import type { Row } from "../lib/domain";
 
 type Person = { id: string; name: string; role: string; enabled?: boolean };
 // The join link opens this long before a class starts.
-export const EARLY = 15 * 60000;
+import { EARLY } from "./shared";
+export { EARLY };
 
 const zoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 function when(v: string, zone?: string) {
