@@ -1100,14 +1100,17 @@ function useStackedTables() {
 export default function Portal({
   initial,
   preview = true,
+  lang: startLang = "en",
 }: {
   initial: Data;
   preview?: boolean;
+  // The language the server chose from cookies (see app/lms/[role]/page.tsx).
+  lang?: Lang;
 }) {
   useStackedTables();
   useDateFields();
   const [building, build] = useState<Row | null | undefined>();
-  const [lang, speak] = useState<Lang>("en");
+  const [lang, speak] = useState<Lang>(startLang);
   // Light or dark, as set on <html> by the theme script (lib/theme.ts).
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.getAttribute("data-theme") === "dark"), []);
@@ -1123,7 +1126,11 @@ export default function Portal({
           (!site &&
             (navigator.language.startsWith("ar") ||
               ["admin", "teacher"].includes(initial.me.role)))));
-    if (ar) speak("ar");
+    // Browsers that kept a choice only in storage: follow it, and keep it
+    // in a cookie so the next visit opens in it straight away.
+    if ((ar ? "ar" : "en") !== startLang) speak(ar ? "ar" : "en");
+    if (chosen === "ar" || chosen === "en") document.cookie = "ala-lang=" + chosen + "; path=/; max-age=31536000; samesite=lax";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   setActiveLang(lang);
   const tr = (text: string) => translate(lang, text);
@@ -2496,6 +2503,7 @@ export default function Portal({
                 onClick={() => {
                   const next = lang === "ar" ? "en" : "ar";
                   localStorage.setItem(storageKey, next);
+                  document.cookie = "ala-lang=" + next + "; path=/; max-age=31536000; samesite=lax";
                   speak(next);
                 }}
               >

@@ -5,6 +5,7 @@
   // The platform opens in the language last used on the website.
   try {
     localStorage.setItem("ala-site-lang", ar ? "ar" : "en");
+    document.cookie = "ala-site-lang=" + (ar ? "ar" : "en") + "; path=/; max-age=31536000; samesite=lax";
   } catch {}
   const menu = $("#menu"),
     nav = $("#nav");

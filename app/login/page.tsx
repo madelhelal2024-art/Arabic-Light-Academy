@@ -35,6 +35,18 @@ export default function Login() {
                 action: "login",
                 ...Object.fromEntries(new FormData(e.currentTarget)),
               });
+              // A language kept only in this browser's storage goes into a
+              // cookie, so the dashboard opens in it from its first frame.
+              try {
+                for (const [store, cookie] of [
+                  ["ala-lms-lang", "ala-lang"],
+                  ["ala-site-lang", "ala-site-lang"],
+                ]) {
+                  const v = localStorage.getItem(store);
+                  if (v === "ar" || v === "en")
+                    document.cookie = cookie + "=" + v + "; path=/; max-age=31536000; samesite=lax";
+                }
+              } catch {}
               // Return to the store cart when sign-in started there; only
               // store paths on this site are accepted.
               const next = new URLSearchParams(location.search).get("next");
