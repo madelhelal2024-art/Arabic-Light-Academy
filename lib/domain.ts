@@ -515,6 +515,53 @@ export const pagedKinds = [
   "assignment",
   "attendance",
 ];
+// The lesson board's recitation error types (PRD Q3).
+export const RECITE_ERRORS = ["Memorization", "Vowels", "Tajweed", "Articulation", "Stopping"] as const;
+// Learners a teacher may open the lesson board for: those enrolled in the
+// teacher's published courses (as main or co-teacher). Admins: all learners.
+export function boardLearners(s: State, u: User): User[] {
+  if (u.role === "admin") return s.users.filter((x) => x.role === "student" && x.enabled);
+  if (u.role !== "teacher") return [];
+  const courses = new Set(
+    s.rows
+      .filter(
+        (r) =>
+          r.kind === "course" &&
+          r.status === "Published" &&
+          (r.teacher === u.id || !!r.team?.includes(u.id)),
+      )
+      .map((r) => r.id),
+  );
+  const ids = new Set(
+    s.rows
+      .filter((r) => r.kind === "enrollment" && r.status === "Active" && courses.has(r.course!))
+      .map((r) => r.student!),
+  );
+  return s.users.filter((x) => ids.has(x.id) && x.role === "student" && x.enabled);
+}
+export function boardTeaches(s: State, u: User, student: string) {
+  return boardLearners(s, u).some((x) => x.id === student);
+}
+// What the board shows for one learner: the teacher's recorded errors and
+// the last place. The teacher sees only their own records (admins: all).
+export function boardRecord(s: State, u: User, student: string) {
+  check(u.role === "admin" || u.role === "teacher", "Access denied", 403);
+  const learners = boardLearners(s, u).map((x) => ({ id: x.id, name: x.name }));
+  if (!student) return { learners, errors: [], place: null };
+  check(boardTeaches(s, u, student), "Access denied", 403);
+  const mine = (r: Row) => r.student === student && (u.role === "admin" || r.author === u.id);
+  const errors = s.rows
+    .filter((r) => r.kind === "recitation" && mine(r))
+    .map((r) => ({ id: r.id, ref: r.ref!, type: r.title, page: r.position, note: r.body || "", at: r.created }));
+  const place = s.rows
+    .filter((r) => r.kind === "reciteplace" && mine(r))
+    .sort((a, b) => b.updated.localeCompare(a.updated))[0];
+  return {
+    learners,
+    errors,
+    place: place ? { ref: place.ref!, page: place.position, at: place.updated } : null,
+  };
+}
 // Published courses a learner is not in, as the public catalogue shows them
 // (no lessons or content), so they can browse and join inside the portal.
 export function catalog(s: State, u: User): Row[] {
@@ -740,6 +787,10 @@ export function view(s: State, u: User) {
       // for those who may read them); reading marks are each reader's own.
       if (r.kind === "readlesson") return r.status !== "Draft";
       if (r.kind === "readmark") return r.student === u.id;
+      // Lesson board: errors and the last place are seen by the teacher who
+      // recorded them and by the learner (and, through view, admins).
+      if (r.kind === "recitation" || r.kind === "reciteplace")
+        return r.author === u.id || r.student === u.id;
       if (!courses.includes(r.course!)) return false;
       if (r.kind === "quiz-key") return teacher;
       if (r.kind === "discussion") return true;
@@ -2406,6 +2457,53 @@ export function operate(s: State, u: User, p: any) {
     const row = s.rows.find((r) => r.kind === "setting" && r.title === "Placement owner");
     if (row) patch(row, { ref: id || undefined });
     else add("setting", "Placement owner", "Active", { ref: id || undefined });
+    return;
+  }
+  // One last place per teacher and learner, updated in place.
+  const placeAt = (student: string, ref: string, page: number) => {
+    const changes = { ref, position: page >= 1 && page <= 604 ? page : undefined };
+    const row = s.rows.find(
+      (r) => r.kind === "reciteplace" && r.author === u.id && r.student === student,
+    );
+    if (row) patch(row, changes);
+    else add("reciteplace", "Last place", "Active", { student, teacher: u.id, ...changes });
+  };
+  if (p.action === "recite") {
+    // A recitation error on one word of a verse, for one learner.
+    check(admin || teacher, "Access denied", 403);
+    const learner = account(p.student, "student");
+    check(boardTeaches(s, u, learner.id), "Access denied", 403);
+    const ref = String(p.ref || "");
+    const m = /^(\d{1,3}):(\d{1,3}):(\d{1,3})$/.exec(ref);
+    check(m && +m[1] >= 1 && +m[1] <= 114 && +m[2] >= 1 && +m[3] >= 1, "Invalid word", 400);
+    const category = choice(p.category, RECITE_ERRORS as unknown as string[]);
+    const page = Math.trunc(Number(p.page));
+    add("recitation", category, "Recorded", {
+      student: learner.id,
+      teacher: u.id,
+      ref,
+      position: page >= 1 && page <= 604 ? page : undefined,
+      body: str(p.body, 300),
+    });
+    // An error on a verse means the learner reached it: that is their place.
+    placeAt(learner.id, m![1] + ":" + m![2], page);
+    return;
+  }
+  if (p.action === "unrecite") {
+    const r = find(p.id, "recitation");
+    check(admin || r.author === u.id, "Access denied", 403);
+    s.rows.splice(s.rows.indexOf(r), 1);
+    return;
+  }
+  if (p.action === "recitePlace") {
+    // Where the learner stopped, to start the next class there.
+    check(admin || teacher, "Access denied", 403);
+    const learner = account(p.student, "student");
+    check(boardTeaches(s, u, learner.id), "Access denied", 403);
+    const ref = String(p.ref || "");
+    const m = /^(\d{1,3}):(\d{1,3})$/.exec(ref);
+    check(m && +m[1] >= 1 && +m[1] <= 114 && +m[2] >= 1, "Invalid verse", 400);
+    placeAt(learner.id, ref, Math.trunc(Number(p.page)));
     return;
   }
   if (p.action === "saveSitebar") {

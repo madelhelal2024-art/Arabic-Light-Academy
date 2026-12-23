@@ -40,6 +40,16 @@ Deno.serve(async req=>{
    if(error)return deny(502)
    return Response.json(data===true,{headers:{'cache-control':'no-store'}})
   }
+  // Lesson board pages (the academy server checks who may read and write).
+  if(action==='boardRead'||action==='boardWrite'){
+   const id=/^[A-Za-z0-9_-]{1,64}$/
+   if(!id.test(payload.owner)||!(payload.student===''||id.test(payload.student)))return deny(400)
+   const {data,error}=action==='boardRead'
+    ?await db.rpc('academy_board_read',{board_owner:payload.owner,board_student:payload.student})
+    :await db.rpc('academy_board_write',{board_owner:payload.owner,board_student:payload.student,pages:payload.pages})
+   if(error)return deny(502)
+   return Response.json(data,{headers:{'cache-control':'no-store'}})
+  }
   if(action==='password'){
    if(!/^[0-9a-f-]{36}$/i.test(payload.id)||typeof payload.password!=='string'||payload.password.length<12)return deny(400)
    const {error}=await db.auth.admin.updateUserById(payload.id,{password:payload.password})

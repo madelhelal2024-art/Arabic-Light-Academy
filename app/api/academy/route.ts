@@ -25,6 +25,7 @@ import {
   storeReceipt,
 } from "../../../lib/mail";
 import { savePage } from "../../../lib/site";
+import { boardRead, boardWrite } from "../../../lib/board-store";
 import { remotePdf } from "../../../lib/embed";
 import {
   check,
@@ -38,6 +39,8 @@ import {
   historyScope,
   compactView,
   listRows,
+  boardRecord,
+  boardTeaches,
 } from "../../../lib/domain";
 import { NextRequest, after } from "next/server";
 export const dynamic = "force-dynamic";
@@ -206,6 +209,25 @@ export async function POST(req: NextRequest) {
       return Response.json(listRows(s, u, p), {
         headers: { "Cache-Control": "private, no-store" },
       });
+    // Lesson board: the learner's record, and the board's pages, which live
+    // in their own table (a teacher's own board, per learner or none).
+    if (p.action === "boardRecord")
+      return Response.json(boardRecord(s, u, str(p.student, 64)), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    if (p.action === "boardLoad" || p.action === "boardSave") {
+      check(u.role === "teacher" || u.role === "admin", "Access denied", 403);
+      const student = str(p.student, 64);
+      check(!student || boardTeaches(s, u, student), "Access denied", 403);
+      if (p.action === "boardLoad")
+        return Response.json(
+          { pages: await boardRead(u.id, student) },
+          { headers: { "Cache-Control": "private, no-store" } },
+        );
+      await limit("board:" + u.id, 240);
+      await boardWrite(u.id, student, p.pages);
+      return Response.json({ ok: true, at: Date.now() });
+    }
     if (p.action === "history")
       return Response.json(
         { rows: await history(historyScope(s, u), p.before) },
@@ -486,6 +508,9 @@ export async function POST(req: NextRequest) {
       }
     }
     for (const send of mails) after(send);
+    // The board needs only the learner's record back, not the whole view.
+    if (["recite", "unrecite", "recitePlace"].includes(p.action))
+      return Response.json(boardRecord(s, u, str(p.student, 64)));
     return Response.json({
       ...compactView(s, u),
       fileId,

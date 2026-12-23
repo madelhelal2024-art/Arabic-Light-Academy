@@ -8,12 +8,14 @@ import { preload } from "react-dom";
 import type { InkTool, Stroke } from "./Ink";
 import { LETTERS, forms, madd, tanween, vowels, type Cell } from "../letters";
 import "../board.css";
+import { api } from "../../ui/api";
+import { useRecite } from "./Recite";
 
 const Ink = dynamic(() => import("./Ink"), { ssr: false });
 
 type Lang = "ar" | "en";
 type Mode = "quran" | "letters" | "blank";
-type Tool = "point" | "highlight" | "hide" | "pen" | "marker" | "text" | "eraser";
+type Tool = "point" | "highlight" | "hide" | "error" | "pen" | "marker" | "text" | "eraser";
 type Background = "plain" | "lines" | "grid";
 // Typed text is HTML over the page (not drawn on the canvas), so Arabic
 // letters join and their vowel marks stay in place at every zoom.
@@ -23,7 +25,20 @@ type Surface = {
   marks: Record<string, "hl" | "hide">;
   notes?: Note[];
   bg?: Background;
+  // When it last changed (ms): the newer copy wins between device and server.
+  t?: number;
 };
+type Learner = { id: string; name: string };
+type RecError = { id: string; ref: string; type: string; page?: number; note: string; at: string };
+type Record_ = { learners: Learner[]; errors: RecError[]; place: { ref: string; page?: number; at: string } | null };
+// Recitation error types (PRD Q3), stored in English, shown in either language.
+const ERRORS: [string, string, string, string][] = [
+  ["Memorization", "حفظ", "Memorization", "#b91c1c"],
+  ["Vowels", "تشكيل", "Vowels", "#6d28d9"],
+  ["Tajweed", "تجويد", "Tajweed", "#047857"],
+  ["Articulation", "مخرج", "Articulation", "#1d4ed8"],
+  ["Stopping", "وقف", "Stopping", "#b45309"],
+];
 const TEXT_SIZES: Record<number, number> = { 3: 24, 5: 34, 9: 50 };
 type Verse = { s: number; a: number; t: string };
 type Sura = { n: number; ayas: number; name: string; tname: string; page: number };
@@ -78,6 +93,28 @@ const words: Record<string, [string, string]> = {
   failed: ["تعذّر تحميل الصفحة. تحقق من الاتصال ثم أعد المحاولة.", "The page could not load. Check the connection and try again."],
   retry: ["إعادة المحاولة", "Try again"],
   saved: ["محفوظ على هذا الجهاز", "Saved on this device"],
+  savedServer: ["محفوظ", "Saved"],
+  savingServer: ["جارٍ الحفظ…", "Saving…"],
+  offline: ["غير متصل · محفوظ على الجهاز وسيُرفع عند عودة الاتصال", "Offline · kept on this device, sent when back online"],
+  student: ["الطالب", "Learner"],
+  noStudent: ["بدون طالب", "No learner"],
+  error: ["تسجيل خطأ", "Mark an error"],
+  pickStudent: ["اختر الطالب أولًا لتسجيل أخطائه.", "Choose the learner first to record errors."],
+  errorsOf: ["أخطاء هذه الكلمة", "Errors on this word"],
+  note: ["ملاحظة (اختياري)", "Note (optional)"],
+  close: ["إغلاق", "Close"],
+  remove: ["حذف", "Remove"],
+  record: ["سجل الطالب", "Learner record"],
+  lastPlace: ["آخر موضع", "Last place"],
+  resume: ["استكمال", "Resume"],
+  today: ["أخطاء اليوم", "Today's errors"],
+  repeated: ["الأخطاء المتكررة", "Repeated errors"],
+  noErrors: ["لا أخطاء مسجلة بعد.", "No errors recorded yet."],
+  total: ["المجموع", "Total"],
+  word: ["الكلمة", "word"],
+  card: ["البطاقة", "Card"],
+  trace: ["التتبع", "Tracing"],
+  traceHint: ["اختر القلم وتتبّع الحرف بالإصبع أو القلم أو الفأرة.", "Pick the pen and trace the letter with a finger, stylus or mouse."],
   noVowel: ["الألف لا تحمل حركة؛ هي حرف مد.", "Alif carries no vowel: it is a long-vowel letter."],
   color: ["اللون", "Colour"],
   panel: ["السور والصفحات", "Surahs and pages"],
@@ -134,38 +171,160 @@ export default function Board({
   const [, tick] = useState(0);
   const sheet = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const key = mode === "quran" ? "q" + page : mode === "letters" ? "l" + letter : "b" + blank;
+  // Letters: the card, or the page for tracing the letter (A2).
+  const [letterView, setLetterView] = useState<"card" | "trace">("card");
+  const key =
+    mode === "quran"
+      ? "q" + page
+      : mode === "letters"
+        ? (letterView === "trace" ? "t" : "l") + letter
+        : "b" + blank;
   const current: Surface = surfaces[key] || { strokes: [], marks: {} };
   const storeKey = STORE + ":" + user;
   // Start the font and the surah list early (deduplicated by React).
   preload("/board/fonts/amiri-quran.woff2", { as: "font", type: "font/woff2", crossOrigin: "" });
   preload("/board/quran/index.json", { as: "fetch", crossOrigin: "" });
 
-  // Restore the last lesson from this device.
+  // The learner the board is for ("" = none). Each learner has their own
+  // board: kept on this device and on the server, the newer copy of each
+  // page winning, so a dropped connection or another device loses nothing.
+  const [student, setStudent] = useState<string | null>(null);
+  const [learners, setLearners] = useState<Learner[]>([]);
+  const [record, setRecord] = useState<Record_ | null>(null);
+  const [sync, setSync] = useState<"local" | "saving" | "saved" | "offline">("local");
+  const dirty = useRef<Set<string>>(new Set());
+  const surfacesRef = useRef(surfaces);
+  surfacesRef.current = surfaces;
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const localKey = (st: string) => storeKey + ":" + (st || "none");
+
+  // Which learner: the last one chosen here, if the teacher still teaches them.
   useEffect(() => {
+    let last = "";
     try {
-      const saved = JSON.parse(localStorage.getItem(storeKey) || "null");
-      if (saved) {
-        setSurfaces(saved.surfaces || {});
-        if (saved.mode) setMode(saved.mode);
-        if (saved.page) setPage(saved.page);
-        if (saved.letter) setLetter(saved.letter);
-        if (saved.blankCount) setBlankCount(saved.blankCount);
-      }
+      last = localStorage.getItem(storeKey + ":last") || "";
     } catch {}
+    api({ action: "boardRecord", student: "" })
+      .then((r: Record_) => {
+        setLearners(r.learners);
+        setStudent(r.learners.some((x) => x.id === last) ? last : "");
+      })
+      .catch(() => setStudent(last));
   }, [storeKey]);
-  // Save as the teacher works (a dropped connection loses nothing here).
+
+  const flush = useCallback(async () => {
+    if (student === null) return;
+    const keys = [...dirty.current];
+    if (!keys.length) return;
+    const sent: Record<string, Surface | undefined> = {};
+    const pages: Record<string, Surface | null> = {};
+    for (const k of keys) {
+      sent[k] = surfacesRef.current[k];
+      pages[k] = sent[k] || null;
+    }
+    setSync("saving");
+    try {
+      await api({ action: "boardSave", student, pages });
+      for (const k of keys) if (surfacesRef.current[k] === sent[k]) dirty.current.delete(k);
+      setSync(dirty.current.size ? "saving" : "saved");
+      if (dirty.current.size) flushTimer.current = setTimeout(flush, 1200);
+    } catch {
+      setSync("offline");
+      flushTimer.current = setTimeout(flush, 15000);
+    }
+  }, [student]);
+  const schedule = () => {
+    clearTimeout(flushTimer.current);
+    flushTimer.current = setTimeout(flush, 1200);
+  };
+
+  // Open a learner's board: this device's copy at once, then the server's.
   useEffect(() => {
+    if (student === null) return;
+    history.current = {};
+    dirty.current = new Set();
+    let saved: any = null;
+    try {
+      saved = JSON.parse(
+        localStorage.getItem(localKey(student)) ||
+          // Boards kept before learners were chosen belong to "no learner".
+          (student === "" ? localStorage.getItem(storeKey) : null) ||
+          "null",
+      );
+      localStorage.setItem(storeKey + ":last", student);
+    } catch {}
+    setSurfaces(saved?.surfaces || {});
+    if (saved?.mode) setMode(saved.mode);
+    if (saved?.page) setPage(saved.page);
+    if (saved?.letter) setLetter(saved.letter);
+    if (saved?.blankCount) setBlankCount(saved.blankCount);
+    let live = true;
+    api({ action: "boardLoad", student })
+      .then(({ pages }: { pages: Record<string, { data: Surface; t: number }> }) => {
+        if (!live) return;
+        setSurfaces((mine) => {
+          const merged = { ...mine };
+          for (const [k, v] of Object.entries(pages || {}))
+            if (!merged[k] || (merged[k].t || 0) < v.t) merged[k] = { ...v.data, t: v.t };
+          // Pages changed here and not yet on the server go up now.
+          for (const k of Object.keys(merged))
+            if (!pages?.[k] || (merged[k].t || 0) > pages[k].t) dirty.current.add(k);
+          return merged;
+        });
+        setSync("saved");
+        schedule();
+      })
+      .catch(() => live && setSync("offline"));
+    if (student)
+      api({ action: "boardRecord", student })
+        .then((r: Record_) => live && setRecord(r))
+        .catch(() => {});
+    else setRecord(null);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [student]);
+  // This device's copy, written as the teacher works.
+  useEffect(() => {
+    if (student === null) return;
     const id = setTimeout(() => {
       try {
         localStorage.setItem(
-          storeKey,
+          localKey(student),
           JSON.stringify({ surfaces, mode, page, letter, blankCount }),
         );
       } catch {}
     }, 500);
     return () => clearTimeout(id);
-  }, [surfaces, mode, page, letter, blankCount, storeKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [surfaces, mode, page, letter, blankCount, student]);
+  useEffect(() => () => clearTimeout(flushTimer.current), []);
+  // Leaving or hiding the page (closing the tab, switching apps on a
+  // tablet): send what is not saved yet, with a request that outlives the
+  // page. Large pages that do not fit stay on this device and go next time.
+  useEffect(() => {
+    const send = () => {
+      if (student === null || !dirty.current.size) return;
+      const pages: Record<string, Surface | null> = {};
+      for (const k of dirty.current) pages[k] = surfacesRef.current[k] || null;
+      const body = JSON.stringify({ action: "boardSave", student, pages });
+      if (body.length > 60000) return;
+      fetch("/api/academy", {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json", "X-Academy": "1" },
+        body,
+      }).catch(() => {});
+    };
+    const hidden = () => document.visibilityState === "hidden" && send();
+    addEventListener("pagehide", send);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      removeEventListener("pagehide", send);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [student]);
 
   useEffect(() => {
     fetch("/board/quran/index.json")
@@ -244,8 +403,10 @@ export default function Board({
       h.past.push(before);
       if (h.past.length > 100) h.past.shift();
       h.future = [];
-      return { ...all, [key]: next(before) };
+      return { ...all, [key]: { ...next(before), t: Date.now() } };
     });
+    dirty.current.add(key);
+    schedule();
     tick((n) => n + 1);
   };
   const step = (dir: "undo" | "redo") => {
@@ -257,8 +418,10 @@ export default function Board({
     if (!target) return;
     setSurfaces((all) => {
       to.push(all[key] || { strokes: [], marks: {} });
-      return { ...all, [key]: target };
+      return { ...all, [key]: { ...target, t: Date.now() } };
     });
+    dirty.current.add(key);
+    schedule();
     tick((n) => n + 1);
   };
   const h = history.current[key];
@@ -270,8 +433,8 @@ export default function Board({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         step(e.shiftKey ? "redo" : "undo");
-      } else if (mode === "quran" && e.key === "ArrowLeft") setPage((p) => Math.min(604, p + 1));
-      else if (mode === "quran" && e.key === "ArrowRight") setPage((p) => Math.max(1, p - 1));
+      } else if (mode === "quran" && e.key === "ArrowLeft") turn((p) => Math.min(604, p + 1));
+      else if (mode === "quran" && e.key === "ArrowRight") turn((p) => Math.max(1, p - 1));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -319,6 +482,85 @@ export default function Board({
       setSaving(false);
     }
   };
+  // Page turns the teacher makes (not the recitation's) move the learner's
+  // last place.
+  const userNav = useRef(false);
+  const turn = (to: number | ((p: number) => number)) => {
+    userNav.current = true;
+    setPage(to);
+  };
+  useEffect(() => {
+    userNav.current = false;
+  }, [student]);
+  useEffect(() => {
+    if (!student || mode !== "quran" || !verses?.length || !userNav.current) return;
+    const first = verses[0];
+    const ref = first.s + ":" + first.a;
+    if (record?.place?.ref === ref) return;
+    // Saved a moment after the page settles; switching to letters or the
+    // blank board meanwhile does not cancel it (only another page turn does).
+    const id = setTimeout(() => {
+      api({ action: "recitePlace", student, ref, page })
+        .then((r: Record_) => setRecord(r))
+        .catch(() => {});
+    }, 1500);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verses, student]);
+
+  // Recitation errors (Q3): tap a word with the error tool, choose the type.
+  const [errMenu, setErrMenu] = useState<{ k: string; x: number; y: number; word: string } | null>(null);
+  const [errNote, setErrNote] = useState("");
+  const [errBusy, setErrBusy] = useState(false);
+  const errorsByRef = useMemo(() => {
+    const m: Record<string, RecError[]> = {};
+    for (const e of record?.errors || []) (m[e.ref] ||= []).push(e);
+    return m;
+  }, [record]);
+  const openError = (k: string, el?: HTMLElement) => {
+    if (!student) {
+      setNotice(t("pickStudent"));
+      return;
+    }
+    const r = el?.getBoundingClientRect();
+    setErrNote("");
+    setErrMenu({ k, x: r ? r.left + r.width / 2 : 200, y: r ? r.bottom + 8 : 200, word: el?.textContent || "" });
+  };
+  const saveError = async (type: string) => {
+    if (!errMenu || !student) return;
+    setErrBusy(true);
+    try {
+      setRecord(await api({ action: "recite", student, ref: errMenu.k, category: type, page, body: errNote }));
+      setErrMenu(null);
+    } catch (e: any) {
+      setNotice(e?.message || t("offline"));
+    } finally {
+      setErrBusy(false);
+    }
+  };
+  const removeError = async (id: string) => {
+    setErrBusy(true);
+    try {
+      setRecord(await api({ action: "unrecite", id, student }));
+    } catch (e: any) {
+      setNotice(e?.message || t("offline"));
+    } finally {
+      setErrBusy(false);
+    }
+  };
+  const errorLabel = (type: string) => {
+    const e = ERRORS.find((x) => x[0] === type);
+    return e ? (lang === "ar" ? e[1] : e[2]) : type;
+  };
+  const errorColor = (type: string) => ERRORS.find((x) => x[0] === type)?.[3] || "#dc2626";
+  const refLabel = (ref: string) => {
+    const [ss, aa, ww] = ref.split(":").map(Number);
+    const sr = suras.find((x) => x.n === ss);
+    const name = sr ? (lang === "ar" ? sr.name : sr.tname) : ss;
+    return lang === "ar"
+      ? name + " " + digits(aa) + (ww ? " · " + t("word") + " " + digits(ww) : "")
+      : name + " " + aa + (ww ? " · " + t("word") + " " + ww : "");
+  };
   const pageOf = (s: number, a: number) => {
     let p = 1;
     starts.forEach(([ss, aa], i) => {
@@ -327,6 +569,7 @@ export default function Board({
     return p;
   };
   const goTo = (s: number, a: number) => {
+    userNav.current = true;
     setMode("quran");
     setPage(pageOf(s, a));
     setFlash(s + ":" + a);
@@ -335,7 +578,8 @@ export default function Board({
   const sura = suras.find((x) => x.n === (verses?.[0]?.s || 1));
   const [pickSura, setPickSura] = useState(1);
 
-  const markWord = (k: string) => {
+  const markWord = (k: string, el?: HTMLElement) => {
+    if (tool === "error") return openError(k, el);
     if (tool !== "highlight" && tool !== "hide") return;
     const kind = tool === "highlight" ? "hl" : "hide";
     change((s) => {
@@ -380,9 +624,21 @@ export default function Board({
     });
   }, [verses]);
 
+  // Recitation (Q5): the surah chosen in the panel if it is on this page,
+  // else the page's first surah; the page follows the verse playing.
+  const reciteSurah = verses?.some((v) => v.s === pickSura) ? pickSura : verses?.[0]?.s || pickSura;
+  const recite = useRecite({
+    lang,
+    suras,
+    surah: reciteSurah,
+    pageVerses: verses,
+    onVerse: (ref, ss, aa) => {
+      if (ref && ss && aa && starts.length) setPage(pageOf(ss, aa));
+    },
+  });
   // With the highlight or hide tool, words and verse numbers are buttons:
   // reachable with Tab, pressed with Enter or Space.
-  const marking = tool === "highlight" || tool === "hide";
+  const marking = tool === "highlight" || tool === "hide" || tool === "error";
   const pressable = (run: () => void, pressed?: boolean) =>
     marking
       ? {
@@ -499,6 +755,7 @@ export default function Board({
           {toolButton("point", "☝")}
           {toolButton("highlight", "▮", mode === "quran")}
           {toolButton("hide", "▭", mode === "quran")}
+          {toolButton("error", "✗", mode === "quran")}
           {toolButton("pen", "✎")}
           {toolButton("marker", "▬")}
           {toolButton("text", "T")}
@@ -598,6 +855,27 @@ export default function Board({
         )}
         {!presenting && side && (
           <aside className="bd-side" id="bd-side">
+            <label>
+              {t("student")}
+              <select
+                value={student ?? ""}
+                disabled={student === null}
+                onChange={async (e) => {
+                  // Read the choice now: the field shows the current learner
+                  // again until the switch below.
+                  const next = e.target.value;
+                  await flush();
+                  setStudent(next);
+                }}
+              >
+                <option value="">{t("noStudent")}</option>
+                {learners.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             {mode === "quran" && (
               <>
                 <label>
@@ -642,7 +920,7 @@ export default function Board({
                     min={1}
                     max={604}
                     value={page}
-                    onChange={(e) => setPage(Math.min(604, Math.max(1, +e.target.value || 1)))}
+                    onChange={(e) => turn(Math.min(604, Math.max(1, +e.target.value || 1)))}
                   />
                 </label>
                 <div className="bd-row">
@@ -658,6 +936,96 @@ export default function Board({
                   </button>
                 </div>
               </>
+            )}
+            {mode === "quran" && student && record && (
+              <section className="bd-record" aria-label={t("record")}>
+                <h2>{t("record")}</h2>
+                {record.place && (
+                  <div className="bd-row">
+                    <span className="bd-small">
+                      {t("lastPlace")}: {refLabel(record.place.ref)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const [ss, aa] = record.place!.ref.split(":").map(Number);
+                        goTo(ss, aa);
+                        closeOnNarrow();
+                      }}
+                    >
+                      {t("resume")}
+                    </button>
+                  </div>
+                )}
+                {(() => {
+                  const today = new Date().toDateString();
+                  const todays = record.errors.filter((x) => new Date(x.at).toDateString() === today);
+                  const counts: Record<string, number> = {};
+                  for (const e of record.errors) counts[e.ref] = (counts[e.ref] || 0) + 1;
+                  const repeated = Object.entries(counts)
+                    .filter(([, n]) => n > 1)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 5);
+                  return record.errors.length ? (
+                    <>
+                      <p className="bd-small">
+                        {t("today")}: {todays.length} · {t("total")}: {record.errors.length}
+                      </p>
+                      <div className="bd-chips">
+                        {ERRORS.map(([k]) => {
+                          const n = todays.filter((x) => x.type === k).length;
+                          return n ? (
+                            <span key={k} className="bd-chip" style={{ borderColor: errorColor(k) }}>
+                              {errorLabel(k)} {n}
+                            </span>
+                          ) : null;
+                        })}
+                      </div>
+                      {repeated.length > 0 && (
+                        <>
+                          <p className="bd-small">{t("repeated")}</p>
+                          <ul className="bd-list">
+                            {repeated.map(([ref, n]) => (
+                              <li key={ref}>
+                                <button
+                                  type="button"
+                                  className="bd-link"
+                                  onClick={() => {
+                                    const [ss, aa] = ref.split(":").map(Number);
+                                    goTo(ss, aa);
+                                    closeOnNarrow();
+                                  }}
+                                >
+                                  {refLabel(ref)} ×{n}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <p className="bd-small">{t("noErrors")}</p>
+                  );
+                })()}
+              </section>
+            )}
+            {mode === "quran" && recite.panel}
+            {mode === "letters" && (
+              <div className="bd-row" role="radiogroup" aria-label={t("letters")}>
+                {(["card", "trace"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={letterView === v}
+                    className={letterView === v ? "on" : ""}
+                    onClick={() => setLetterView(v)}
+                  >
+                    {t(v)}
+                  </button>
+                ))}
+              </div>
             )}
             {mode === "letters" && (
               <div className="bd-letters" role="listbox" aria-label={t("letters")}>
@@ -684,7 +1052,7 @@ export default function Board({
                 <div className="bd-row" role="radiogroup">
                   {(["plain", "lines", "grid"] as Background[]).map((b) => (
                     <button key={b} type="button" role="radio" aria-checked={bg === b} className={bg === b ? "on" : ""}
-                      onClick={() => setSurfaces((all) => ({ ...all, [key]: { ...current, bg: b } }))}>
+                      onClick={() => change((s) => ({ ...s, bg: b }))}>
                       {t(b)}
                     </button>
                   ))}
@@ -701,7 +1069,9 @@ export default function Board({
                 </div>
               </>
             )}
-            <p className="bd-note">✓ {t("saved")}</p>
+            <p className={"bd-note " + sync} role="status">
+              {sync === "saved" ? "✓ " + t("savedServer") : sync === "saving" ? t("savingServer") : sync === "offline" ? t("offline") : "✓ " + t("saved")}
+            </p>
           </aside>
         )}
 
@@ -716,23 +1086,27 @@ export default function Board({
         >
           {mode === "quran" && (
             <div className="bd-pager" dir="rtl">
-              <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label={t("prev")}>
+              <button type="button" onClick={() => turn((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label={t("prev")}>
                 ›
               </button>
               <span>
                 {sura ? (lang === "ar" ? "سورة " + sura.name : sura.tname) + " · " : ""}
                 {t("page")} {lang === "ar" ? digits(page) : page}
               </span>
-              <button type="button" onClick={() => setPage((p) => Math.min(604, p + 1))} disabled={page >= 604} aria-label={t("next")}>
+              <button type="button" onClick={() => turn((p) => Math.min(604, p + 1))} disabled={page >= 604} aria-label={t("next")}>
                 ‹
               </button>
             </div>
           )}
           {notice && (
             <p className="bd-alert" role="alert">
-              {notice}
+              {notice}{" "}
+              <button type="button" className="bd-link" onClick={() => setNotice("")}>
+                {t("close")}
+              </button>
             </p>
           )}
+          {mode === "quran" && recite.bar}
           <div className="bd-frame" style={{ width: WIDTH * zoom, height: height * zoom }}>
             <div
               ref={sheetBox}
@@ -753,7 +1127,11 @@ export default function Board({
                         const s = suras.find((x) => x.n === v.s);
                         const keys = items.filter((i) => i.k).map((i) => i.k);
                         return (
-                          <span key={v.s + ":" + v.a} className={"bd-verse" + (flash === v.s + ":" + v.a ? " flash" : "")} data-verse={v.s + ":" + v.a}>
+                          <span key={v.s + ":" + v.a} className={
+                              "bd-verse" +
+                              (flash === v.s + ":" + v.a ? " flash" : "") +
+                              (recite.playing === v.s + ":" + v.a ? " playing" : "")
+                            } data-verse={v.s + ":" + v.a}>
                             {v.a === 1 && (
                               <span className="bd-surah">
                                 <span>سورة {s?.name}</span>
@@ -764,10 +1142,23 @@ export default function Board({
                               i.k ? (
                                 <span
                                   key={n}
-                                  className={"bd-word" + (current.marks[i.k] ? " " + current.marks[i.k] : "")}
+                                  className={
+                                    "bd-word" +
+                                    (current.marks[i.k] ? " " + current.marks[i.k] : "") +
+                                    (errorsByRef[i.k] ? " err" : "")
+                                  }
+                                  style={
+                                    errorsByRef[i.k]
+                                      ? ({ "--err": errorColor(errorsByRef[i.k][0].type) } /* newest first */ as React.CSSProperties)
+                                      : undefined
+                                  }
+                                  title={errorsByRef[i.k]?.map((x) => errorLabel(x.type)).join("، ")}
                                   data-word={i.k}
-                                  onClick={() => markWord(i.k)}
-                                  {...pressable(() => markWord(i.k), !!current.marks[i.k])}
+                                  onClick={(e) => markWord(i.k, e.currentTarget)}
+                                  {...pressable(
+                                    () => markWord(i.k, document.querySelector(`[data-word="${i.k}"]`) as HTMLElement),
+                                    tool === "error" ? undefined : !!current.marks[i.k],
+                                  )}
                                 >
                                   {i.tok}
                                 </span>
@@ -789,7 +1180,20 @@ export default function Board({
                       })}
                     </div>
                   ))}
-                {mode === "letters" && L && (
+                {mode === "letters" && L && letterView === "trace" && (
+                  <div className="bd-trace" lang="ar" dir="rtl">
+                    <p className="bd-hint">{t("traceHint")}</p>
+                    {forms(L).map((c) => (
+                      <div className="bd-trace-row" key={c.text}>
+                        <span className="bd-trace-glyph model">{c.text}</span>
+                        <span className="bd-trace-glyph">{c.text}</span>
+                        <span className="bd-trace-glyph">{c.text}</span>
+                        <small>{lang === "ar" ? c.label : c.en}</small>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {mode === "letters" && L && letterView === "card" && (
                   <div className="bd-card" lang="ar" dir="rtl">
                     <div className="bd-hero">
                       <span className="bd-glyph">{L.ch}</span>
@@ -909,6 +1313,64 @@ export default function Board({
 
         </Area>
       </div>
+      {errMenu && (
+        <div className="bd-pop-scrim" onPointerDown={() => setErrMenu(null)}>
+          <div
+            className="bd-pop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("error")}
+            style={{
+              left: Math.min(Math.max(errMenu.x, 150), (typeof window !== "undefined" ? window.innerWidth : 800) - 150),
+              top: Math.min(errMenu.y, (typeof window !== "undefined" ? window.innerHeight : 800) - 320),
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === "Escape" && setErrMenu(null)}
+          >
+            <p className="bd-pop-word" lang="ar" dir="rtl">
+              {errMenu.word} <small>{refLabel(errMenu.k)}</small>
+            </p>
+            <div className="bd-pop-types">
+              {ERRORS.map(([k]) => (
+                <button
+                  key={k}
+                  type="button"
+                  disabled={errBusy}
+                  style={{ borderColor: errorColor(k), color: errorColor(k) }}
+                  onClick={() => saveError(k)}
+                  autoFocus={k === "Memorization"}
+                >
+                  {errorLabel(k)}
+                </button>
+              ))}
+            </div>
+            <label className="bd-small">
+              {t("note")}
+              <input value={errNote} maxLength={300} onChange={(e) => setErrNote(e.target.value)} />
+            </label>
+            {errorsByRef[errMenu.k]?.length ? (
+              <>
+                <p className="bd-small">{t("errorsOf")}</p>
+                <ul className="bd-list">
+                  {errorsByRef[errMenu.k].map((x) => (
+                    <li key={x.id}>
+                      <span style={{ color: errorColor(x.type) }}>{errorLabel(x.type)}</span>{" "}
+                      <small>{new Date(x.at).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB")}</small>
+                      {x.note ? <small> · {x.note}</small> : null}{" "}
+                      <button type="button" className="bd-link" disabled={errBusy} onClick={() => removeError(x.id)}>
+                        {t("remove")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            <button type="button" className="bd-link" onClick={() => setErrMenu(null)}>
+              {t("close")}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

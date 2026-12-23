@@ -94,6 +94,44 @@
 @keyframes bd-flash { 0%, 40% { background: #dbeafe; } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .bd-verse.flash { animation: none; background: #dbeafe; } }
 
+/* Recitation errors: a wavy underline in the colour of the latest type. */
+.bd-word.err { text-decoration: underline wavy var(--err, #dc2626); text-decoration-thickness: 2px; text-underline-offset: 14px; }
+.tool-error .bd-word { cursor: pointer; }
+.tool-error .bd-word:hover { background: #fef2f2; }
+.bd-verse.playing { background: #ecfdf5; box-shadow: 0 0 0 4px #ecfdf5; border-radius: 8px; }
+.bd-pop-scrim { position: fixed; inset: 0; z-index: 1100; }
+.bd-pop { position: fixed; transform: translateX(-50%); width: 290px; max-width: 92vw; background: #fff; border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.18); padding: 12px; display: grid; gap: 8px; }
+.bd-pop-word { margin: 0; font-family: "Board Quran", serif; font-size: 30px; line-height: 1.8; text-align: center; }
+.bd-pop-word small { display: block; font-family: Arial, sans-serif; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.bd-pop-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.bd .bd-pop-types button { font-weight: 700; border-width: 2px; }
+.bd-small { margin: 0; font-size: 13px; color: #4b5563; }
+.bd-side h2, .bd-recite h2 { margin: 4px 0 0; font-size: 14px; color: var(--ink); }
+.bd-record, .bd-recite { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.bd-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bd-grid2 label, .bd-recite label { display: grid; gap: 4px; font-size: 12px; color: #4b5563; }
+.bd-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.bd-chip { border: 2px solid; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+.bd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.bd .bd-link { min-height: 0; padding: 2px 4px; border: 0; background: none; color: #1d4f91; text-decoration: underline; }
+.bd .bd-play { background: #15803d; color: #fff; border-color: #15803d; font-weight: 700; }
+.bd-player { position: sticky; bottom: 8px; z-index: 8; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.12); font-size: 14px; order: 99; }
+.bd-player small { color: var(--muted); }
+.bd .bd-player button { min-height: 36px; width: 36px; padding: 0; border-radius: 50%; }
+.bd-note.offline { color: #b45309; }
+.bd-note.saving { color: #4b5563; }
+
+/* Tracing a letter (A2): large hollow letters on lined paper. */
+.bd-trace { font-family: "Board Naskh", serif; }
+.bd-trace .bd-hint { font-family: Arial, sans-serif; font-size: 18px; text-align: center; margin: 0 0 8px; }
+.bd-trace-row { display: flex; align-items: center; justify-content: space-around; gap: 10px; min-height: 230px;
+  border-bottom: 2px dashed #c9d6e6; position: relative; }
+.bd-trace-row small { position: absolute; inset-inline-start: 0; top: 8px; font-family: Arial, sans-serif; font-size: 14px; color: var(--muted); }
+.bd-trace-glyph { font-size: 150px; line-height: 1.4; color: transparent; -webkit-text-stroke: 2px #9ca3af; }
+.bd-trace-glyph.model { color: #e5e7eb; -webkit-text-stroke: 2px #6b7280; }
+
 /* Letter card: large, one thing at a time, for young learners. */
 .bd-card { font-family: "Board Naskh", serif; text-align: center; }
 .bd-card h2 { font-family: Arial, sans-serif; font-size: 18px; color: var(--muted); margin: 26px 0 10px; }

@@ -3805,11 +3805,11 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   // Page 1 is Al-Fatiha, verse by verse from the Tanzil text.
   await expect(page.locator(".bd-verse")).toHaveCount(7);
   // Ayat al-Kursi in three steps: surah, verse, go. It is on page 42.
-  await page.locator(".bd-side select").selectOption("2");
-  await page.locator(".bd-side input[inputmode=numeric]").fill("255");
+  await page.getByRole("combobox", { name: "السورة", exact: true }).selectOption("2");
+  await page.getByRole("textbox", { name: "الآية", exact: true }).fill("255");
   await page.getByRole("button", { name: "اذهب" }).click();
   await expect(page.locator('[data-verse="2:255"]')).toBeVisible();
-  await expect(page.locator(".bd-side input[type=number]")).toHaveValue("42");
+  await expect(page.getByRole("spinbutton", { name: "صفحة", exact: true })).toHaveValue("42");
   // The verse's first word is exactly the source's.
   await expect(page.locator('[data-word="2:255:1"]')).toHaveText("\u0671\u0644\u0644\u0651\u064E\u0647\u064F");
   await page.getByRole("button", { name: "تمييز كلمة" }).click();
@@ -3852,11 +3852,11 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   expect(file.suggestedFilename()).toBe("mushaf-page-042.png");
   // Letter card: ب has four positional forms; د joins only to the letter before it.
   await page.getByRole("button", { name: "الحروف" }).click();
-  await page.getByRole("option", { name: "ب" }).click();
+  await page.locator(".bd-letters").getByRole("option", { name: "ب", exact: true }).click();
   await expect(page.locator(".bd-cells").first().locator(".bd-cell")).toHaveCount(4);
-  await page.getByRole("option", { name: "د" }).click();
+  await page.locator(".bd-letters").getByRole("option", { name: "د", exact: true }).click();
   await expect(page.locator(".bd-cells").first().locator(".bd-cell")).toHaveCount(2);
-  await expect(page.getByRole("option")).toHaveCount(29);
+  await expect(page.locator(".bd-letters").getByRole("option")).toHaveCount(29);
   // Learners do not open the board.
   const ctx = await browser.newContext({ baseURL: base });
   const learner = await ctx.newPage();
@@ -3864,4 +3864,89 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   await learner.goto("/board");
   await expect(learner).toHaveURL(/\/lms\/student$/);
   await ctx.close();
+});
+
+test("Lesson board P0: per-learner board on the server, errors, last place, recitation, tracing", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.email === "teacher@academy.test").id;
+  const learner = info.users.find((u: any) => u.email === "student@academy.test");
+  const made = await act(page, { action: "create", kind: "course", teacher: teacherId, title: "Board class", program: "Arabic Language" });
+  const course = made.rows.find((r: any) => r.kind === "course" && r.title === "Board class");
+  await act(page, { action: "status", id: course.id, status: "Published" });
+  await act(page, { action: "create", kind: "enrollment", course: course.id, student: learner.id });
+
+  const ctx = await browser.newContext({ baseURL: base });
+  const t = await ctx.newPage();
+  await sign(t, "teacher");
+  await t.goto("/board");
+  await t.locator(".bd-lang").click();
+  await t.getByRole("combobox", { name: "الطالب", exact: true }).selectOption(learner.id);
+  await t.getByRole("combobox", { name: "السورة", exact: true }).selectOption("2");
+  await expect(t.locator('[data-verse="2:2"]')).toBeVisible();
+  // Q3: an error on a word, saved with its verse and type.
+  await t.getByRole("button", { name: "تسجيل خطأ" }).click();
+  await t.locator('[data-word="2:2:1"]').click();
+  await t.locator(".bd-pop-types button", { hasText: "تجويد" }).click();
+  await expect(t.locator('[data-word="2:2:1"]')).toHaveClass(/err/);
+  await expect(t.locator(".bd-record")).toContainText("1");
+  // L3: a drawing on this learner's page reaches the server.
+  await t.getByRole("button", { name: "قلم", exact: true }).click();
+  await t.mouse.move(420, 520);
+  await t.mouse.down();
+  for (let i = 1; i <= 10; i++) await t.mouse.move(420 + i * 14, 520 + (i % 2) * 9);
+  await t.mouse.up();
+  await expect
+    .poll(async () => (await act(t, { action: "boardLoad", student: learner.id })).pages?.q2?.data?.strokes?.length, {
+      timeout: 10000,
+    })
+    .toBe(1);
+  await expect(t.locator(".bd-note")).toHaveText(/محفوظ/);
+  // Q5: the recitation panel builds the range from this page.
+  await expect(t.locator(".bd-recite input").first()).toHaveValue("1");
+  // A2: tracing view of a letter.
+  await t.getByRole("button", { name: "الحروف" }).click();
+  await t.getByRole("radio", { name: "التتبع" }).click();
+  await t.locator(".bd-letters").getByRole("option", { name: "ب", exact: true }).click();
+  await expect(t.locator(".bd-trace-row")).toHaveCount(4);
+  await ctx.close();
+
+  // Another device: nothing stored locally; the learner's board and record
+  // come from the server, and Resume opens the last place.
+  const ctx2 = await browser.newContext({ baseURL: base });
+  const t2 = await ctx2.newPage();
+  await sign(t2, "teacher");
+  await t2.goto("/board");
+  await t2.locator(".bd-lang").click();
+  await t2.getByRole("combobox", { name: "الطالب", exact: true }).selectOption(learner.id);
+  await expect(t2.locator(".bd-record")).toContainText("البقرة");
+  await t2.getByRole("button", { name: "المصحف" }).click();
+  await t2.getByRole("button", { name: "استكمال" }).click();
+  await expect(t2.getByRole("spinbutton", { name: "صفحة", exact: true })).toHaveValue("2");
+  await expect(t2.locator('[data-word="2:2:1"]')).toHaveClass(/err/);
+  await expect
+    .poll(() => t2.evaluate(() => (window as any).Konva.stages[0].find("Line").length))
+    .toBe(2);
+  // Pages are checked on the server: names and size.
+  await act(t2, { action: "boardSave", student: learner.id, pages: { "../x": {} } }, 400);
+  await ctx2.close();
+
+  // A learner cannot open boards or records; another learner's board is closed.
+  const ctx3 = await browser.newContext({ baseURL: base });
+  const s3 = await ctx3.newPage();
+  await sign(s3, "student");
+  await act(s3, { action: "boardLoad", student: learner.id }, 403);
+  await act(s3, { action: "boardRecord", student: learner.id }, 403);
+  await act(s3, { action: "recite", student: learner.id, ref: "1:1:1", category: "Vowels" }, 403);
+  await ctx3.close();
+  // Administrators may open any active learner's board; not a disabled one.
+  const users = (await (await page.request.get("/api/academy")).json()).users;
+  const active = users.find((u: any) => u.role === "student" && u.enabled && u.id !== learner.id);
+  if (active) await act(page, { action: "boardLoad", student: active.id });
+  const disabled = users.find((u: any) => u.role === "student" && !u.enabled);
+  if (disabled) await act(page, { action: "boardLoad", student: disabled.id }, 403);
 });
