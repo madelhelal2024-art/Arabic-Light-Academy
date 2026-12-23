@@ -2391,6 +2391,7 @@ const ar: Record<string, string> = {
   "This course has no lessons yet.": "لا توجد دروس في هذه الدورة بعد.",
   "Course content": "محتوى الدورة",
   "Dark mode": "الوضع الليلي",
+  "Lesson board": "السبورة",
   "Light mode": "الوضع النهاري",
   "Announcement bar": "شريط الإعلانات",
   "Placement requests go to": "طلبات تحديد المستوى تصل إلى",

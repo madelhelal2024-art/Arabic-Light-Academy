@@ -1,0 +1,110 @@
+/* The lesson board. Its own look: a light page for screen sharing, whatever
+   the platform's theme; everything is scoped under .bd. */
+@font-face { font-family: "Board Quran"; src: url("/board/fonts/amiri-quran.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Board Naskh"; src: url("/board/fonts/noto-naskh-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Board Naskh"; src: url("/board/fonts/noto-naskh-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+.bd { --ink: #1f2937; --muted: #6b7280; --line: #e5e1d8; --accent: #b0622f; --paper: #fffdf8; --bg: #eef0f3;
+  position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
+  font-family: Arial, "Board Naskh", sans-serif; z-index: 1; }
+.bd button { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  min-height: 40px; padding: 0 12px; cursor: pointer; box-shadow: none; }
+.bd button:hover:not(:disabled) { border-color: var(--accent); }
+.bd button:disabled { opacity: .4; cursor: default; }
+.bd button.on, .bd button[aria-pressed="true"] { background: #f6e7dc; border-color: var(--accent); color: #7a3d14; }
+.bd :focus-visible { outline: 3px solid #1d6fd1; outline-offset: 2px; }
+.bd input, .bd select { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  min-height: 40px; padding: 0 10px; width: 100%; }
+
+.bd-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line);
+  flex-wrap: wrap; }
+.bd-back { color: var(--muted); text-decoration: none; font-size: 14px; white-space: nowrap; }
+.bd-modes { display: flex; gap: 4px; background: #f3f1ec; padding: 3px; border-radius: 12px; }
+.bd-modes button { border: 0; background: transparent; font-weight: 700; }
+.bd-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: 1; }
+.bd .bd-tool { display: inline-flex; align-items: center; gap: 6px; min-width: 40px; justify-content: center; padding: 0 9px; }
+.bd-tool span { font-size: 18px; line-height: 1; }
+.bd-tool em { font-style: normal; font-size: 13px; }
+.bd-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
+.bd-swatches, .bd-sizes { display: inline-flex; gap: 4px; }
+.bd .bd-swatch { width: 30px; min-height: 30px; height: 30px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+.bd .bd-swatch.on { box-shadow: 0 0 0 2px var(--ink); }
+.bd .bd-size { width: 36px; padding: 0; display: inline-grid; place-items: center; }
+.bd-size i { display: block; border-radius: 50%; background: var(--ink); }
+.bd-zoom { min-width: 48px; text-align: center; font-size: 13px; cursor: pointer; }
+.bd-end { display: flex; gap: 6px; margin-inline-start: auto; }
+.bd .bd-present { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+
+.bd-body { flex: 1; display: flex; min-height: 0; }
+.bd-side { width: 250px; padding: 14px; background: #fff; border-inline-end: 1px solid var(--line); overflow: auto;
+  display: flex; flex-direction: column; gap: 12px; }
+.bd-side label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.bd-row { display: flex; gap: 6px; align-items: end; flex-wrap: wrap; }
+.bd-row label { flex: 1; }
+.bd-note { margin-top: auto; font-size: 12px; color: #15803d; }
+.bd-letters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.bd .bd-letters button { min-height: 50px; font-family: "Board Naskh", serif; font-size: 26px; padding: 0; }
+.bd-pages { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.bd-stage { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bd-pager { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--muted); }
+.bd .bd-pager button { width: 40px; padding: 0; font-size: 22px; }
+.bd-frame { position: relative; flex: none; }
+.bd-sheet { position: absolute; top: 0; left: 0; transform-origin: 0 0; background: var(--paper);
+  border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.06); }
+.bd-sheet.bg-lines { background-image: repeating-linear-gradient(to bottom, transparent 0 63px, #c9d6e6 63px 64px); background-color: #fff; }
+.bd-sheet.bg-grid { background-image: linear-gradient(#e1e8f0 1px, transparent 1px), linear-gradient(90deg, #e1e8f0 1px, transparent 1px);
+  background-size: 40px 40px; background-color: #fff; }
+.bd-content { position: relative; padding: 48px 52px; }
+.bd-ink { position: absolute; inset: 0; touch-action: none; }
+.bd-ink[data-tool="none"] { touch-action: auto; }
+.bd-ink[data-tool="pen"], .bd-ink[data-tool="marker"] { cursor: crosshair; }
+.bd-ink[data-tool="eraser"] { cursor: cell; }
+.bd-empty { padding: 80px 0; text-align: center; color: var(--muted); font-size: 18px; }
+.bd-credit { font-size: 12px; color: var(--muted); }
+.bd-credit a { color: inherit; }
+
+/* Mushaf page: the text is HTML so the marks stay where the font puts them. */
+.bd-mushaf { font-family: "Board Quran", serif; font-size: 36px; line-height: 2.25; text-align: justify; text-align-last: center;
+  color: #111; word-spacing: 2px; }
+.bd-surah { display: block; margin: 14px 0 6px; padding: 4px 0; text-align: center; font-size: 30px;
+  border: 2px solid #c9a25c; border-radius: 10px; background: linear-gradient(#fbf4e4, #f6ebd2); }
+.bd-basmala { display: block; text-align: center; }
+.bd-word { transition: background .15s; }
+.tool-highlight .bd-word, .tool-hide .bd-word, .tool-highlight .bd-end-mark, .tool-hide .bd-end-mark { cursor: pointer; }
+.tool-highlight .bd-word:hover, .tool-hide .bd-word:hover { background: #eef4fb; }
+/* Marks cover the word's own height, not the tall line box. */
+.bd-word.hl { background: linear-gradient(transparent 22%, #fde68a 22%, #fde68a 82%, transparent 82%); }
+.bd-word.hide { color: transparent; background: linear-gradient(transparent 30%, #e4ddcc 30%, #e4ddcc 76%, #c9bfa8 76%, #c9bfa8 80%, transparent 80%); }
+.bd-mark { color: #b0622f; }
+.bd-end-mark { color: #8a6a2a; white-space: nowrap; }
+.bd-verse.flash { animation: bd-flash 2.4s ease-out; border-radius: 8px; }
+@keyframes bd-flash { 0%, 40% { background: #dbeafe; } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .bd-verse.flash { animation: none; background: #dbeafe; } }
+
+/* Letter card: large, one thing at a time, for young learners. */
+.bd-card { font-family: "Board Naskh", serif; text-align: center; }
+.bd-card h3 { font-family: Arial, sans-serif; font-size: 18px; color: var(--muted); margin: 26px 0 10px; }
+.bd-hero { display: grid; justify-items: center; }
+.bd-hero .bd-glyph { font-size: 200px; line-height: 1.3; color: #b0622f; }
+.bd-hero b { font-size: 34px; }
+.bd-cells { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.bd-cell { min-width: 140px; padding: 6px 14px 10px; border: 2px solid var(--line); border-radius: 18px; background: #fff;
+  display: grid; justify-items: center; }
+.bd-cell .bd-glyph { font-size: 76px; line-height: 1.5; }
+.bd-cell.big .bd-glyph { font-size: 96px; color: #1d4f91; }
+.bd-cell small { font-family: Arial, sans-serif; font-size: 15px; color: var(--muted); }
+.bd-hint { font-size: 22px; color: var(--muted); }
+
+/* Presenting: only the page and the drawing tools are on screen. */
+.bd.presenting .bd-back, .bd.presenting .bd-tool em { display: none; }
+@media (max-width: 1500px) {
+  .bd-tool em { display: none; }
+}
+@media (max-width: 900px) {
+  .bd-side { width: 200px; }
+}
+@media (max-width: 640px) {
+  .bd-body { flex-direction: column; }
+  .bd-side { width: auto; max-height: 34vh; border-inline-end: 0; border-bottom: 1px solid var(--line); }
+}

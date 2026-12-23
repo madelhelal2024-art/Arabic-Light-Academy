@@ -2550,6 +2550,18 @@ export default function Portal({
               >
                 <LibraryBig />
               </a>
+              {(d.me.role === "teacher" || d.me.role === "admin") && (
+                <a
+                  href="/board"
+                  className="icon"
+                  title={tx("Lesson board")}
+                  aria-label={tx("Lesson board")}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Presentation />
+                </a>
+              )}
               {!staff && (
                 <a
                   href={(lang === "ar" ? "/ar" : "") + "/library/cart"}

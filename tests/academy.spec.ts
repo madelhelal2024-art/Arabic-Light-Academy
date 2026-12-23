@@ -3786,3 +3786,61 @@ test("Dark mode: the device's setting first, then the visitor's choice, on the s
   await expect(q.locator("html")).toHaveAttribute("data-theme", "dark");
   await ctx.close();
 });
+
+test("Lesson board: mushaf page, word marks, drawing with undo, letter card; teachers only", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "teacher");
+  await page.goto("/board");
+  await expect(page.locator(".bd-mushaf")).toBeVisible();
+  // It opens in the teacher's dashboard language (English here); switch it.
+  await expect(page.locator(".bd")).toHaveAttribute("lang", "en");
+  await page.locator(".bd-lang").click();
+  await expect(page.locator(".bd")).toHaveAttribute("dir", "rtl");
+  // Page 1 is Al-Fatiha, verse by verse from the Tanzil text.
+  await expect(page.locator(".bd-verse")).toHaveCount(7);
+  await expect(page.locator(".bd-credit a")).toHaveAttribute("href", "https://tanzil.net");
+  // Ayat al-Kursi in three steps: surah, verse, go. It is on page 42.
+  await page.locator(".bd-side select").selectOption("2");
+  await page.locator(".bd-side input[inputmode=numeric]").fill("255");
+  await page.getByRole("button", { name: "اذهب" }).click();
+  await expect(page.locator('[data-verse="2:255"]')).toBeVisible();
+  await expect(page.locator(".bd-side input[type=number]")).toHaveValue("42");
+  // The verse's first word is exactly the source's.
+  await expect(page.locator('[data-word="2:255:1"]')).toHaveText("\u0671\u0644\u0644\u0651\u064E\u0647\u064F");
+  await page.getByRole("button", { name: "تمييز كلمة" }).click();
+  await page.locator('[data-word="2:255:1"]').click();
+  await expect(page.locator('[data-word="2:255:1"]')).toHaveClass(/hl/);
+  await page.getByRole("button", { name: "إخفاء للتسميع" }).click();
+  await page.locator('[data-verse="2:255"] .bd-end-mark').click();
+  await expect(page.locator('[data-verse="2:255"] .bd-word.hide')).toHaveCount(
+    await page.locator('[data-verse="2:255"] .bd-word').count(),
+  );
+  // Draw a stroke where the screen shows the page, then undo it.
+  await page.getByRole("button", { name: "قلم", exact: true }).click();
+  await page.mouse.move(400, 400);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(400 + i * 12, 400 + (i % 3) * 8);
+  await page.mouse.up();
+  const lines = () => page.evaluate(() => (window as any).Konva.stages[0].find("Line").length);
+  await expect.poll(lines).toBe(2); // the stroke and the hidden live line
+  await page.getByRole("button", { name: "تراجع" }).click();
+  await expect.poll(lines).toBe(1);
+  await page.getByRole("button", { name: "إعادة" }).click();
+  await expect.poll(lines).toBe(2);
+  // Letter card: ب has four positional forms; د joins only to the letter before it.
+  await page.getByRole("button", { name: "الحروف" }).click();
+  await page.getByRole("option", { name: "ب" }).click();
+  await expect(page.locator(".bd-cells").first().locator(".bd-cell")).toHaveCount(4);
+  await page.getByRole("option", { name: "د" }).click();
+  await expect(page.locator(".bd-cells").first().locator(".bd-cell")).toHaveCount(2);
+  await expect(page.getByRole("option")).toHaveCount(29);
+  // Learners do not open the board.
+  const ctx = await browser.newContext({ baseURL: base });
+  const learner = await ctx.newPage();
+  await sign(learner, "student");
+  await learner.goto("/board");
+  await expect(learner).toHaveURL(/\/lms\/student$/);
+  await ctx.close();
+});

@@ -22,7 +22,7 @@ export const config = {
     {
       // Pages only: not the API, files, scripts, styles or pictures.
       source:
-        "/((?!api/|_next/static|_next/image|pdfjs/|v18/|fonts/|samples/|.*\\.(?:js|css|png|jpg|jpeg|webp|svg|ico|woff2?|pdf|txt|xml|webmanifest)$).*)",
+        "/((?!api/|_next/static|_next/image|pdfjs/|v18/|fonts/|samples/|.*\\.(?:js|css|png|jpg|jpeg|webp|svg|ico|woff2?|pdf|txt|xml|json|webmanifest)$).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

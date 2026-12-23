@@ -11,3 +11,4 @@ supabase/.temp/
 next-env.d.ts
 __pycache__/
 *.pyc
+public/board/quran/
