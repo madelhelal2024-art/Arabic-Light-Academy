@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { load, identify } from "../../lib/server";
+import { preload } from "react-dom";
 import BoardClient from "./BoardClient";
-import "../../board/board.css";
 
 export const metadata: Metadata = {
   title: "السبورة | Board",
@@ -16,6 +16,10 @@ export default async function BoardPage() {
     me = await identify(state, false);
   if (!me) redirect("/login?next=/board");
   if (me.role !== "teacher" && me.role !== "admin") redirect("/lms/" + me.role);
+  // Fetched while the board's code loads.
+  preload("/board/fonts/amiri-quran.woff2", { as: "font", type: "font/woff2", crossOrigin: "" });
+  preload("/board/quran/index.json", { as: "fetch", crossOrigin: "" });
+  preload("/board/quran/001.json", { as: "fetch", crossOrigin: "" });
   const lang = (await cookies()).get("ala-lang")?.value === "en" ? "en" : "ar";
   return <BoardClient lang={lang} user={me.id} />;
 }

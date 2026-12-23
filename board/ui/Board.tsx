@@ -3,9 +3,11 @@
 // Three surfaces share one set of tools: a mushaf page, a letter card and
 // blank pages. Each surface keeps its own drawing, marks and history.
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { preload } from "react-dom";
 import type { InkTool, Stroke } from "./Ink";
 import { LETTERS, forms, madd, tanween, vowels, type Cell } from "../letters";
+import "../board.css";
 
 const Ink = dynamic(() => import("./Ink"), { ssr: false });
 
@@ -64,6 +66,7 @@ const words: Record<string, [string, string]> = {
   saved: ["محفوظ على هذا الجهاز", "Saved on this device"],
   noVowel: ["الألف لا تحمل حركة؛ هي حرف مد.", "Alif carries no vowel: it is a long-vowel letter."],
   color: ["اللون", "Colour"],
+  panel: ["السور والصفحات", "Surahs and pages"],
   size: ["السُّمك", "Thickness"],
 };
 
@@ -72,8 +75,21 @@ const digits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧�
 // Tokens that are only marks (pause marks, rub el hizb, sajdah) are not words.
 const isWord = (t: string) => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
 
-export default function Board({ lang: startLang, user }: { lang: Lang; user: string }) {
+export default function Board({
+  lang: startLang,
+  user,
+  embedded = false,
+}: {
+  lang: Lang;
+  user: string;
+  // Inside the dashboard: it fills the page area and follows the
+  // dashboard's language; present mode still takes the whole screen.
+  embedded?: boolean;
+}) {
   const [lang, setLang] = useState<Lang>(startLang);
+  useEffect(() => {
+    if (embedded) setLang(startLang);
+  }, [embedded, startLang]);
   const t = (k: keyof typeof words) => words[k][lang === "ar" ? 0 : 1];
   const [mode, setMode] = useState<Mode>("quran");
   const [tool, setTool] = useState<Tool>("point");
@@ -103,6 +119,9 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
   const key = mode === "quran" ? "q" + page : mode === "letters" ? "l" + letter : "b" + blank;
   const current: Surface = surfaces[key] || { strokes: [], marks: {} };
   const storeKey = STORE + ":" + user;
+  // Start the font and the surah list early (deduplicated by React).
+  preload("/board/fonts/amiri-quran.woff2", { as: "font", type: "font/woff2", crossOrigin: "" });
+  preload("/board/quran/index.json", { as: "fetch", crossOrigin: "" });
 
   // Restore the last lesson from this device.
   useEffect(() => {
@@ -142,12 +161,16 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
   const loadPage = useCallback((n: number) => {
     setVerses(null);
     setFailed(false);
-    fetch("/board/quran/" + String(n).padStart(3, "0") + ".json")
-      .then((r) => {
+    // The page is drawn once its text and the mushaf font are both here, so
+    // the words never reflow from a fallback font (no layout shift).
+    Promise.all([
+      fetch("/board/quran/" + String(n).padStart(3, "0") + ".json").then((r) => {
         if (!r.ok) throw new Error();
         return r.json();
-      })
-      .then((d) => setVerses(d.verses))
+      }),
+      document.fonts?.load('36px "Board Quran"').catch(() => null),
+    ])
+      .then(([d]) => setVerses(d.verses))
       .catch(() => setFailed(true));
   }, []);
   useEffect(() => {
@@ -159,11 +182,34 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
     const w = stage.current?.clientWidth || WIDTH;
     setZoom(Math.min(1.25, Math.max(0.4, (w - 24) / WIDTH)));
   }, []);
-  useEffect(() => {
+  // The board's own width (inside the dashboard it is not the screen's):
+  // below 1000px the side panel becomes a drawer, below 700px the tools
+  // sit in one scrolling row.
+  const root = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(1200);
+  const narrow = width < 1000,
+    compact = width < 700;
+  const [side, setSide] = useState(true);
+  // Measured before the first paint, so the layout does not jump.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => setSide(!narrow), [narrow]);
+  // Fit the page whenever the space for it changes (first fit before paint).
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el) return;
     fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [fit, presenting]);
+  const closeOnNarrow = () => narrow && setSide(false);
   // The drawing layer covers the whole page, however long it is.
   useEffect(() => {
     const el = sheet.current;
@@ -274,6 +320,24 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
     });
   }, [verses]);
 
+  // With the highlight or hide tool, words and verse numbers are buttons:
+  // reachable with Tab, pressed with Enter or Space.
+  const marking = tool === "highlight" || tool === "hide";
+  const pressable = (run: () => void, pressed?: boolean) =>
+    marking
+      ? {
+          role: "button",
+          tabIndex: 0,
+          "aria-pressed": pressed,
+          onKeyDown: (e: React.KeyboardEvent) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              run();
+            }
+          },
+        }
+      : {};
+  const Area = embedded ? "section" : "main";
   const ink: InkTool = tool === "pen" || tool === "marker" || tool === "eraser" ? tool : null;
   const cell = (c: Cell, big = false) => (
     <div className={"bd-cell" + (big ? " big" : "")} key={c.text}>
@@ -310,9 +374,33 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
     );
 
   return (
-    <div className={"bd" + (presenting ? " presenting" : "")} dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>
+    <div
+      ref={root}
+      className={
+        "bd" +
+        (embedded ? " embedded" : "") +
+        (presenting ? " presenting" : "") +
+        (narrow ? " narrow" : "") +
+        (compact ? " compact" : "")
+      }
+      dir={lang === "ar" ? "rtl" : "ltr"}
+      lang={lang}
+    >
       <header className="bd-bar">
-        {!presenting && (
+        {!presenting && narrow && (
+          <button
+            type="button"
+            className={"bd-tool bd-panel" + (side ? " on" : "")}
+            aria-expanded={side}
+            aria-controls="bd-side"
+            aria-label={t("panel")}
+            title={t("panel")}
+            onClick={() => setSide(!side)}
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+        )}
+        {!presenting && !embedded && (
           <a className="bd-back" href="/lms" title={t("back")}>
             ‹ {t("back")}
           </a>
@@ -400,20 +488,29 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
           </button>
         </div>
         <div className="bd-end">
-          {!presenting && (
+          {!presenting && !embedded && (
             <button type="button" className="bd-lang" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
               {lang === "ar" ? "EN" : "ع"}
             </button>
           )}
-          <button type="button" className="bd-present" onClick={present}>
-            {presenting ? t("leave") : t("present")}
+          <button
+            type="button"
+            className="bd-present"
+            onClick={present}
+            aria-label={presenting ? t("leave") : t("present")}
+            title={presenting ? t("leave") : t("present")}
+          >
+            {compact ? <span aria-hidden="true">{presenting ? "✕" : "⛶"}</span> : presenting ? t("leave") : t("present")}
           </button>
         </div>
       </header>
 
       <div className="bd-body">
-        {!presenting && (
-          <aside className="bd-side">
+        {!presenting && side && narrow && (
+          <div className="bd-scrim" onClick={() => setSide(false)} aria-hidden="true" />
+        )}
+        {!presenting && side && (
+          <aside className="bd-side" id="bd-side">
             {mode === "quran" && (
               <>
                 <label>
@@ -425,6 +522,7 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
                       setPickSura(n);
                       setAyah("");
                       goTo(n, 1);
+                      closeOnNarrow();
                     }}
                   >
                     {suras.map((s) => (
@@ -441,6 +539,7 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
                     const s = suras.find((x) => x.n === pickSura);
                     const a = Math.min(Math.max(1, +ayah || 1), s?.ayas || 1);
                     goTo(pickSura, a);
+                    closeOnNarrow();
                   }}
                 >
                   <label>
@@ -482,7 +581,10 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
                     role="option"
                     aria-selected={letter === i + 1}
                     className={letter === i + 1 ? "on" : ""}
-                    onClick={() => setLetter(i + 1)}
+                    onClick={() => {
+                      setLetter(i + 1);
+                      closeOnNarrow();
+                    }}
                     title={lang === "ar" ? l.name : l.en}
                   >
                     {l.ch}
@@ -516,7 +618,15 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
           </aside>
         )}
 
-        <main className="bd-stage" ref={stage}>
+        {/* Its own page's main area; inside the dashboard, a region of it.
+            Focusable so the keyboard can scroll it. */}
+        <Area
+          className="bd-stage"
+          ref={stage}
+          tabIndex={0}
+          aria-label={t(mode)}
+          role={embedded ? "region" : undefined}
+        >
           {mode === "quran" && (
             <div className="bd-pager" dir="rtl">
               <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label={t("prev")}>
@@ -564,6 +674,7 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
                                   className={"bd-word" + (current.marks[i.k] ? " " + current.marks[i.k] : "")}
                                   data-word={i.k}
                                   onClick={() => markWord(i.k)}
+                                  {...pressable(() => markWord(i.k), !!current.marks[i.k])}
                                 >
                                   {i.tok}
                                 </span>
@@ -571,7 +682,13 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
                                 <span key={n} className="bd-mark">{i.tok}</span>
                               ),
                             ).flatMap((el, n) => (n ? [" ", el] : [el]))}{" "}
-                            <span className="bd-end-mark" onClick={() => markVerse(v, keys)} title={t("ayah") + " " + v.a}>
+                            <span
+                              className="bd-end-mark"
+                              onClick={() => markVerse(v, keys)}
+                              title={t("ayah") + " " + v.a}
+                              aria-label={marking ? t("ayah") + " " + v.a : undefined}
+                              {...pressable(() => markVerse(v, keys))}
+                            >
                               {"\u06DD" + digits(v.a)}
                             </span>{" "}
                           </span>
@@ -585,13 +702,13 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
                       <span className="bd-glyph">{L.ch}</span>
                       <b>{lang === "ar" ? L.name : L.en + " · " + L.name}</b>
                     </div>
-                    <h3>{t("forms")}</h3>
+                    <h2>{t("forms")}</h2>
                     <div className="bd-cells">{forms(L).map((c) => cell(c, true))}</div>
                     {vowels(L).length ? (
                       <>
-                        <h3>{t("vowels")}</h3>
+                        <h2>{t("vowels")}</h2>
                         <div className="bd-cells">{vowels(L).map((c) => cell(c))}</div>
-                        <h3>{t("tanween")}</h3>
+                        <h2>{t("tanween")}</h2>
                         <div className="bd-cells">{tanween(L).map((c) => cell(c))}</div>
                       </>
                     ) : (
@@ -599,7 +716,7 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
                     )}
                     {madd(L).length > 0 && (
                       <>
-                        <h3>{t("madd")}</h3>
+                        <h2>{t("madd")}</h2>
                         <div className="bd-cells">{madd(L).map((c) => cell(c))}</div>
                       </>
                     )}
@@ -625,7 +742,7 @@ export default function Board({ lang: startLang, user }: { lang: Lang; user: str
               {t("source")} · <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">tanzil.net</a>
             </p>
           )}
-        </main>
+        </Area>
       </div>
     </div>
   );

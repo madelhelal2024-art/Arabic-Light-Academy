@@ -118,7 +118,7 @@ const StudentClasses = later(() => import("./Classes").then((m) => m.StudentClas
 const TeacherMonitor = later(() => import("./Classes").then((m) => m.TeacherMonitor));
 const SessionRoster = later(() => import("./Classes").then((m) => m.SessionRoster));
 const Builder = later(() => import("./Builder").then((m) => m.default));
-const Board = later(() => import("./Board").then((m) => m.default));
+const LessonBoard = later(() => import("../board/ui/Board").then((m) => m.default));
 const Calendar = later(() => import("./Calendar").then((m) => m.default));
 const Permissions = later(() => import("./Permissions").then((m) => m.default));
 type Data = {
@@ -215,7 +215,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Courses & Content",
       BookOpen,
-      ["Courses", "Curriculum", "Resources", "Teaching Studio"],
+      ["Courses", "Curriculum", "Resources", "Lesson board"],
     ],
     [
       "Live Sessions",
@@ -1511,6 +1511,8 @@ export default function Portal({
       try {
         label = decodeURIComponent(location.hash.slice(1));
       } catch {}
+      // The lesson board replaced the Teaching Studio; old links open it.
+      if (label === "Teaching Studio") label = "Lesson board";
       // The administrator menu lists courses as shortcuts; older links to
       // Courses open All courses.
       if (
@@ -1984,7 +1986,7 @@ export default function Portal({
                 admin
                   ? "Website Studio"
                   : teacher
-                    ? "Teaching Studio"
+                    ? "Lesson board"
                     : parent
                       ? "Children"
                       : "My library",
@@ -2001,7 +2003,7 @@ export default function Portal({
             {admin
               ? tx("Website Studio")
               : teacher
-                ? tx("Teaching Studio")
+                ? tx("Lesson board")
                 : parent
                   ? tx("My children")
                   : tx("My library")}
@@ -2550,7 +2552,7 @@ export default function Portal({
               >
                 <LibraryBig />
               </a>
-              {(d.me.role === "teacher" || d.me.role === "admin") && (
+              {d.me.role === "admin" && (
                 <a
                   href="/board"
                   className="icon"
@@ -2809,8 +2811,8 @@ export default function Portal({
                 rows={rows}
                 update={update}
               />
-            ) : page === "Teaching Studio" ? (
-              <Board />
+            ) : page === "Lesson board" && (teacher || admin) ? (
+              <LessonBoard lang={lang} user={me.id} embedded />
             ) : page === "Reports" || page === "Progress" ? (
               reports
             ) : (page === "Administration files" && admin) ||

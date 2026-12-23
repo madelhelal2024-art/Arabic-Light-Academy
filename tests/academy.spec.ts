@@ -209,11 +209,10 @@ test("Role isolation, schedule, assignments, payments and private books", async 
   expect((await student.request.get("/api/academy")).status()).toBe(401);
   await act(page, { action: "toggle", id: s });
   expect((await student.request.get("/api/academy")).status()).toBe(401);
+  // A saved link to the old Teaching Studio opens the lesson board.
   await teacher.goto("/lms/teacher#Teaching%20Studio");
-  await expect(teacher.locator("canvas")).toBeVisible();
-  await teacher.locator("canvas").click();
-  await teacher.getByText("Arabic text", { exact: true }).click();
-  await teacher.locator("canvas").click();
+  await expect(teacher.locator(".bd.embedded canvas")).toBeVisible();
+  await expect(teacher.locator("h1")).toHaveText("Lesson board");
   await teacher.close();
   await student.close();
 });
@@ -3792,6 +3791,11 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   browser,
 }) => {
   await sign(page, "teacher");
+  // It is the teacher's "Lesson board" page, inside the dashboard.
+  await openPage(page, "Lesson board");
+  await expect(page.locator(".bd.embedded .bd-mushaf")).toBeVisible();
+  await expect(page.locator(".bd.embedded .bd-back")).toHaveCount(0);
+  await expect(page.locator("nav").getByText("Teaching Studio", { exact: true })).toHaveCount(0);
   await page.goto("/board");
   await expect(page.locator(".bd-mushaf")).toBeVisible();
   // It opens in the teacher's dashboard language (English here); switch it.
