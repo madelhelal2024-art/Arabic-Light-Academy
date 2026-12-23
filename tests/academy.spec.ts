@@ -3793,15 +3793,18 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   await sign(page, "teacher");
   // One tap from the top bar, next to the dark mode switch.
   await page.locator("button.board-open").click();
-  await expect(page.locator(".bd.embedded .bd-mushaf")).toBeVisible();
+  await expect(page.locator(".bd.embedded .bd-madani, .bd.embedded .bd-mushaf").first()).toBeVisible();
   await expect(page.locator("button.theme-toggle + button.board-open")).toHaveCount(1);
   // It is also the teacher's "Lesson board" page in the menu.
   await openPage(page, "Dashboard");
   await openPage(page, "Lesson board");
-  await expect(page.locator(".bd.embedded .bd-mushaf")).toBeVisible();
+  await expect(page.locator(".bd.embedded .bd-madani, .bd.embedded .bd-mushaf").first()).toBeVisible();
   await expect(page.locator(".bd.embedded .bd-back")).toHaveCount(0);
   await expect(page.locator("nav").getByText("Teaching Studio", { exact: true })).toHaveCount(0);
   await page.goto("/board");
+  // These checks use the running-text view; the printed one has its own test.
+  await page.evaluate(() => localStorage.setItem("ala-board-layout", "flow"));
+  await page.reload();
   await expect(page.locator(".bd-mushaf")).toBeVisible();
   // It opens in the teacher's dashboard language (English here); switch it.
   await expect(page.locator(".bd")).toHaveAttribute("lang", "en");
@@ -3854,7 +3857,7 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
     page.waitForEvent("download"),
     page.getByRole("button", { name: "تحميل كصورة" }).click(),
   ]);
-  expect(file.suggestedFilename()).toBe("mushaf-page-042.png");
+  expect(file.suggestedFilename()).toBe("mushaf-page-042.png"); // running text: one page
   // Letter card: ب has four positional forms; د joins only to the letter before it.
   await page.getByRole("button", { name: "الحروف" }).click();
   await page.locator(".bd-letters").getByRole("option", { name: "ب", exact: true }).click();
@@ -3906,7 +3909,7 @@ test("Lesson board P0: per-learner board on the server, errors, last place, reci
   for (let i = 1; i <= 10; i++) await t.mouse.move(420 + i * 14, 520 + (i % 2) * 9);
   await t.mouse.up();
   await expect
-    .poll(async () => (await act(t, { action: "boardLoad", student: learner.id })).pages?.q2?.data?.strokes?.length, {
+    .poll(async () => (await act(t, { action: "boardLoad", student: learner.id })).pages?.qm1?.data?.strokes?.length, {
       timeout: 10000,
     })
     .toBe(1);
@@ -3954,4 +3957,39 @@ test("Lesson board P0: per-learner board on the server, errors, last place, reci
   if (active) await act(page, { action: "boardLoad", student: active.id });
   const disabled = users.find((u: any) => u.role === "student" && !u.enabled);
   if (disabled) await act(page, { action: "boardLoad", student: disabled.id }, 403);
+});
+
+test("Lesson board: the printed Madani mushaf, two facing pages with tappable words", async ({ page }) => {
+  test.setTimeout(90_000);
+  await sign(page, "teacher");
+  await page.goto("/board");
+  await page.evaluate(() => localStorage.setItem("ala-board-layout", "madani"));
+  await page.reload();
+  await page.locator(".bd-lang").click();
+  await page.getByRole("combobox", { name: "السورة", exact: true }).selectOption("2");
+  await page.getByRole("textbox", { name: "الآية", exact: true }).fill("255");
+  await page.getByRole("button", { name: "اذهب" }).click();
+  // Pages 41 and 42, the odd one on the right, 15 lines each.
+  await expect(page.locator(".bd-mpage")).toHaveCount(2);
+  await expect(page.locator(".bd-mpage").first()).toHaveAttribute("data-page", "41");
+  for (const n of ["41", "42"])
+    await expect(page.locator(`.bd-mpage[data-page="${n}"] > .bd-mline, .bd-mpage[data-page="${n}"] > .bd-mtitle, .bd-mpage[data-page="${n}"] > .bd-mbasmala`)).toHaveCount(15);
+  // Ayat al-Kursi starts on line 8 of page 42; its first word is Tanzil's.
+  const first = page.locator('[data-word="2:255:1"]');
+  await expect(first).toHaveAttribute("data-text", "\u0671\u0644\u0644\u0651\u064E\u0647\u064F");
+  const lines = page.locator('.bd-mpage[data-page="42"] > div');
+  await expect(lines.nth(7)).toContainText(await first.textContent() as string);
+  // No line runs past the page.
+  expect(await page.locator(".bd-mline.full").evaluateAll((a) => a.filter((l) => l.scrollWidth > l.clientWidth + 1).length)).toBe(0);
+  // Words are tapped as in the running text.
+  await page.getByRole("button", { name: "تمييز كلمة" }).click();
+  await first.click();
+  await expect(first).toHaveClass(/hl/);
+  await page.getByRole("button", { name: "إخفاء للتسميع" }).click();
+  await page.locator('.bd-end-mark[data-verse="2:255"]').click();
+  await expect(page.locator('.bd-mpage [data-word^="2:255:"].hide').first()).toBeVisible();
+  // The next spread is 43-44.
+  await page.getByRole("button", { name: "الصفحة التالية" }).click();
+  await expect(page.locator(".bd-mpage").first()).toHaveAttribute("data-page", "43");
+  await expect(page.locator(".bd-credit")).toContainText("الملك فهد");
 });

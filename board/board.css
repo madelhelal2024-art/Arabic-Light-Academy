@@ -105,6 +105,26 @@
 @keyframes bd-flash { 0%, 40% { background: #dbeafe; } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .bd-verse.flash { animation: none; background: #dbeafe; } }
 
+/* The printed Madani mushaf: two facing pages, 15 lines each. Every line
+   spans the page width, like the printed page. */
+.bd-madani { display: flex; justify-content: center; gap: 36px; color: #111; }
+.bd-mpage { line-height: 40px; position: relative; padding-bottom: 30px; }
+.bd-mline { display: flex; align-items: center; justify-content: center; gap: .18em; white-space: nowrap; }
+.bd-mline.full { justify-content: space-between; gap: 0; }
+.bd-mpage.centered .bd-mline { gap: .3em; }
+.bd-mtitle { display: flex; align-items: center; justify-content: center; font-family: "Board Quran", serif; font-size: 21px;
+  line-height: 1; border: 2px solid #c9a25c; border-radius: 8px; background: linear-gradient(#fbf4e4, #f6ebd2);
+  box-sizing: border-box; padding-bottom: 6px; transform: scaleY(.86); }
+.bd-mtitle span { transform: scaleY(1.16); }
+.bd-mbasmala { display: flex; align-items: center; justify-content: center; font-family: "Board Quran", serif; font-size: 22px;
+  line-height: 1; padding-top: 6px; }
+.bd-mnum { position: absolute; bottom: 0; inset-inline: 0; text-align: center; font-family: "Board Quran", serif; font-size: 18px; color: #6b7280; }
+.bd-madani .bd-word { border-radius: 4px; }
+.bd-madani .bd-end-mark { color: inherit; }
+.bd-word.flash { animation: bd-flash 2.4s ease-out; }
+.bd-word.playing, .bd-end-mark.playing { background: #dcfce7; }
+@media (prefers-reduced-motion: reduce) { .bd-word.flash { animation: none; background: #dbeafe; } }
+
 /* Recitation errors: a wavy underline in the colour of the latest type. */
 .bd-word.err { text-decoration: underline wavy var(--err, #dc2626); text-decoration-thickness: 2px; text-underline-offset: 14px; }
 .tool-error .bd-word { cursor: pointer; }

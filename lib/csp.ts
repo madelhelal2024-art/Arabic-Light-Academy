@@ -27,8 +27,10 @@ export function strictCsp(nonce: string) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' https: data: blob:",
     "media-src 'self' https: blob:",
-    "font-src 'self' data:",
-    "connect-src 'self'" + (supabase ? " " + supabase : ""),
+    // The lesson board's mushaf fonts (King Fahd Complex, from Quran.com's
+    // host); fetched too when a board page is downloaded as a picture.
+    "font-src 'self' data: https://verses.quran.com",
+    "connect-src 'self' https://verses.quran.com" + (supabase ? " " + supabase : ""),
     "frame-src 'self' " + embedHosts.join(" "),
     "worker-src 'self' blob:",
     "form-action 'self'",

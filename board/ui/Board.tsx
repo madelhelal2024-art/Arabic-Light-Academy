@@ -10,6 +10,8 @@ import { LETTERS, forms, madd, tanween, vowels, type Cell } from "../letters";
 import "../board.css";
 import { api } from "../../ui/api";
 import { useRecite } from "./Recite";
+import Madani, { loadPageFont } from "./Madani";
+import type { MPage, MWord } from "../../lib/mushaf";
 
 const Ink = dynamic(() => import("./Ink"), { ssr: false });
 
@@ -120,6 +122,11 @@ const words: Record<string, [string, string]> = {
   addPage: ["صفحة جديدة", "New page"],
   back: ["لوحة التحكم", "Dashboard"],
   source: ["نص القرآن من مشروع تنزيل، دون تعديل", "Quran text from the Tanzil Project, unmodified"],
+  printedSource: ["رسم المصحف المدني: مجمع الملك فهد، عبر", "Madani mushaf script: King Fahd Complex, via"],
+  layout: ["شكل الصفحة", "Page style"],
+  layoutPrinted: ["المصحف المدني", "Printed mushaf"],
+  layoutFlow: ["نص متصل", "Running text"],
+  printedFailed: ["تعذّر تحميل المصحف المدني، فظهر النص المتصل.", "The printed mushaf could not load; showing the running text."],
   loading: ["جارٍ تحميل الصفحة…", "Loading the page…"],
   failed: ["تعذّر تحميل الصفحة. تحقق من الاتصال ثم أعد المحاولة.", "The page could not load. Check the connection and try again."],
   retry: ["إعادة المحاولة", "Try again"],
@@ -189,6 +196,18 @@ export default function Board({
   const [blankCount, setBlankCount] = useState(1);
   // Mushaf data.
   const [suras, setSuras] = useState<Sura[]>([]);
+  // The mushaf as printed (two facing Madani pages in the King Fahd Complex
+  // font), or the text running freely. The printed layout is the default;
+  // if its font or layout cannot load, the running text is shown instead.
+  const [layout, setLayout] = useState<"madani" | "flow">("madani");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("ala-board-layout") === "flow") setLayout("flow");
+    } catch {}
+  }, []);
+  const [madani, setMadani] = useState<MPage[] | null>(null);
+  const [madaniFailed, setMadaniFailed] = useState(false);
+  const [basmalaText, setBasmalaText] = useState("");
   const [starts, setStarts] = useState<[number, number][]>([]);
   const [verses, setVerses] = useState<Verse[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -218,9 +237,13 @@ export default function Board({
   const stage = useRef<HTMLDivElement>(null);
   // Letters: the card, or the page for tracing the letter (A2).
   const [letterView, setLetterView] = useState<"card" | "trace">("card");
+  const printed = layout === "madani" && !madaniFailed;
+  // Facing pages: the odd page on the right, as in a printed mushaf.
+  const spread = printed ? (page % 2 ? page : page - 1) : page;
+  const shown = printed ? [spread, spread + 1].filter((n) => n <= 604) : [page];
   const key =
     mode === "quran"
-      ? "q" + page
+      ? (printed ? "qm" : "q") + spread
       : mode === "letters"
         ? (letterView === "trace" ? "t" : "l") + letter
         : "b" + blank;
@@ -377,27 +400,49 @@ export default function Board({
       .then((d) => {
         setSuras(d.suras);
         setStarts(d.pages);
+        setBasmalaText(d.basmala || "");
       })
       .catch(() => setFailed(true));
   }, []);
-  const loadPage = useCallback((n: number) => {
+  const loadPage = useCallback((list: number[], withLayout: boolean) => {
     setVerses(null);
+    setMadani(null);
     setFailed(false);
-    // The page is drawn once its text and the mushaf font are both here, so
-    // the words never reflow from a fallback font (no layout shift).
-    Promise.all([
-      fetch("/board/quran/" + String(n).padStart(3, "0") + ".json").then((r) => {
-        if (!r.ok) throw new Error();
-        return r.json();
-      }),
-      document.fonts?.load('36px "Board Quran"').catch(() => null),
-    ])
-      .then(([d]) => setVerses(d.verses))
+    // The pages are drawn once their text and fonts are all here, so the
+    // words never reflow from a fallback font (no layout shift).
+    const text = Promise.all(
+      list.map((n) =>
+        fetch("/board/quran/" + String(n).padStart(3, "0") + ".json").then((r) => {
+          if (!r.ok) throw new Error();
+          return r.json();
+        }),
+      ),
+    );
+    const layoutData = withLayout
+      ? Promise.all(
+          list.map((n) =>
+            Promise.all([
+              fetch("/api/mushaf/" + n).then((r) => {
+                if (!r.ok) throw new Error();
+                return r.json() as Promise<MPage>;
+              }),
+              loadPageFont(n),
+            ]).then(([d]) => d),
+          ),
+        ).catch(() => null)
+      : Promise.resolve(null);
+    Promise.all([text, layoutData, document.fonts?.load('36px "Board Quran"').catch(() => null)])
+      .then(([pages, mp]) => {
+        if (withLayout && !mp) setMadaniFailed(true);
+        setMadani(mp);
+        setVerses(pages.flatMap((d: { verses: Verse[] }) => d.verses));
+      })
       .catch(() => setFailed(true));
   }, []);
   useEffect(() => {
-    if (mode === "quran") loadPage(page);
-  }, [mode, page, loadPage]);
+    if (mode === "quran") loadPage(shown, printed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, spread, printed, loadPage]);
 
   // Fit the page to the screen width; the teacher can zoom from there.
   const fit = useCallback(() => {
@@ -499,8 +544,8 @@ export default function Board({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         step(e.shiftKey ? "redo" : "undo");
-      } else if (mode === "quran" && e.key === "ArrowLeft") turn((p) => Math.min(604, p + 1));
-      else if (mode === "quran" && e.key === "ArrowRight") turn((p) => Math.max(1, p - 1));
+      } else if (mode === "quran" && e.key === "ArrowLeft") turn((p) => Math.min(604, p + (printed ? 2 : 1)));
+      else if (mode === "quran" && e.key === "ArrowRight") turn((p) => Math.max(1, p - (printed ? 2 : 1)));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -531,7 +576,7 @@ export default function Board({
       // Latin file names: some browsers drop names in Arabic letters.
       const name =
         mode === "quran"
-          ? "mushaf-page-" + String(page).padStart(3, "0")
+          ? (shown.length > 1 ? "mushaf-pages-" : "mushaf-page-") + shown.map((n) => String(n).padStart(3, "0")).join("-")
           : mode === "letters"
             ? "letter-" + LETTERS[letter - 1].en.toLowerCase().replace(/[^a-z]+/g, "-").replace(/-$/, "")
             : "board-" + blank;
@@ -560,8 +605,9 @@ export default function Board({
   }, [student]);
   useEffect(() => {
     if (!student || mode !== "quran" || !verses?.length || !userNav.current) return;
-    const first = verses[0];
-    const ref = first.s + ":" + first.a;
+    // The start of the page the teacher opened (not of the two-page spread).
+    const [fs, fa] = starts[page - 1] || [verses[0].s, verses[0].a];
+    const ref = fs + ":" + fa;
     if (record?.place?.ref === ref) return;
     // Saved a moment after the page settles; switching to letters or the
     // blank board meanwhile does not cancel it (only another page turn does).
@@ -590,7 +636,7 @@ export default function Board({
     }
     const r = el?.getBoundingClientRect();
     setErrNote("");
-    setErrMenu({ k, x: r ? r.left + r.width / 2 : 200, y: r ? r.bottom + 8 : 200, word: el?.textContent || "" });
+    setErrMenu({ k, x: r ? r.left + r.width / 2 : 200, y: r ? r.bottom + 8 : 200, word: el?.dataset.text || el?.textContent || "" });
   };
   const saveError = async (type: string) => {
     if (!errMenu || !student) return;
@@ -644,14 +690,20 @@ export default function Board({
   const sura = suras.find((x) => x.n === (verses?.[0]?.s || 1));
   const [pickSura, setPickSura] = useState(1);
 
-  const markWord = (k: string, el?: HTMLElement) => {
-    if (tool === "error") return openError(k, el);
+  // A printed word can cover two of Tanzil's words (بعد ما): it is marked
+  // as one, on both.
+  const markWord = (k: string | string[], el?: HTMLElement) => {
+    const keys = Array.isArray(k) ? k : [k];
+    if (tool === "error") return openError(keys[0], el);
     if (tool !== "highlight" && tool !== "hide") return;
     const kind = tool === "highlight" ? "hl" : "hide";
     change((s) => {
       const marks = { ...s.marks };
-      if (marks[k] === kind) delete marks[k];
-      else marks[k] = kind;
+      const on = marks[keys[0]] === kind;
+      for (const x of keys) {
+        if (on) delete marks[x];
+        else marks[x] = kind;
+      }
       return { ...s, marks };
     });
   };
@@ -720,6 +772,70 @@ export default function Board({
         }
       : {};
   const Area = embedded ? "section" : "main";
+  // The printed pages: each word with the board's marks, errors and taps.
+  const tokOf = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const p of pageWords) for (const i of p.items) if (i.k) m[i.k] = i.tok;
+    return m;
+  }, [pageWords]);
+  const printedWord = (w: MWord, pg: number, i: number) => {
+    const keys = w.k || [];
+    const k = keys[0];
+    const mark = keys.map((x) => current.marks[x]).find(Boolean);
+    const errs = keys.flatMap((x) => errorsByRef[x] || []);
+    const verse = k.split(":").slice(0, 2).join(":");
+    const text = keys.map((x) => tokOf[x]).filter(Boolean).join(" ") || w.t || "";
+    return (
+      <span
+        key={pg + "-" + i}
+        className={
+          "bd-word" +
+          (mark ? " " + mark : "") +
+          (errs.length ? " err" : "") +
+          (flash === verse ? " flash" : "") +
+          (recite.playing === verse ? " playing" : "")
+        }
+        style={errs.length ? ({ "--err": errorColor(errs[0].type) } as React.CSSProperties) : undefined}
+        data-word={k}
+        data-text={text}
+        title={errs.length ? errs.map((x) => errorLabel(x.type)).join("، ") : undefined}
+        role="img"
+        aria-label={text}
+        onClick={(e) => markWord(keys, e.currentTarget)}
+        {...pressable(
+          () => markWord(keys, document.querySelector(`[data-word="${k}"]`) as HTMLElement),
+          tool === "error" ? undefined : !!mark,
+        )}
+      >
+        {w.g}
+      </span>
+    );
+  };
+  const printedEnd = (w: MWord, pg: number, i: number) => {
+    const v = w.end!;
+    const verse = verses?.find((x) => x.s + ":" + x.a === v);
+    const keys = pageWords.find((p) => p.v.s + ":" + p.v.a === v)?.items.filter((x) => x.k).map((x) => x.k) || [];
+    const label = t("ayah") + " " + v.split(":")[1];
+    return (
+      <span
+        key={pg + "-" + i}
+        className={"bd-end-mark" + (recite.playing === v ? " playing" : "")}
+        data-verse={v}
+        title={label}
+        role="img"
+        aria-label={label}
+        onClick={() => verse && markVerse(verse, keys)}
+        {...pressable(() => verse && markVerse(verse, keys))}
+      >
+        {w.g}
+      </span>
+    );
+  };
+  // A surah's basmala as Tanzil writes it (95 and 97 differ slightly).
+  const basmalaOf = (surah: number) => {
+    const v = verses?.find((x) => x.s === surah && x.a === 1);
+    return v ? v.t.split(" ").slice(0, 4).join(" ") : basmalaText;
+  };
   // Typing on the page: a new note where the teacher taps, or an existing one.
   const commitNote = (value: string) => {
     const note = editing;
@@ -1027,6 +1143,27 @@ export default function Board({
                     onChange={(e) => turn(Math.min(604, Math.max(1, +e.target.value || 1)))}
                   />
                 </label>
+                <div className="bd-row" role="radiogroup" aria-label={t("layout")}>
+                  {(["madani", "flow"] as const).map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      role="radio"
+                      aria-checked={layout === l}
+                      className={layout === l ? "on" : ""}
+                      onClick={() => {
+                        setLayout(l);
+                        setMadaniFailed(false);
+                        try {
+                          localStorage.setItem("ala-board-layout", l);
+                        } catch {}
+                      }}
+                    >
+                      {t(l === "madani" ? "layoutPrinted" : "layoutFlow")}
+                    </button>
+                  ))}
+                </div>
+                {madaniFailed && layout === "madani" && <p className="bd-small">{t("printedFailed")}</p>}
                 <div className="bd-row">
                   <button type="button" onClick={() => change((s) => {
                     const marks = { ...s.marks };
@@ -1190,14 +1327,14 @@ export default function Board({
         >
           {mode === "quran" && (
             <div className="bd-pager" dir="rtl">
-              <button type="button" onClick={() => turn((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label={t("prev")}>
+              <button type="button" onClick={() => turn((p) => Math.max(1, (printed ? spread : p) - (printed ? 2 : 1)))} disabled={spread <= 1} aria-label={t("prev")}>
                 ›
               </button>
               <span>
                 {sura ? (lang === "ar" ? "سورة " + sura.name : sura.tname) + " · " : ""}
-                {t("page")} {lang === "ar" ? digits(page) : page}
+                {t("page")} {shown.map((n) => (lang === "ar" ? digits(n) : n)).join(lang === "ar" ? " – " : "–")}
               </span>
-              <button type="button" onClick={() => turn((p) => Math.min(604, p + 1))} disabled={page >= 604} aria-label={t("next")}>
+              <button type="button" onClick={() => turn((p) => Math.min(604, (printed ? spread : p) + (printed ? 2 : 1)))} disabled={shown[shown.length - 1] >= 604} aria-label={t("next")}>
                 ‹
               </button>
             </div>
@@ -1221,10 +1358,12 @@ export default function Board({
                 {mode === "quran" &&
                   (failed ? (
                     <div className="bd-empty" role="alert">
-                      {t("failed")} <button type="button" onClick={() => loadPage(page)}>{t("retry")}</button>
+                      {t("failed")} <button type="button" onClick={() => loadPage(shown, printed)}>{t("retry")}</button>
                     </div>
                   ) : !verses ? (
                     <div className="bd-empty" role="status">{t("loading")}</div>
+                  ) : printed && madani ? (
+                    <Madani pages={madani} suras={suras} basmala={basmalaOf} word={printedWord} end={printedEnd} />
                   ) : (
                     <div className="bd-mushaf" lang="ar" dir="rtl">
                       {pageWords.map(({ v, head, items }) => {
@@ -1351,6 +1490,11 @@ export default function Board({
                   every picture made from it. */}
               {mode === "quran" && verses && (
                 <p className="bd-credit">
+                  {printed && madani ? (
+                    <>
+                      {t("printedSource")} · <a href="https://quran.com" target="_blank" rel="noopener noreferrer">quran.com</a> ·{" "}
+                    </>
+                  ) : null}
                   {t("source")} · <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">tanzil.net</a>
                 </p>
               )}

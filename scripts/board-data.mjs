@@ -49,6 +49,8 @@ writeFileSync(
   out + "index.json",
   JSON.stringify({
     source: "tanzil.net", sha256: sha, notice,
+    // The basmala as Tanzil writes it (verse 1:1), for surah headings.
+    basmala: verses.get("1:1"),
     suras: suras.map((s) => ({ ...s, page: firstPage[s.n] })),
     // Page of every verse start: [sura, aya] per page, from Tanzil's metadata.
     pages,
