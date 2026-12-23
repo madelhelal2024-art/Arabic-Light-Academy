@@ -2390,6 +2390,8 @@ const ar: Record<string, string> = {
   "Mark complete and continue": "أكملت الدرس، تابع",
   "This course has no lessons yet.": "لا توجد دروس في هذه الدورة بعد.",
   "Course content": "محتوى الدورة",
+  "Dark mode": "الوضع الليلي",
+  "Light mode": "الوضع النهاري",
   "Announcement bar": "شريط الإعلانات",
   "Placement requests go to": "طلبات تحديد المستوى تصل إلى",
   "All administrators": "كل المديرين",

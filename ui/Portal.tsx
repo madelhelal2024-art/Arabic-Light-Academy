@@ -27,6 +27,7 @@ import {
   Download,
   ArrowUpRight,
   Sun,
+  Moon,
   Presentation,
   MessageSquare,
   Clock3,
@@ -1107,6 +1108,9 @@ export default function Portal({
   useDateFields();
   const [building, build] = useState<Row | null | undefined>();
   const [lang, speak] = useState<Lang>("en");
+  // Light or dark, as set on <html> by the theme script (lib/theme.ts).
+  const [dark, setDark] = useState(false);
+  useEffect(() => setDark(document.documentElement.getAttribute("data-theme") === "dark"), []);
   useEffect(() => {
     // The dashboard speaks the language chosen here; otherwise the language
     // last used on the website, then the browser's, and Arabic for staff.
@@ -2470,6 +2474,22 @@ export default function Portal({
                   ))}
                 </select>
               )}
+              <button
+                className="icon theme-toggle"
+                aria-label={tr("Dark mode")}
+                aria-pressed={dark}
+                title={tr(dark ? "Light mode" : "Dark mode")}
+                onClick={() => {
+                  const next = dark ? "light" : "dark";
+                  document.documentElement.setAttribute("data-theme", next);
+                  try {
+                    localStorage.setItem("ala-theme", next);
+                  } catch {}
+                  setDark(!dark);
+                }}
+              >
+                {dark ? <Sun /> : <Moon />}
+              </button>
               <button
                 className="lang"
                 aria-label={tr("Language")}

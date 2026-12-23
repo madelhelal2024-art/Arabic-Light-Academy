@@ -276,3 +276,23 @@ if (document.body.dataset.editor === "true") {
       focusLayer(e.data.focus);
   });
 }
+
+// Light / dark switch: remembered in this browser (lib/theme.ts sets it on load).
+(() => {
+  const root = document.documentElement;
+  const sync = () =>
+    document.querySelectorAll("[data-theme-toggle]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(root.getAttribute("data-theme") === "dark")),
+    );
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-theme-toggle]");
+    if (!b) return;
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try {
+      localStorage.setItem("ala-theme", next);
+    } catch {}
+    sync();
+  });
+  sync();
+})();

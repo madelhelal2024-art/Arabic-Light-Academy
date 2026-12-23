@@ -1484,3 +1484,10 @@ a.tk-item:hover { text-decoration: underline; text-underline-offset: 4px; }
 .footer-brand { background: none !important; padding: 0 !important; width: 190px !important; }
 .footer-brand img { width: 100% !important; height: auto !important; max-height: 48px !important; object-fit: contain; object-position: left center; }
 [dir="rtl"] .footer-brand img { object-position: right center; }
+
+/* Light / dark switch in the header. */
+.theme-toggle { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line, #e2dfe3); border-radius: 50%; background: transparent; color: var(--ink, #303240); cursor: pointer; flex: none; }
+.theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle .i-sun, [data-theme="dark"] .theme-toggle .i-moon { display: none; }
+[data-theme="dark"] .theme-toggle .i-sun { display: block; }
+.theme-toggle:hover { border-color: #ad653c; color: #ad653c; }

@@ -1,6 +1,7 @@
 import model from "./v18.json";
 import dictionary from "./ar.json";
 import { formatArticle } from "./rich.ts";
+import { THEME_BOOT } from "./theme.ts";
 import {
   check,
   safeUrl,
@@ -939,7 +940,7 @@ export function render(
     (!noindex && adsenseClient()
       ? '<meta name="google-adsense-account" content="' + adsenseClient() + '">'
       : "") +
-    '<link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"></head><body data-editor="' +
+    '<script>' + THEME_BOOT + '</script><link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"><link rel="stylesheet" href="/dark-site.css"></head><body data-editor="' +
     editing +
     '" data-rates="' +
     esc(page.rates.join(",")) +

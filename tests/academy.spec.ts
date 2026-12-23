@@ -3755,3 +3755,34 @@ test("Strict CSP: a fresh nonce on every page and script, reports accepted, inje
   await page.goto("/ar");
   await expect(page.locator("html.ala-motion")).toHaveCount(1);
 });
+
+test("Dark mode: the device's setting first, then the visitor's choice, on the site and the platform", async ({
+  browser,
+}) => {
+  // A device set to dark opens the site dark.
+  const darkDevice = await browser.newContext({ baseURL: base, colorScheme: "dark" });
+  const p = await darkDevice.newPage();
+  await p.goto("/ar");
+  await expect(p.locator("html")).toHaveAttribute("data-theme", "dark");
+  const bg = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(bg).not.toBe("rgb(255, 255, 255)");
+  // The switch turns it light, and the choice is kept on the next page.
+  await p.locator("[data-theme-toggle]").click();
+  await expect(p.locator("html")).toHaveAttribute("data-theme", "light");
+  await p.goto("/about");
+  await expect(p.locator("html")).toHaveAttribute("data-theme", "light");
+  await darkDevice.close();
+  // A light device: the platform's switch turns it dark, and it stays dark.
+  const ctx = await browser.newContext({ baseURL: base, colorScheme: "light" });
+  const q = await ctx.newPage();
+  await sign(q, "student");
+  await expect(q.locator("html")).toHaveAttribute("data-theme", "light");
+  await q.locator("button.theme-toggle").click();
+  await expect(q.locator("html")).toHaveAttribute("data-theme", "dark");
+  await q.reload();
+  await expect(q.locator("html")).toHaveAttribute("data-theme", "dark");
+  // The website follows the same choice.
+  await q.goto("/");
+  await expect(q.locator("html")).toHaveAttribute("data-theme", "dark");
+  await ctx.close();
+});

@@ -455,6 +455,16 @@ export async function GET(
   return new Response(
     withNonce(sizeImages(render(page, layout, lang, member, false, extra + notice, dates)))
       // The language switch opens this same address in the other language.
+      // Light / dark switch beside the language switch.
+      .replace(
+        '<a class="switch"',
+        () =>
+          '<button type="button" class="theme-toggle" data-theme-toggle aria-label="' +
+          (ar ? "الوضع الليلي" : "Dark mode") +
+          '" title="' +
+          (ar ? "الوضع الليلي / النهاري" : "Dark / light mode") +
+          '"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M1.5 12h3M19.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button><a class="switch"',
+      )
       .replace(
         /(<a class="switch" href=")[^"]*(" id="locale">)/,
         (_, a, b) =>
