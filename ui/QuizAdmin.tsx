@@ -28,7 +28,7 @@ import {
   BookOpen,
   FileText,
 } from "lucide-react";
-import { tx } from "./i18n";
+import { activeLocale, tx } from "./i18n";
 import { api } from "./api";
 import type { Row, User } from "../lib/domain";
 import {
@@ -1666,6 +1666,7 @@ export function AttemptsManager({
           tone="blue"
         />
       </div>
+      <ResultsBoard rows={rows} attempts={mine} users={users} open={view} />
       <div className="panel row toolbar-filters">
         <select
           aria-label={tx("Course")}
@@ -1736,6 +1737,195 @@ export function AttemptsManager({
         />
       )}
     </div>
+  );
+}
+
+// ——— Results by program and level ———
+// For the administration: how learners do in each program and level, and
+// with which teacher, so teachers' work can be followed. Each attempt opens
+// with every answer.
+function ResultsBoard({
+  rows,
+  attempts,
+  users,
+  open,
+}: {
+  rows: Row[];
+  attempts: Row[];
+  users: People;
+  open: (a: Row) => void;
+}) {
+  const courses = new Map(rows.filter((r) => r.kind === "course").map((c) => [c.id, c]));
+  const quizzes = new Map(rows.filter((r) => r.kind === "quiz").map((q) => [q.id, q]));
+  const name = (id?: string) => users.find((u) => u.id === id)?.name || "—";
+  const programOf = (a: Row) => courses.get(a.course!)?.program || "Other";
+  const levelOf = (a: Row) => {
+    const c = courses.get(a.course!);
+    return c?.level?.trim() || c?.title || "—";
+  };
+  const programs = [...new Set(attempts.map(programOf))].sort();
+  const [program, setProgram] = useState("");
+  const [level, setLevel] = useState("");
+  const active = program && programs.includes(program) ? program : programs[0] || "";
+  const inProgram = attempts.filter((a) => programOf(a) === active);
+  const summary = (list: Row[]) => {
+    const done = list.map((a) => outcome(a, quizzes.get(a.ref!))).filter((o) => o.state !== "Needs grading");
+    const passed = done.filter((o) => o.state === "Passed").length;
+    const judged = done.filter((o) => o.state === "Passed" || o.state === "Failed").length;
+    return {
+      attempts: list.length,
+      learners: new Set(list.map((a) => a.student)).size,
+      average: done.length ? Math.round(done.reduce((n, o) => n + o.percent, 0) / done.length) : null,
+      pass: judged ? Math.round((passed * 100) / judged) : null,
+      waiting: list.length - done.length,
+    };
+  };
+  const levels = [...new Set(inProgram.map(levelOf))].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+  const teachers = [...new Set(inProgram.map((a) => courses.get(a.course!)?.teacher || ""))];
+  const shown = level ? inProgram.filter((a) => levelOf(a) === level) : [];
+  const tone = (n: number | null) => (n == null ? "" : n >= 80 ? "ok" : n >= 60 ? "Pending" : "off");
+  if (!attempts.length) return null;
+  return (
+    <section className="panel stack results-board">
+      <div className="row between">
+        <h3>{tx("Results by program and level")}</h3>
+        <small>{tx("Open a level to see each learner's answers.")}</small>
+      </div>
+      <div className="program-tabs" role="tablist">
+        {programs.map((p) => {
+          const n = attempts.filter((a) => programOf(a) === p).length;
+          return (
+            <button
+              key={p}
+              role="tab"
+              aria-selected={p === active}
+              className={p === active ? "on" : ""}
+              onClick={() => {
+                setProgram(p);
+                setLevel("");
+              }}
+            >
+              {tx(p)} <span className="tag">{n}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="level-cards">
+        {levels.map((l) => {
+          const s = summary(inProgram.filter((a) => levelOf(a) === l));
+          const who = [...new Set(inProgram.filter((a) => levelOf(a) === l).map((a) => name(courses.get(a.course!)?.teacher)))];
+          return (
+            <button key={l} className={"level-card" + (level === l ? " on" : "")} onClick={() => setLevel(level === l ? "" : l)}>
+              <b dir="auto">{tx(l)}</b>
+              <small dir="auto">{who.join("، ")}</small>
+              <span className="level-nums">
+                <span>
+                  <strong className={"tag " + tone(s.average)}>{s.average != null ? s.average + "%" : "—"}</strong>
+                  <small>{tx("Average")}</small>
+                </span>
+                <span>
+                  <strong>{s.pass != null ? s.pass + "%" : "—"}</strong>
+                  <small>{tx("Pass rate")}</small>
+                </span>
+                <span>
+                  <strong>{s.learners}</strong>
+                  <small>{tx("Learners")}</small>
+                </span>
+                <span>
+                  <strong>{s.attempts}</strong>
+                  <small>{tx("Attempts")}</small>
+                </span>
+              </span>
+              {s.waiting > 0 && (
+                <small className="warn">
+                  {s.waiting} {tx("waiting to be graded")}
+                </small>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {level && (
+        <div className="scroll">
+          <h4 dir="auto">{tx(level)}</h4>
+          <table>
+            <thead>
+              <tr>
+                <th>{tx("Learner")}</th>
+                <th>{tx("Teacher")}</th>
+                <th>{tx("Quiz")}</th>
+                <th>{tx("Score")}</th>
+                <th>{tx("Status")}</th>
+                <th>{tx("Date")}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown
+                .slice()
+                .sort((a, b) => b.created.localeCompare(a.created))
+                .map((a) => {
+                  const o = outcome(a, quizzes.get(a.ref!));
+                  const t = courses.get(a.course!)?.teacher;
+                  return (
+                    <tr key={a.id}>
+                      <td>
+                        <a href={"#person/" + a.student} target="_blank" rel="noreferrer" dir="auto">
+                          {name(a.student)}
+                        </a>
+                      </td>
+                      <td>{t ? <a href={"#person/" + t} target="_blank" rel="noreferrer" dir="auto">{name(t)}</a> : "—"}</td>
+                      <td dir="auto">{quizzes.get(a.ref!)?.title || a.title}</td>
+                      <td>
+                        <span className={"tag " + tone(o.state === "Needs grading" ? null : o.percent)}>
+                          {o.state === "Needs grading" ? "—" : o.percent + "%"}
+                        </span>
+                      </td>
+                      <td>{tx(o.state)}</td>
+                      <td>{new Date(a.created).toLocaleDateString(activeLocale())}</td>
+                      <td>
+                        <button onClick={() => open(a)}>{tx("See the answers")}</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="scroll">
+        <h4>{tx("Teachers in this program")}</h4>
+        <table>
+          <thead>
+            <tr>
+              <th>{tx("Teacher")}</th>
+              <th>{tx("Learners")}</th>
+              <th>{tx("Attempts")}</th>
+              <th>{tx("Average")}</th>
+              <th>{tx("Pass rate")}</th>
+              <th>{tx("Waiting to be graded")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {teachers.map((t) => {
+              const s = summary(inProgram.filter((a) => (courses.get(a.course!)?.teacher || "") === t));
+              return (
+                <tr key={t || "none"}>
+                  <td>{t ? <a href={"#person/" + t} target="_blank" rel="noreferrer" dir="auto">{name(t)}</a> : tx("No teacher assigned")}</td>
+                  <td>{s.learners}</td>
+                  <td>{s.attempts}</td>
+                  <td>
+                    <span className={"tag " + tone(s.average)}>{s.average != null ? s.average + "%" : "—"}</span>
+                  </td>
+                  <td>{s.pass != null ? s.pass + "%" : "—"}</td>
+                  <td>{s.waiting}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 

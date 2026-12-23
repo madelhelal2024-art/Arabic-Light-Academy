@@ -5265,3 +5265,17 @@ details.panel[open] > summary { margin-bottom: 12px; }
 .source-pick { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 180px; gap: 12px; align-items: end; }
 .source-pick .row input { width: 80px; }
 @media (max-width: 800px) { .source-pick { grid-template-columns: 1fr; } }
+/* Results by program and level (administration) */
+.program-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #e8e9ed; padding-bottom: 10px; }
+.program-tabs button { border-radius: 999px; padding: 8px 16px; height: auto; display: inline-flex; gap: 8px; align-items: center; }
+.program-tabs button.on { background: #a65324; border-color: #a65324; color: #fff; }
+.program-tabs button.on .tag { background: #ffffff33; color: #fff; }
+.level-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.level-card { display: grid; gap: 6px; text-align: start; justify-items: start; padding: 14px; border: 1.5px solid #e8e9ed; border-radius: 15px; background: #fff; height: auto; }
+.level-card:hover, .level-card.on { border-color: #a65324; box-shadow: 0 0 0 2px #a6532422; }
+.level-card > small { color: #626677; }
+.level-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; margin-top: 4px; }
+.level-nums span { display: grid; gap: 2px; justify-items: center; background: #f6f4f7; border-radius: 10px; padding: 6px 4px; }
+.level-nums strong { font-size: 15px; }
+.level-nums small { color: #8a8f9c; font-size: 11px; }
+.results-board h4 { margin: 14px 0 8px; }
