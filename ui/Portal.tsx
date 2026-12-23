@@ -56,6 +56,7 @@ import type { QuizPage } from "./QuizAdmin";
 import Member from "./Member";
 import PersonFile, { MyPayslips } from "./PersonFile";
 import { Payments as PaymentsPage, Subscriptions as SubscriptionsPage } from "./Billing";
+import { ClassFile, CourseAttendance, EnrollmentsBoard, LinkCheck } from "./LiveOps";
 import {
   QuizAuthor,
   QuizKey,
@@ -1173,6 +1174,7 @@ export default function Portal({
     [query, filter] = useState(""),
     [peopleType, peopleFilter] = useState(""),
     [memberId, selectMember] = useState(""),
+    [classId, selectClass] = useState(""),
     [status, limit] = useState(""),
     [modal, dialog] = useState(""),
     [item, focus] = useState<Row>(),
@@ -1369,7 +1371,7 @@ export default function Portal({
     "attendance",
     rows,
     admin,
-    page === "Session statistics",
+    ["Session statistics", "Attendance", "Class file"].includes(page),
   );
   const canAdd =
     !parent &&
@@ -1528,6 +1530,18 @@ export default function Portal({
       try {
         label = decodeURIComponent(location.hash.slice(1));
       } catch {}
+      // A class's own page (staff), opened in its own tab.
+      if (label.startsWith("class/")) {
+        selectClass(label.slice(6));
+        setShortcut("");
+        setPage("Class file");
+        group("");
+        toggle(false);
+        dialog("");
+        err("");
+        window.scrollTo(0, 0);
+        return;
+      }
       // A person's full file (administrators), opened in its own tab.
       if (label.startsWith("person/")) {
         selectMember(label.slice(7));
@@ -1752,6 +1766,40 @@ export default function Portal({
               <b dir="auto">{v}</b>
             </div>
           ) : null,
+        )}
+        {r.kind === "evaluation" && (teacher || admin) && (
+          <form
+            className="stack evaluation-edit"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              const ok = await send({
+                action: "editEvaluation",
+                id: r.id,
+                score: Number(f.get("score")),
+                body: String(f.get("body") || ""),
+              });
+              if (ok) dialog("");
+            }}
+          >
+            <h4>{tx("Edit the evaluation")}</h4>
+            <label>
+              {tx("Score")}
+              <input name="score" type="number" min={0} max={100} required defaultValue={r.score} />
+            </label>
+            <label>
+              {tx("Comment")}
+              <textarea name="body" dir="auto" rows={3} maxLength={8000} defaultValue={r.body} />
+            </label>
+            <button className="primary" disabled={busy}>
+              {tx("Save")}
+            </button>
+          </form>
+        )}
+        {r.kind === "session" && admin && (
+          <a className="button" href={"#class/" + r.id} target="_blank" rel="noreferrer">
+            {tx("Open the class page")}
+          </a>
         )}
         {r.kind === "session" && !r.archived && (teacher || admin) && (
           <SessionRoster
@@ -2911,7 +2959,28 @@ export default function Portal({
                 send={send}
               />
             ) : page === "Teacher monitoring" && admin ? (
-              <TeacherMonitor rows={rows} users={users} />
+              <div className="stack">
+                <TeacherMonitor rows={rows} users={users} />
+                <LinkCheck rows={rows} users={users} />
+              </div>
+            ) : page === "Class file" && staff ? (
+              <ClassFile id={classId} rows={rows} attendance={attendanceLog.rows} users={d.users} />
+            ) : page === "Attendance" && admin ? (
+              <div className="stack">
+                <CourseAttendance rows={rows} attendance={attendanceLog.rows} users={d.users} />
+                <details className="panel">
+                  <summary>{tx("All attendance records")}</summary>
+                  {table}
+                </details>
+              </div>
+            ) : page === "Enrollments" && admin ? (
+              <div className="stack">
+                <EnrollmentsBoard rows={rows} users={d.users} />
+                <details className="panel">
+                  <summary>{tx("Manage enrolment records")}</summary>
+                  {table}
+                </details>
+              </div>
             ) : page === "Live courses" && admin ? (
               <LiveCourses rows={rows} users={users} busy={busy} send={send} />
             ) : page === "Session statistics" && staff ? (

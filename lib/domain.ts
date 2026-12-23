@@ -2954,6 +2954,22 @@ export function operate(s: State, u: User, p: any) {
   if (p.action === "create") ensureAllowed(s, u, p.kind);
   if (p.action === "reschedule") ensureAllowed(s, u, "session");
   if (p.action === "grade") ensureAllowed(s, u, "grade");
+  // A teacher's evaluation of a learner (score and comment): its author or
+  // the course's teacher may correct it, and administrators.
+  if (p.action === "editEvaluation") {
+    const r = find(p.id, "evaluation");
+    check(
+      admin || (teacher && (r.author === u.id || active(s, u, r.course))),
+      "Access denied",
+      403,
+    );
+    patch(r, {
+      score: num(p.score, 100),
+      body: body(),
+      ...(p.title ? { title: title() } : {}),
+    });
+    return;
+  }
   if (p.action === "edit") {
     const r = find(p.id);
     ensureAllowed(s, u, r.kind);

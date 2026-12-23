@@ -2689,8 +2689,10 @@ test("Live courses: the admin picks a teacher and learners and generates the cla
   await page.getByRole("button", { name: "Remove this class" }).last().click();
   await expect(page.locator("ol.generated li")).toHaveCount(3);
   await page.getByRole("button", { name: /Create the live course/ }).click();
-  const card = page.locator("article", { hasText: "Planned live course" });
+  // Live courses are listed in a folder per teacher.
+  const card = page.locator(".teacher-folder tr", { hasText: "Planned live course" });
   await expect(card).toBeVisible();
+  await expect(card).toContainText(/Starting soon|Not started|Running/);
   const info = await (await page.request.get("/api/academy")).json();
   const course = info.rows.find(
     (r: any) => r.kind === "course" && r.title === "Planned live course",
@@ -2880,7 +2882,8 @@ test("Live classes: the teacher sets one link and messages learners; the learner
     .getByLabel(/Meeting link for all upcoming classes/)
     .fill("https://zoom.us/j/987654321");
   await card.getByRole("button", { name: "Save for all classes" }).click();
-  await expect(card.locator(".classes-table a").first()).toContainText("Zoom");
+  // The link is named for what it does, whatever the platform.
+  await expect(card.locator(".classes-table a").first()).toContainText("Open the class link");
   await expect(card.locator(".classes-table a")).toHaveCount(2);
   const wa = card.getByRole("link", { name: /Message on WhatsApp/ });
   const href = (await wa.getAttribute("href"))!;
@@ -2909,7 +2912,7 @@ test("Live classes: the teacher sets one link and messages learners; the learner
   await openPage(page, "Teacher monitoring");
   await expect(
     page.locator(".monitor-card", { hasText: "Link course" }).first(),
-  ).toContainText("Zoom");
+  ).toContainText("Open the class link");
   await teacher.close();
   await learner.close();
 });
@@ -4034,4 +4037,47 @@ test("Programs page: five programs with who they suit, and a FAQ; program pages'
   await expect(page.getByRole("heading", { name: "اختر مسارك الدراسي" })).toBeVisible();
   await page.goto("/ar/arabic");
   await expect(page.getByRole("heading", { name: "المرحلة الرابعة: المتميزة" })).toBeVisible();
+});
+
+test("Live teaching: courses by teacher, meeting links, a class's page and attendance by course", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await sign(page, "admin");
+  const get = async () => (await (await page.request.get("/api/academy")).json()) as any;
+  const run = (p: any) => act(page, p);
+  const d = await get();
+  const teacher = d.users.find((u: any) => u.role === "teacher");
+  const learner = d.users.find((u: any) => u.email === "student@academy.test");
+  await run({ action: "create", kind: "course", title: "Live board course", program: "Arabic Language", teacher: teacher.id, mode: "Live" });
+  let rows = (await get()).rows;
+  const course = rows.find((r: any) => r.kind === "course" && r.title === "Live board course");
+  await run({ action: "status", id: course.id, status: "Published" });
+  await run({ action: "create", kind: "enrollment", course: course.id, student: learner.id });
+  const start = new Date(Date.now() + 2 * 864e5);
+  start.setUTCMinutes(0, 0, 0);
+  await run({
+    action: "create", kind: "session", course: course.id, title: "Board class",
+    start: start.toISOString(), end: new Date(start.getTime() + 36e5).toISOString(),
+  });
+  rows = (await get()).rows;
+  const session = rows.find((r: any) => r.kind === "session" && r.title === "Board class");
+  await page.goto("/lms/admin#Live%20courses");
+  // The data was changed through the API: load it again.
+  await page.reload();
+  await expect(page.locator(".teacher-folder").filter({ hasText: teacher.name })).toContainText("Live board course");
+  await expect(page.locator(".teacher-folder").filter({ hasText: "Live board course" })).toContainText("Starting soon");
+  await page.goto("/lms/admin#Teacher%20monitoring");
+  await expect(page.getByText("Meeting links · next 7 days")).toBeVisible();
+  // The class without a link is the first one flagged for this teacher.
+  await expect(page.locator("tr").filter({ hasText: teacher.name }).first()).toContainText("Live board course");
+  await page.goto("/lms/admin#class/" + session.id);
+  await expect(page.locator(".class-file")).toContainText("Board class");
+  await expect(page.locator(".class-file")).toContainText("Live board course");
+  await expect(page.locator(".class-file")).toContainText(learner.name);
+  await expect(page.locator(".class-file")).toContainText("The teacher has not added a link");
+  await page.goto("/lms/admin#Enrollments");
+  await expect(page.locator(".enrollments-board tr").filter({ hasText: "Live board course" })).toContainText("Live");
+  await page.goto("/lms/admin#Attendance");
+  await expect(page.getByText("Attendance by course")).toBeVisible();
+  expect(errors).toEqual([]);
 });

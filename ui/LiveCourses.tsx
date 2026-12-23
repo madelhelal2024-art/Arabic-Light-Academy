@@ -1,6 +1,7 @@
 "use client";
 // Live courses: pick or create a course, its teacher and learners, the books
 // it includes, and generate its classes from a weekly pattern.
+import { LiveBoard } from "./LiveOps";
 import { useMemo, useState } from "react";
 import { CalendarClock, Plus, Users, Video, X } from "lucide-react";
 import { tx } from "./i18n";
@@ -103,73 +104,7 @@ export function LiveCourses({
           <p>{tx("No live courses yet")}</p>
         </div>
       ) : (
-        <div className="quiz-grid">
-          {live.map((c) => {
-            const mine = sessions
-              .filter((x) => x.course === c.id)
-              .sort((a, b) => a.start!.localeCompare(b.start!));
-            const next = mine.find(
-              (x) => x.status === "Scheduled" && x.start! > now,
-            );
-            const learners = rows.filter(
-              (r) =>
-                r.kind === "enrollment" &&
-                r.course === c.id &&
-                r.status === "Active",
-            ).length;
-            return (
-              <article className="quiz-card" key={c.id}>
-                <div className="quiz-title">
-                  <i>
-                    <Video />
-                  </i>
-                  <span>
-                    <b dir="auto">{c.title}</b>
-                    <small>
-                      {tx("Teacher")}: {name(c.teacher)}
-                      {c.team?.length
-                        ? " + " + c.team.map(name).join("، ")
-                        : ""}
-                    </small>
-                  </span>
-                </div>
-                <div className="quiz-nums">
-                  <span>
-                    <b>{mine.length}</b>
-                    <small>{tx("Classes")}</small>
-                  </span>
-                  <span className="green">
-                    <b>{learners}</b>
-                    <small>{tx("Learners")}</small>
-                  </span>
-                  <span className="teal">
-                    <b>{c.books?.length || 0}</b>
-                    <small>{tx("Books")}</small>
-                  </span>
-                </div>
-                {!!c.paired?.length && (
-                  <small className="muted-note" dir="auto">
-                    {tx("With recorded courses")}:{" "}
-                    {c.paired
-                      .map(
-                        (id) =>
-                          rows.find((r) => r.kind === "course" && r.id === id)
-                            ?.title,
-                      )
-                      .filter(Boolean)
-                      .join("، ")}
-                  </small>
-                )}
-                <footer>
-                  <CalendarClock />
-                  {next
-                    ? tx("Next class") + ": " + when(next.start)
-                    : tx("No upcoming classes")}
-                </footer>
-              </article>
-            );
-          })}
-        </div>
+        <LiveBoard rows={rows} users={users} busy={busy} send={send} />
       )}
     </div>
   );

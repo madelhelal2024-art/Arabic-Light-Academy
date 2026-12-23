@@ -5168,3 +5168,55 @@ table.attempts td {
   .coupon-preview { position: static; }
 }
 .muted-line { display: block; color: #8a8f9c; font-size: 12px; }
+/* Live teaching (administration) */
+.figure-btn { display: grid; gap: 4px; text-align: start; justify-items: start; padding: 15px; border: 1px solid #e8e9ed; border-radius: 15px; background: #fff; height: auto; }
+.figure-btn small { color: #626677; font-weight: 600; }
+.figure-btn strong { font-size: 22px; color: #303240; }
+.figure-btn span { color: #8a8f9c; font-size: 12px; }
+.figure-btn:hover, .figure-btn.on { border-color: #a65324; box-shadow: 0 0 0 2px #a6532422; }
+.teacher-folder { padding: 0; overflow: hidden; }
+.teacher-folder .scroll { padding: 0 18px 14px; }
+.folder-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 16px 20px; border: 0; border-radius: 0; background: #faf7f4; justify-content: flex-start; height: auto; }
+.folder-head > svg:first-child { color: #a65324; }
+.folder-head b { font-size: 16px; }
+.folder-head .folder-link { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; color: #a65324; margin-inline-start: auto; }
+.folder-head .folder-link svg, .folder-head > svg:last-child { width: 16px; height: 16px; }
+.folder-head .folder-link + svg { margin-inline-start: 6px; }
+.folder-head:not(:has(.folder-link)) > svg:last-child { margin-inline-start: auto; }
+.class-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.class-head h2 { margin: 4px 0; }
+.class-head p { margin: 0; color: #626677; }
+.class-head .warn, .warn { color: #a3352b; }
+.attendance-grid th { white-space: nowrap; text-align: center; }
+.attendance-grid th small { display: block; color: #8a8f9c; font-weight: 400; font-size: 11px; }
+.attendance-grid td.cell { text-align: center; font-weight: 700; }
+.attendance-grid td.Present { color: #10785b; background: #eaf7f1; }
+.attendance-grid td.Absent { color: #a3352b; background: #fdeeed; }
+.attendance-grid td.Excused { color: #99501b; background: #fdf3e4; }
+.attendance-grid td.none { color: #b5b8c2; }
+.course-attendance .row.between select { max-width: 360px; }
+.progress-cell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.progress-cell .bar { width: 70px; height: 7px; border-radius: 5px; background: #eceaf0; overflow: hidden; display: inline-block; }
+.progress-cell .bar i { display: block; height: 100%; background: #a65324; }
+details.panel > summary { cursor: pointer; font-weight: 700; }
+details.panel[open] > summary { margin-bottom: 12px; }
+.enrollments-board .panel.row { flex-wrap: wrap; gap: 8px; }
+/* A course's learners inside the live courses page */
+.learners-toggle { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: 10px; font-size: 12px; color: #a65324; padding: 2px 8px; height: auto; }
+.learners-toggle svg { width: 14px; height: 14px; }
+.learners-row > td { background: #fbf8f5; }
+.course-learners { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; padding: 6px 0; }
+.learner-card { background: #fff; border: 1px solid #e8e9ed; border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.learner-card header a { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
+.learner-card header svg { width: 14px; height: 14px; color: #8697aa; }
+.learner-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.learner-nums span { display: grid; gap: 2px; background: #f6f4f7; border-radius: 10px; padding: 8px 10px; }
+.learner-nums span:last-child { grid-column: 1 / -1; }
+.learner-nums small, .teacher-note small { color: #626677; }
+.teacher-note { border-top: 1px dashed #e2dfe3; padding-top: 8px; display: grid; gap: 4px; }
+.teacher-note p { margin: 0; line-height: 1.6; }
+.teacher-note .plain { justify-self: start; color: #a65324; padding: 0; height: auto; }
+.monitor-names { display: flex; flex-wrap: wrap; gap: 6px; }
+.monitor-names a { font-size: 12px; background: #f6f4f7; border-radius: 999px; padding: 3px 10px; color: #303240; text-decoration: none; }
+.monitor-names a:hover { background: #fbf2ea; color: #a65324; }
+.evaluation-edit { border-top: 1px solid #e8e9ed; padding-top: 12px; margin-top: 6px; }

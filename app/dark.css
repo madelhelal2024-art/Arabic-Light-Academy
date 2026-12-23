@@ -363,4 +363,29 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .coupon-card{border:2px dashed #33333388}
 :where(html[data-theme="dark"]) .coupon-card::before,:where(html[data-theme="dark"]) .coupon-card::after{background:#1e2127}
 :where(html[data-theme="dark"]) .muted-line{color:#a4a8b2}
+:where(html[data-theme="dark"]) .figure-btn{border:1px solid #333641;background:#1e2127}
+:where(html[data-theme="dark"]) .figure-btn small{color:#b6b8c3}
+:where(html[data-theme="dark"]) .figure-btn strong{color:#cfd0d9}
+:where(html[data-theme="dark"]) .figure-btn span{color:#a4a8b2}
+:where(html[data-theme="dark"]) .folder-head{background:#231a11}
+:where(html[data-theme="dark"]) .folder-head > svg:first-child{color:#d99670}
+:where(html[data-theme="dark"]) .folder-head .folder-link{color:#d99670}
+:where(html[data-theme="dark"]) .class-head p{color:#b6b8c3}
+:where(html[data-theme="dark"]) .class-head .warn,:where(html[data-theme="dark"]) .warn{color:#d58078}
+:where(html[data-theme="dark"]) .attendance-grid th small{color:#a4a8b2}
+:where(html[data-theme="dark"]) .attendance-grid td.Present{color:#64e2bf;background:#13281e}
+:where(html[data-theme="dark"]) .attendance-grid td.Absent{color:#d58078;background:#251312}
+:where(html[data-theme="dark"]) .attendance-grid td.Excused{color:#dd9a69;background:#282013}
+:where(html[data-theme="dark"]) .progress-cell .bar{background:#1e1a25}
+:where(html[data-theme="dark"]) .learners-toggle{color:#d99670}
+:where(html[data-theme="dark"]) .learners-row > td{background:#221a11}
+:where(html[data-theme="dark"]) .learner-card{background:#1e2127;border:1px solid #333641}
+:where(html[data-theme="dark"]) .learner-card header svg{color:#9ea8b3}
+:where(html[data-theme="dark"]) .learner-nums span{background:#1c171f}
+:where(html[data-theme="dark"]) .learner-nums small,:where(html[data-theme="dark"]) .teacher-note small{color:#b6b8c3}
+:where(html[data-theme="dark"]) .teacher-note{border-top:1px dashed #403942}
+:where(html[data-theme="dark"]) .teacher-note .plain{color:#d99670}
+:where(html[data-theme="dark"]) .monitor-names a{background:#1c171f;color:#cfd0d9}
+:where(html[data-theme="dark"]) .monitor-names a:hover{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) .evaluation-edit{border-top:1px solid #333641}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

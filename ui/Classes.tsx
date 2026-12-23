@@ -18,7 +18,6 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { tx, activeLocale } from "./i18n";
-import { platformOf } from "./Sessions";
 import type { Row } from "../lib/domain";
 
 type Person = { id: string; name: string; role: string; enabled?: boolean };
@@ -196,7 +195,6 @@ export function TeacherClasses({
                   }
                 />
               </label>
-              {link && <span className="tag">{platformOf(link)}</span>}
               <button
                 className="primary"
                 disabled={busy || !upcoming.length || !link || link === current}
@@ -236,7 +234,7 @@ export function TeacherClasses({
                         <td>
                           {s.url ? (
                             <a href={s.url} target="_blank" rel="noreferrer">
-                              {platformOf(s.url)} <ArrowUpRight />
+                              {tx("Open the class link")} <ArrowUpRight />
                             </a>
                           ) : (
                             <small className="warn">{tx("No link yet")}</small>
@@ -360,7 +358,7 @@ export function StudentClasses({ rows }: { rows: Row[] }) {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  <Video /> {tx("Join the class")} ({platformOf(s.url)})
+                  <Video /> {tx("Join the class")}
                 </a>
               ) : (
                 <small className="muted-note">
@@ -428,6 +426,19 @@ export function TeacherMonitor({
         <small>
           {when(s.start!)} · {minutes(s)} {tx("min")} · <Users /> {learners(s)}
         </small>
+        {/* Who is in the class, each opening their file. */}
+        <div className="monitor-names">
+          {rows
+            .filter((e) => e.kind === "enrollment" && e.course === s.course && e.status === "Active")
+            .map((e) => users.find((u) => u.id === e.student))
+            .filter(Boolean)
+            .slice(0, 12)
+            .map((u) => (
+              <a key={u!.id} href={"#person/" + u!.id} target="_blank" rel="noreferrer" dir="auto">
+                {u!.name}
+              </a>
+            ))}
+        </div>
         {s.url ? (
           <a
             className={"button" + (isLive ? " primary" : "")}
@@ -436,8 +447,7 @@ export function TeacherMonitor({
             rel="noreferrer"
           >
             <Video />{" "}
-            {isLive ? tx("Join the live class") : tx("Open the class link")} (
-            {platformOf(s.url)})
+            {isLive ? tx("Join the live class") : tx("Open the class link")}
           </a>
         ) : (
           <small className="warn">
