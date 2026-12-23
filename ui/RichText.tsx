@@ -337,10 +337,29 @@ export default function RichText({
           aria-label={label || placeholder}
           data-placeholder={placeholder}
           style={{ minHeight: rows * 1.6 + "em" }}
-          onFocus={() =>
-            document.execCommand("defaultParagraphSeparator", false, "p")
-          }
-          onInput={emit}
+          onFocus={() => {
+            document.execCommand("defaultParagraphSeparator", false, "p");
+            // An empty editor starts with a paragraph, so the first line can
+            // be aligned and Enter starts the next one.
+            if (box.current && !box.current.textContent?.trim() && !box.current.querySelector("img,table")) {
+              box.current.innerHTML = "<p><br></p>";
+              const r = document.createRange();
+              r.setStart(box.current.firstChild!, 0);
+              r.collapse(true);
+              const sel = getSelection();
+              sel?.removeAllRanges();
+              sel?.addRange(r);
+            }
+          }}
+          onInput={() => {
+            // Text typed straight into the editor (not inside a paragraph)
+            // goes into one, keeping the caret where it was.
+            const sel = getSelection();
+            const at = sel?.anchorNode;
+            if (box.current && at && at.parentNode === box.current && at.nodeType === Node.TEXT_NODE)
+              document.execCommand("formatBlock", false, "p");
+            emit();
+          }}
           onBlur={emit}
           onPaste={(e) => {
             // Paste as plain text so foreign styles and scripts stay out.

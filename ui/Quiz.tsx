@@ -1,5 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { markDirty } from "./unsaved";
 import { Plus, Trash2 } from "lucide-react";
 import type { Question, Row } from "../lib/domain";
 import { useT } from "./i18n";
@@ -195,7 +196,10 @@ export function QuizAuthor({
 }) {
   const t = useT();
   const [next, choose] = useState<Kind>("truefalse");
+  // Any edit counts as unsaved work until the editor closes or saves.
+  useEffect(() => () => markDirty(false), []);
   function update(index: number, patch: Partial<EditableQuestion>) {
+    markDirty(true);
     onChange(items.map((q, i) => (i === index ? { ...q, ...patch } : q)));
   }
   const total = items.reduce((n, q) => n + (Number(q.points) || 1), 0);

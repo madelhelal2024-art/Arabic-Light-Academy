@@ -41,7 +41,7 @@ function receiptSheet(r: Row, learner: string) {
     .rc-foot{margin-top:28px;color:#626677;font-size:12px;line-height:1.7}
   </style>
   <div class="rc-head">
-    <div><h1>إيصال دفع</h1><p>Payment receipt</p><p style="margin-top:10px"><b>أكاديمية نور العربية</b> · Arabic Light Academy</p></div>
+    <div><h1>إيصال دفع</h1><p>Payment receipt</p><p style="margin-top:10px"><b>أكاديمية نور العربية</b> · Arabic Light Academy</p><p dir="ltr" style="text-align:right">www.arabiclightacademy.org</p></div>
     <div class="rc-no"><small>رقم الإيصال · Receipt no.</small><br><b dir="ltr">${esc(r.receipt || "—")}</b><br><small dir="ltr">${esc(day(r.paidAt || r.updated))}</small></div>
   </div>
   <table>
@@ -58,7 +58,7 @@ function receiptSheet(r: Row, learner: string) {
   <div class="rc-total"><span>المبلغ المدفوع · Amount paid</span><span dir="ltr">${esc(money(r.amount || 0, r.currency || "USD"))}</span></div>
   <div class="rc-stamp">${r.status === "Refunded" ? "مُسترد · Refunded" : "مدفوع · Paid"}</div>
   ${r.body ? `<p class="rc-foot" dir="auto">${esc(r.body)}</p>` : ""}
-  <p class="rc-foot">شكرًا لثقتكم في أكاديمية نور العربية. هذا الإيصال صادر إلكترونيًا ولا يحتاج إلى توقيع.<br>Thank you for learning with Arabic Light Academy. This receipt was issued electronically and needs no signature.</p>`;
+  <p class="rc-foot">شكرًا لثقتكم في أكاديمية نور العربية. هذا الإيصال صادر إلكترونيًا ولا يحتاج إلى توقيع.<br>Thank you for learning with Arabic Light Academy. This receipt was issued electronically and needs no signature.<br><span dir="ltr">www.arabiclightacademy.org</span></p>`;
   return el;
 }
 export function receiptPdf(r: Row, learner: string) {

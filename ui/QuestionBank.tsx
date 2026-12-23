@@ -29,6 +29,7 @@ import { tx } from "./i18n";
 import { ai, api } from "./api";
 import { QuizAuthor, QuizResponse, asHtml, blank, kindLabels, type Kind, type EditableQuestion } from "./Quiz";
 import type { Question } from "../lib/domain";
+import { leaveOk, markDirty } from "./unsaved";
 import RichText, { RichView } from "./RichText";
 import {
   toEditable,
@@ -882,7 +883,12 @@ function QuestionEditor({
   const [reading, setReading] = useState(!!old?.passage);
   const [problem, fail] = useState("");
   const type = (q.type ?? "single") as Kind;
-  const put = (patch: Partial<typeof meta>) => setMeta({ ...meta, ...patch });
+  const put = (patch: Partial<typeof meta>) => {
+    markDirty(true);
+    setMeta({ ...meta, ...patch });
+  };
+  // Leaving with unsaved changes asks first.
+  const leave = () => leaveOk() && done();
   async function store(next: boolean) {
     fail("");
     if (!q.prompt.trim()) return fail(tx("Write the question first."));
@@ -900,7 +906,10 @@ function QuestionEditor({
         ? items.map((x, i) => (i === index ? item : x))
         : [...items, item];
     const ok = await save(bank, list);
-    if (ok) next ? again() : done();
+    if (ok) {
+      markDirty(false);
+      next ? again() : done();
+    }
   }
   return (
     <div className="stack question-bank">
@@ -909,7 +918,7 @@ function QuestionEditor({
           <h2>{old ? tx("Edit question") : tx("Add question")}</h2>
           <small dir="auto">{bank.title}</small>
         </div>
-        <button type="button" onClick={done}>
+        <button type="button" onClick={leave}>
           <ArrowRight /> {tx("Back to the bank")}
         </button>
       </div>
@@ -946,7 +955,10 @@ function QuestionEditor({
               <input
                 type="checkbox"
                 checked={reading}
-                onChange={(e) => setReading(e.target.checked)}
+                onChange={(e) => {
+                  markDirty(true);
+                  setReading(e.target.checked);
+                }}
                 style={{ width: "auto" }}
               />{" "}
               {tx("Reading question: add a passage before the question")}
@@ -1064,7 +1076,7 @@ function QuestionEditor({
             <button type="button" disabled={busy} onClick={() => store(true)}>
               <Plus /> {tx("Save and add another")}
             </button>
-            <button type="button" onClick={done}>
+            <button type="button" onClick={leave}>
               <X /> {tx("Cancel")}
             </button>
             {problem && <p role="alert">{problem}</p>}
@@ -1078,7 +1090,10 @@ function QuestionEditor({
                   type="button"
                   key={n}
                   className={q.points === n ? "selected" : ""}
-                  onClick={() => setQ({ ...q, points: n })}
+                  onClick={() => {
+                    markDirty(true);
+                    setQ({ ...q, points: n });
+                  }}
                 >
                   {n}
                 </button>
@@ -1117,7 +1132,10 @@ function QuestionEditor({
                 dir="auto"
                 value={tags}
                 placeholder={tx("Separated by commas")}
-                onChange={(e) => setTags(e.target.value)}
+                onChange={(e) => {
+                  markDirty(true);
+                  setTags(e.target.value);
+                }}
               />
             </label>
           </div>

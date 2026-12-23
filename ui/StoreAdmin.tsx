@@ -1,5 +1,8 @@
 "use client";
 import { useState } from "react";
+import dynamic from "next/dynamic";
+import { FileView } from "./PdfView";
+const HtmlLesson = dynamic(() => import("./CourseBuilder").then((m) => m.HtmlLesson), { ssr: false });
 import {
   BookOpen,
   Plus,
@@ -55,6 +58,8 @@ export function BooksAdmin({
     start ? null : undefined,
   );
   const [type, setType] = useState("");
+  // The book itself, opened here (not its store page).
+  const [viewing, view] = useState<Row | null>(null);
   const all = rows.filter((r) => r.kind === "book");
   const books = all.filter((b) => !type || bookType(b) === type);
   const sold = (id: string) =>
@@ -76,6 +81,7 @@ export function BooksAdmin({
     );
   return (
     <div className="stack store-admin">
+      {viewing && <BookPreview book={viewing} rows={rows} close={() => view(null)} />}
       <div className="panel row between">
         <div>
           <h2>
@@ -164,13 +170,17 @@ export function BooksAdmin({
                   </span>
                 </div>
                 <div className="row actions">
+                  <button type="button" onClick={() => view(b)}>
+                    {tx("View")}
+                  </button>
                   <a
-                    className="button"
+                    className="button plain"
                     href={"/library/" + b.id}
                     target="_blank"
                     rel="noreferrer"
+                    title={tx("How buyers see it")}
                   >
-                    {tx("View")}
+                    {tx("Store page")}
                   </a>
                   <button
                     type="button"
@@ -1219,6 +1229,7 @@ function CouponForm({
     start: localDate(editing?.start),
     end: localDate(editing?.end),
     limit: editing?.limit != null ? String(editing.limit) : "",
+    perLearner: editing?.perLearner != null ? String(editing.perLearner) : "1",
     status: editing?.status || "Active",
   });
   const up = (k: keyof typeof f) => (e: { target: { value: string } }) =>
@@ -1300,8 +1311,18 @@ function CouponForm({
             </select>
           </label>
           <label>
-            {tx("Usage limit")}
+            {tx("Total uses")}
             <input type="number" min={0} value={f.limit} onChange={up("limit")} placeholder={tx("Unlimited")} />
+          </label>
+          <label>
+            {tx("Uses per learner")}
+            <select value={f.perLearner} onChange={up("perLearner")}>
+              <option value="1">{tx("Once")}</option>
+              <option value="2">{tx("Twice")}</option>
+              <option value="3">3</option>
+              <option value="5">5</option>
+              <option value="">{tx("Unlimited")}</option>
+            </select>
           </label>
           <label>
             {tx("Valid from")}
@@ -1336,6 +1357,9 @@ function CouponForm({
           <strong dir="ltr">{f.code || "COUPON"}</strong>
           <b dir="ltr">{off}</b>
           <small>{tx("off")}</small>
+          <span>
+            {f.perLearner === "1" ? tx("Once per learner") : f.perLearner ? f.perLearner + " " + tx("times per learner") : tx("No limit per learner")}
+          </span>
           {(f.end || f.min) && (
             <span>
               {f.end ? tx("Until") + " " + new Date(f.end).toLocaleDateString() : ""}
@@ -1351,6 +1375,55 @@ function CouponForm({
           </button>
         )}
       </aside>
+    </div>
+  );
+}
+
+// A book opened for the administration: the PDF in the reader, an
+// interactive (HTML) book as learners see it, a series with its lessons.
+function BookPreview({ book, rows, close }: { book: Row; rows: Row[]; close: () => void }) {
+  const lessons = rows
+    .filter((r) => r.kind === "readlesson" && r.ref === book.id)
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  return (
+    <div className="shade" onClick={close}>
+      <section className="dialog book-preview" role="dialog" aria-label={book.title} onClick={(e) => e.stopPropagation()}>
+        <header className="row between">
+          <h2 dir="auto">{book.title}</h2>
+          <button type="button" onClick={close} aria-label={tx("Close")}>
+            ×
+          </button>
+        </header>
+        {book.file && book.format === "pdf" ? (
+          <FileView file={book.file} title={book.title} download print />
+        ) : book.file && book.format === "html" ? (
+          <HtmlLesson file={book.file} />
+        ) : book.format === "series" || lessons.length ? (
+          <div className="stack">
+            <p>{tx("A series: open any lesson as learners read it.")}</p>
+            {lessons.map((l) => (
+              <a key={l.id} className="button" href={"/library/read/" + l.id} target="_blank" rel="noreferrer" dir="auto">
+                {l.title}
+              </a>
+            ))}
+            {!lessons.length && <p className="empty">{tx("No lessons in this book yet.")}</p>}
+          </div>
+        ) : book.url ? (
+          <a className="button primary" href={book.url} target="_blank" rel="noreferrer">
+            {tx("Open the book's link")}
+          </a>
+        ) : book.items?.length ? (
+          <div className="stack">
+            <p>{tx("A package of these books:")}</p>
+            {book.items.map((id) => {
+              const x = rows.find((r) => r.id === id);
+              return x ? <b key={id} dir="auto">{x.title}</b> : null;
+            })}
+          </div>
+        ) : (
+          <p className="empty">{tx("This book has no file yet. Edit it to add one.")}</p>
+        )}
+      </section>
     </div>
   );
 }

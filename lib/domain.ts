@@ -70,6 +70,8 @@ export type Row = {
   // must cost.
   cap?: number;
   min?: number;
+  // How many times one buyer may use a coupon (none: no limit).
+  perLearner?: number;
   // Profile details (row kind "profile", ref = the user).
   phone?: string;
   city?: string;

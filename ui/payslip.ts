@@ -52,7 +52,7 @@ function sheet(slip: Row, teacher: string) {
   </style>
   <div class="ps-head">
     <div><h1>كشف مستحقات المعلم</h1><p>Teacher pay statement</p></div>
-    <div style="text-align:left"><b>أكاديمية نور العربية</b><p>Arabic Light Academy</p></div>
+    <div style="text-align:left"><b>أكاديمية نور العربية</b><p>Arabic Light Academy</p><p dir="ltr">www.arabiclightacademy.org</p></div>
   </div>
   <div class="ps-meta">
     <div><small>المعلم · Teacher</small><b dir="auto">${esc(teacher)}</b></div>

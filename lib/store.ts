@@ -182,6 +182,20 @@ export function quote(
     coupon: Row | undefined;
   if (String(code ?? "").trim()) {
     coupon = couponFits(s, findCoupon(s, code), currency);
+    // How many times one learner (or parent) may use the code.
+    check(
+      !coupon.perLearner ||
+        !buyer ||
+        s.rows.filter(
+          (r) =>
+            r.kind === "order" &&
+            r.coupon === coupon!.id &&
+            r.student === buyer.id &&
+            r.status === "Approved",
+        ).length < coupon.perLearner,
+      "You have already used this code.",
+      400,
+    );
     check(
       !coupon.min || subtotal >= coupon.min,
       "This code needs a purchase of at least " + coupon.min + " " + currency + ".",
@@ -431,6 +445,13 @@ export function cleanCoupon(p: any) {
   // Optional limits: the most a percentage takes off, and the least a cart
   // must cost for the code to apply.
   const cap = p.cap == null || p.cap === "" ? 0 : Number(p.cap);
+  const perLearner =
+    p.perLearner == null || p.perLearner === "" ? 0 : Math.round(Number(p.perLearner));
+  check(
+    Number.isFinite(perLearner) && perLearner >= 0 && perLearner <= 1000,
+    "Check the uses per learner.",
+    400,
+  );
   const min = p.min == null || p.min === "" ? 0 : Number(p.min);
   check(Number.isFinite(cap) && cap >= 0 && cap <= 100000, "Check the maximum discount.", 400);
   check(Number.isFinite(min) && min >= 0 && min <= 100000, "Check the minimum purchase.", 400);
@@ -438,6 +459,7 @@ export function cleanCoupon(p: any) {
     body: String(p.body ?? "").trim().slice(0, 300) || undefined,
     start,
     cap: mode === "Percent" && cap ? cap : undefined,
+    perLearner: perLearner || undefined,
     min: min || undefined,
     code,
     mode,

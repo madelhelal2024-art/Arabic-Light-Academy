@@ -57,6 +57,7 @@ import Member from "./Member";
 import PersonFile, { MyPayslips } from "./PersonFile";
 import { Payments as PaymentsPage, Subscriptions as SubscriptionsPage } from "./Billing";
 import { ClassFile, CourseAttendance, EnrollmentsBoard, LinkCheck } from "./LiveOps";
+import { leaveOk } from "./unsaved";
 import {
   QuizAuthor,
   QuizKey,
@@ -1592,6 +1593,7 @@ export default function Portal({
         setTimeout(() => input.current?.focus(), 80);
       }
       if (e.key === "Escape") {
+        if (!leaveOk()) return;
         dialog("");
         toggle(false);
       }
@@ -1605,6 +1607,8 @@ export default function Portal({
     };
   }, [sections]);
   function go(label: string) {
+    // An editor with unsaved changes asks before the page changes.
+    if (!leaveOk()) return;
     location.hash = encodeURIComponent(label);
     toggle(false);
     search("");
@@ -3415,7 +3419,7 @@ export default function Portal({
           </main>
         </div>
         {modal && (
-          <div className="shade" onClick={() => dialog("")}>
+          <div className="shade" onClick={() => leaveOk() && dialog("")}>
             <section
               className={
                 "dialog " + (item?.kind === "certificate" ? "certificate" : "")
@@ -3445,7 +3449,7 @@ export default function Portal({
                 <button
                   className="icon"
                   aria-label={tx("Close")}
-                  onClick={() => dialog("")}
+                  onClick={() => leaveOk() && dialog("")}
                 >
                   <X />
                 </button>

@@ -287,7 +287,7 @@ h4,
 /* An open section sits on a light grey panel, so it stands apart from the
    closed ones; the page you are on keeps the brand colour inside it. */
 .sidebar nav .nav-group.open {
-  background: #f1f0f3;
+  background: #e6e4ea;
   border-radius: 12px;
   padding: 2px 4px 6px;
   margin: 4px -4px;
@@ -302,7 +302,7 @@ h4,
   color: #9f5128;
 }
 .sidebar nav .nav-group.open button.sub:hover {
-  background: #e7e5ea;
+  background: #d9d6de;
 }
 .sidebar nav .nav-group.open button.sub.active {
   background: #f3dfd0;
@@ -5279,3 +5279,26 @@ details.panel[open] > summary { margin-bottom: 12px; }
 .level-nums strong { font-size: 15px; }
 .level-nums small { color: #8a8f9c; font-size: 11px; }
 .results-board h4 { margin: 14px 0 8px; }
+/* Only the open section has a panel: a closed section that holds the current
+   page keeps the brand colour on its name, without a background. */
+.sidebar nav .nav-group:not(.open) > button[aria-expanded].active,
+.sidebar nav .nav-group:not(.open) > button[aria-expanded].active svg {
+  background: transparent;
+  color: #9f5128;
+}
+.sidebar nav .nav-group:not(.open) > button[aria-expanded].active::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a65324;
+  margin-inline-start: 4px;
+}
+.sidebar nav .nav-group.open > button[aria-expanded] {
+  background: transparent;
+}
+/* A book opened from the library administration */
+.book-preview { width: min(1100px, 94vw); max-height: 92vh; overflow: auto; display: grid; gap: 14px; }
+.book-preview header h2 { margin: 0; }
+.book-preview iframe, .book-preview .pdf-view { width: 100%; min-height: 70vh; }
+.store-admin .actions .button.plain { border-style: dashed; }

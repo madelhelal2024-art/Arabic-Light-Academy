@@ -89,3 +89,20 @@ test("a payment confirmed before receipts existed can be given one, once", () =>
   assert.throws(() => run(admin, { action: "paymentStatus", id: old.id, status: "Confirmed" }));
   assert.equal(old.receipt, first);
 });
+
+test("a 10% coupon takes off exactly 10%, and once per learner when set", () => {
+  const { s, run, admin, learner, parent } = world();
+  run(admin, { action: "saveCoupon", code: "TEN", mode: "Percent", amount: 10, perLearner: 1 });
+  // Starter plan, 5 hours at 12 = 60 → 6 off, 54 to pay.
+  const q = quote(s, learner, ["plan-0-5"], "ten");
+  assert.equal(q.subtotal, 60);
+  assert.equal(q.discount, 6);
+  assert.equal(q.total, 54);
+  // Standard plan, 13 hours at 11 = 143 → 14.30 off.
+  assert.equal(quote(s, learner, ["plan-1-13"], "TEN").discount, 14.3);
+  // After one approved order with the code, the same learner cannot use it again.
+  s.rows.push({ id: "o1", kind: "order", title: "x", status: "Approved", author: learner.id, created: "", updated: "", student: learner.id, coupon: s.rows.find((r) => r.kind === "coupon").id });
+  assert.throws(() => quote(s, learner, ["plan-0-5"], "TEN"), /already used/);
+  // Another buyer still can.
+  assert.equal(quote(s, parent, ["plan-0-5"], "TEN").discount, 6);
+});
