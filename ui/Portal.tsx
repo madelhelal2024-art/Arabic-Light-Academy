@@ -2516,6 +2516,18 @@ export default function Portal({
               >
                 {dark ? <Sun /> : <Moon />}
               </button>
+              {/* The lesson board in one tap, for teachers and administrators. */}
+              {(d.me.role === "teacher" || d.me.role === "admin") && (
+                <button
+                  className={"icon board-open" + (page === "Lesson board" ? " on" : "")}
+                  aria-label={tr("Lesson board")}
+                  title={tr("Lesson board")}
+                  aria-current={page === "Lesson board" ? "page" : undefined}
+                  onClick={() => go("Lesson board")}
+                >
+                  <Presentation />
+                </button>
+              )}
               <button
                 className="lang"
                 aria-label={tr("Language")}
@@ -2552,18 +2564,6 @@ export default function Portal({
               >
                 <LibraryBig />
               </a>
-              {d.me.role === "admin" && (
-                <a
-                  href="/board"
-                  className="icon"
-                  title={tx("Lesson board")}
-                  aria-label={tx("Lesson board")}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Presentation />
-                </a>
-              )}
               {!staff && (
                 <a
                   href={(lang === "ar" ? "/ar" : "") + "/library/cart"}

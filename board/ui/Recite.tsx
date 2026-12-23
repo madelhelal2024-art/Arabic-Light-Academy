@@ -8,8 +8,25 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 type Sura = { n: number; ayas: number; name: string; tname: string };
 type Verse = { s: number; a: number };
 const pad = (n: number) => String(n).padStart(3, "0");
-export const recitationUrl = (s: number, a: number) =>
-  "https://verses.quran.com/Minshawi/Murattal/mp3/" + pad(s) + pad(a) + ".mp3";
+// Reciters with verse-by-verse files on Quran Foundation's audio host (the
+// paths its API gives); each file checked to exist. Minshawi is the default.
+export const RECITERS: { k: string; ar: string; en: string; path: string }[] = [
+  { k: "minshawi", ar: "محمد صديق المنشاوي (مرتل)", en: "Muhammad Siddiq al-Minshawi (Murattal)", path: "https://verses.quran.com/Minshawi/Murattal/mp3/" },
+  { k: "minshawi-mujawwad", ar: "محمد صديق المنشاوي (مجوّد)", en: "Muhammad Siddiq al-Minshawi (Mujawwad)", path: "https://verses.quran.com/Minshawi/Mujawwad/mp3/" },
+  // Husary and Tablawi: the files Quran Foundation's API points to, on QuranicAudio's mirror.
+  { k: "husary", ar: "محمود خليل الحصري", en: "Mahmoud Khalil Al-Husary", path: "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/" },
+  { k: "husary-muallim", ar: "محمود خليل الحصري (المعلّم)", en: "Mahmoud Khalil Al-Husary (Teacher)", path: "https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/" },
+  { k: "tablawi", ar: "محمد الطبلاوي", en: "Mohamed al-Tablawi", path: "https://mirrors.quranicaudio.com/everyayah/Mohammad_al_Tablaway_128kbps/" },
+  { k: "abdulbaset", ar: "عبد الباسط عبد الصمد (مرتل)", en: "Abdul Basit Abdul Samad (Murattal)", path: "https://verses.quran.com/AbdulBaset/Murattal/mp3/" },
+  { k: "abdulbaset-mujawwad", ar: "عبد الباسط عبد الصمد (مجوّد)", en: "Abdul Basit Abdul Samad (Mujawwad)", path: "https://verses.quran.com/AbdulBaset/Mujawwad/mp3/" },
+  { k: "alafasy", ar: "مشاري راشد العفاسي", en: "Mishary Rashid Alafasy", path: "https://verses.quran.com/Alafasy/mp3/" },
+  { k: "sudais", ar: "عبد الرحمن السديس", en: "Abdur-Rahman as-Sudais", path: "https://verses.quran.com/Sudais/mp3/" },
+  { k: "shuraym", ar: "سعود الشريم", en: "Saud ash-Shuraym", path: "https://verses.quran.com/Shuraym/mp3/" },
+  { k: "shatri", ar: "أبو بكر الشاطري", en: "Abu Bakr al-Shatri", path: "https://verses.quran.com/Shatri/mp3/" },
+  { k: "rifai", ar: "هاني الرفاعي", en: "Hani ar-Rifai", path: "https://verses.quran.com/Rifai/mp3/" },
+];
+export const recitationUrl = (reciter: string, s: number, a: number) =>
+  (RECITERS.find((r) => r.k === reciter) || RECITERS[0]).path + pad(s) + pad(a) + ".mp3";
 
 const words: Record<string, [string, string]> = {
   title: ["التلاوة", "Recitation"],
@@ -22,7 +39,7 @@ const words: Record<string, [string, string]> = {
   pause: ["إيقاف مؤقت", "Pause"],
   resume: ["متابعة", "Resume"],
   stop: ["إيقاف", "Stop"],
-  reciter: ["الشيخ محمد صديق المنشاوي (مرتل)", "Sheikh Muhammad Siddiq al-Minshawi (Murattal)"],
+  reciter: ["القارئ", "Reciter"],
   source: ["الصوت من Quran Foundation", "Audio from Quran Foundation"],
   failed: ["تعذّر تشغيل التلاوة. تحقق من الاتصال.", "The recitation could not play. Check the connection."],
   of: ["من", "of"],
@@ -49,6 +66,15 @@ export function useRecite({
   const [each, setEach] = useState(1);
   const [rounds, setRounds] = useState(1);
   const [rate, setRate] = useState(1);
+  // The reciter last chosen on this device.
+  const [reciter, setReciter] = useState("minshawi");
+  useEffect(() => {
+    try {
+      const k = localStorage.getItem("ala-board-reciter");
+      if (k && RECITERS.some((r) => r.k === k)) setReciter(k);
+    } catch {}
+  }, []);
+  const playingReciter = useRef("minshawi");
   const [status, setStatus] = useState<"idle" | "playing" | "paused">("idle");
   const [at, setAt] = useState<{ a: number; i: number; total: number } | null>(null);
   const [error, setError] = useState("");
@@ -89,7 +115,7 @@ export function useRecite({
       setError(t("failed"));
       stop();
     };
-    el.src = recitationUrl(s, a);
+    el.src = recitationUrl(playingReciter.current, s, a);
     el.playbackRate = rate;
     el.play().catch(() => {
       setError(t("failed"));
@@ -98,7 +124,7 @@ export function useRecite({
     // Fetch the next verse ahead, so the next one starts without a gap.
     const after = list.current[i + 1];
     if (after !== undefined && after !== a) {
-      next.current = new Audio(recitationUrl(s, after));
+      next.current = new Audio(recitationUrl(playingReciter.current, s, after));
       next.current.preload = "auto";
     }
     setAt({ a, i: i + 1, total: list.current.length });
@@ -113,6 +139,7 @@ export function useRecite({
       for (let a = lo; a <= hi; a++) for (let e = 0; e < each; e++) seq.push(a);
     list.current = seq;
     playingSurah.current = surah;
+    playingReciter.current = reciter;
     setError("");
     setStatus("playing");
     playIndex(0);
@@ -171,6 +198,25 @@ export function useRecite({
   const panel = (
     <section className="bd-recite" aria-label={t("title")}>
       <h2>{t("title")}</h2>
+      <label>
+        {t("reciter")}
+        <select
+          value={reciter}
+          disabled={status !== "idle"}
+          onChange={(e) => {
+            setReciter(e.target.value);
+            try {
+              localStorage.setItem("ala-board-reciter", e.target.value);
+            } catch {}
+          }}
+        >
+          {RECITERS.map((r) => (
+            <option key={r.k} value={r.k}>
+              {lang === "ar" ? r.ar : r.en}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="bd-grid2">
         {num(from, setFrom, 1, sura?.ayas || 1, t("from"))}
         {num(to, setTo, 1, sura?.ayas || 1, t("to"))}
@@ -195,9 +241,7 @@ export function useRecite({
           {error}
         </p>
       )}
-      <p className="bd-small">
-        {t("reciter")} · {t("source")}
-      </p>
+      <p className="bd-small">{t("source")}</p>
     </section>
   );
   // A small player over the page while reciting, also when presenting.

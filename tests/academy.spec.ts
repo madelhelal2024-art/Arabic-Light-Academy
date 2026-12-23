@@ -3791,7 +3791,12 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   browser,
 }) => {
   await sign(page, "teacher");
-  // It is the teacher's "Lesson board" page, inside the dashboard.
+  // One tap from the top bar, next to the dark mode switch.
+  await page.locator("button.board-open").click();
+  await expect(page.locator(".bd.embedded .bd-mushaf")).toBeVisible();
+  await expect(page.locator("button.theme-toggle + button.board-open")).toHaveCount(1);
+  // It is also the teacher's "Lesson board" page in the menu.
+  await openPage(page, "Dashboard");
   await openPage(page, "Lesson board");
   await expect(page.locator(".bd.embedded .bd-mushaf")).toBeVisible();
   await expect(page.locator(".bd.embedded .bd-back")).toHaveCount(0);

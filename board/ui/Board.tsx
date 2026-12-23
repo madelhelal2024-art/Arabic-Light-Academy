@@ -70,7 +70,11 @@ const fontOf = (n: { font?: string }) => FONTS[n.font || "naskh"]?.[2] || FONTS.
 type Verse = { s: number; a: number; t: string };
 type Sura = { n: number; ayas: number; name: string; tname: string; page: number };
 
-const WIDTH = 820;
+// The page is landscape, 16:9 like a shared screen: presenting fills the
+// screen with no empty sides. Longer content (a dense mushaf page) makes the
+// page taller, and presenting then shrinks it to fit.
+const WIDTH = 1280;
+const MIN_HEIGHT = 720;
 const COLORS = ["#1f2937", "#c0392b", "#1d6fd1", "#15803d", "#b45309"];
 const SIZES = [3, 5, 9];
 const STORE = "ala-board-v1";
@@ -190,7 +194,7 @@ export default function Board({
   const [failed, setFailed] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [ayah, setAyah] = useState("");
-  const [height, setHeight] = useState(1100);
+  const [height, setHeight] = useState(MIN_HEIGHT);
   const [editing, setEditing] = useState<Note | null>(null);
   // While typing: the box's direction follows the first letter typed (the
   // board's language before that), and its width follows the text.
@@ -402,12 +406,16 @@ export default function Board({
     if (presenting && el) {
       // Presenting: the whole page on screen, nothing to scroll.
       const pager = (el.querySelector(".bd-pager") as HTMLElement | null)?.offsetHeight || 0;
-      const h = el.clientHeight - pager - 28;
-      setZoom(Math.max(0.2, Math.min((w - 24) / WIDTH, h / height)));
+      // The stage's padding (12 + 12), the gap under the pager (10) and a
+      // little air: what is left is for the page.
+      const h = el.clientHeight - pager - (pager ? 10 : 0) - 32;
+      setZoom(Math.max(0.2, Math.min((w - 32) / WIDTH, h / height)));
       return;
     }
-    setZoom(Math.min(1.25, Math.max(0.4, (w - 24) / WIDTH)));
-  }, [presenting, height]);
+    setZoom(Math.min(1.25, Math.max(0.3, (w - 24) / WIDTH)));
+    // Only presenting fits the height; otherwise a new page keeps the zoom.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presenting, presenting ? height : 0]);
   // The board's own width (inside the dashboard it is not the screen's):
   // below 1000px the side panel becomes a drawer, below 700px the tools
   // sit in one scrolling row.
@@ -431,7 +439,16 @@ export default function Board({
     const el = stage.current;
     if (!el) return;
     fit();
-    const ro = new ResizeObserver(fit);
+    // Re-fit only when the area itself changes size (window, side panel,
+    // presenting), not when zooming in adds scroll bars inside it: that
+    // was undoing every zoom in.
+    let last = el.offsetWidth + "x" + el.offsetHeight;
+    const ro = new ResizeObserver(() => {
+      const now = el.offsetWidth + "x" + el.offsetHeight;
+      if (now === last) return;
+      last = now;
+      fit();
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, [fit]);
@@ -440,7 +457,7 @@ export default function Board({
   useEffect(() => {
     const el = sheet.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setHeight(Math.max(1100, el.scrollHeight)));
+    const ro = new ResizeObserver(() => setHeight(Math.max(MIN_HEIGHT, el.scrollHeight)));
     ro.observe(el);
     return () => ro.disconnect();
   }, [mode]);
@@ -1270,6 +1287,7 @@ export default function Board({
                 {mode === "letters" && L && letterView === "trace" && (
                   <div className="bd-trace" lang="ar" dir="rtl">
                     <p className="bd-hint">{t("traceHint")}</p>
+                    <div className="bd-trace-grid">
                     {forms(L).map((c) => (
                       <div className="bd-trace-row" key={c.text}>
                         <span className="bd-trace-glyph model">{c.text}</span>
@@ -1278,6 +1296,7 @@ export default function Board({
                         <small>{lang === "ar" ? c.label : c.en}</small>
                       </div>
                     ))}
+                    </div>
                   </div>
                 )}
                 {mode === "letters" && L && letterView === "card" && (
@@ -1286,24 +1305,33 @@ export default function Board({
                       <span className="bd-glyph">{L.ch}</span>
                       <b>{lang === "ar" ? L.name : L.en + " · " + L.name}</b>
                     </div>
-                    <h2>{t("forms")}</h2>
-                    <div className="bd-cells">{forms(L).map((c) => cell(c, true))}</div>
-                    {vowels(L).length ? (
-                      <>
-                        <h2>{t("vowels")}</h2>
-                        <div className="bd-cells">{vowels(L).map((c) => cell(c))}</div>
-                        <h2>{t("tanween")}</h2>
-                        <div className="bd-cells">{tanween(L).map((c) => cell(c))}</div>
-                      </>
-                    ) : (
-                      <p className="bd-hint">{t("noVowel")}</p>
-                    )}
-                    {madd(L).length > 0 && (
-                      <>
-                        <h2>{t("madd")}</h2>
-                        <div className="bd-cells">{madd(L).map((c) => cell(c))}</div>
-                      </>
-                    )}
+                    {/* Landscape: the letter on one side, its rows on the other. */}
+                    <div className="bd-card-rows">
+                      <section className="bd-sec">
+                        <h2>{t("forms")}</h2>
+                        <div className="bd-cells">{forms(L).map((c) => cell(c, true))}</div>
+                      </section>
+                      {vowels(L).length ? (
+                        <>
+                          <section className="bd-sec">
+                            <h2>{t("vowels")}</h2>
+                            <div className="bd-cells">{vowels(L).map((c) => cell(c))}</div>
+                          </section>
+                          <section className="bd-sec">
+                            <h2>{t("tanween")}</h2>
+                            <div className="bd-cells">{tanween(L).map((c) => cell(c))}</div>
+                          </section>
+                        </>
+                      ) : (
+                        <p className="bd-hint">{t("noVowel")}</p>
+                      )}
+                      {madd(L).length > 0 && (
+                        <section className="bd-sec">
+                          <h2>{t("madd")}</h2>
+                          <div className="bd-cells">{madd(L).map((c) => cell(c))}</div>
+                        </section>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
