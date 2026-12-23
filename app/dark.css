@@ -11,6 +11,11 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .sidebar nav button{color:#bfc6cd}
 :where(html[data-theme="dark"]) .sidebar nav button svg{color:#9ea8b3}
 :where(html[data-theme="dark"]) .sidebar nav button.active,:where(html[data-theme="dark"]) .sidebar nav button.active svg{color:#d59472}
+:where(html[data-theme="dark"]) .sidebar nav .nav-group.open{background:#1a1c21}
+:where(html[data-theme="dark"]) .sidebar nav .nav-group.open > button[aria-expanded]{color:#cfd0d9}
+:where(html[data-theme="dark"]) .sidebar nav .nav-group.open > button[aria-expanded].active,:where(html[data-theme="dark"]) .sidebar nav .nav-group.open > button[aria-expanded].active svg{color:#d59472}
+:where(html[data-theme="dark"]) .sidebar nav .nav-group.open button.sub:hover{background:#1e2127}
+:where(html[data-theme="dark"]) .sidebar nav .nav-group.open button.sub.active{background:#332419;color:#d8926f}
 :where(html[data-theme="dark"]) .sidebar nav h4{color:#c4bab4}
 :where(html[data-theme="dark"]) .avatar,:where(html[data-theme="dark"]) i{background:#2f2116;color:#d79c78}
 :where(html[data-theme="dark"]) .toolbar{background:#1e2127;border-bottom:1px solid #2f3b44}

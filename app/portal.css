@@ -284,6 +284,35 @@ h4,
   padding: 9px 12px 9px 47px;
   font-size: 13px;
 }
+/* An open section sits on a light grey panel, so it stands apart from the
+   closed ones; the page you are on keeps the brand colour inside it. */
+.sidebar nav .nav-group.open {
+  background: #f1f0f3;
+  border-radius: 12px;
+  padding: 2px 4px 6px;
+  margin: 4px -4px;
+}
+.sidebar nav .nav-group.open > button[aria-expanded] {
+  color: #303240;
+  font-weight: 700;
+}
+.sidebar nav .nav-group.open > button[aria-expanded].active,
+.sidebar nav .nav-group.open > button[aria-expanded].active svg {
+  background: transparent;
+  color: #9f5128;
+}
+.sidebar nav .nav-group.open button.sub:hover {
+  background: #e7e5ea;
+}
+.sidebar nav .nav-group.open button.sub.active {
+  background: #f3dfd0;
+  color: #8f4520;
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 #a65324;
+}
+[dir="rtl"] .sidebar nav .nav-group.open button.sub.active {
+  box-shadow: inset -3px 0 0 #a65324;
+}
 .sidebar nav h4 {
   margin: 23px 14px 9px;
   color: #986442;
@@ -319,6 +348,13 @@ i {
   border-radius: 50%;
   height: 39px;
   width: 39px;
+}
+/* The account button in the top bar matches the icons beside it (a later
+   .avatar rule sizes the small initials in tables). Phone sizes follow below. */
+.toolbar .avatar {
+  width: 41px;
+  height: 41px;
+  font-size: 17px;
 }
 .workspace {
   margin-left: 280px;

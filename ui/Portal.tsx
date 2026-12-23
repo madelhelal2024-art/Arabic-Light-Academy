@@ -1,5 +1,5 @@
 "use client";
-import { useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   PanelLeft,
@@ -155,6 +155,7 @@ const nav: Record<Role, Section[]> = {
         "Learning paths",
         "Resources",
         "Certificates",
+        "Lesson board",
       ],
     ],
     ["Library", LibraryBig, ["Books", "Add a book"]],
@@ -2398,7 +2399,7 @@ export default function Portal({
               if (!items.length) return null;
               let open = !!find || menu === label;
               return (
-                <div key={label}>
+                <Fragment key={label}>
                   {i === 0 && (
                     <h4>
                       {admin
@@ -2411,6 +2412,7 @@ export default function Portal({
                     </h4>
                   )}
                   {i === 4 && <h4>{tx("Engagement & reports")}</h4>}
+                <div className={"nav-group" + (open ? " open" : "")}>
                   <button
                     aria-expanded={open}
                     className={groupPages.includes(page) ? "active" : ""}
@@ -2442,6 +2444,7 @@ export default function Portal({
                       </button>
                     ))}
                 </div>
+                </Fragment>
               );
             })}
           </nav>
