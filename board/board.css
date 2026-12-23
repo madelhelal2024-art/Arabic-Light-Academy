@@ -32,6 +32,7 @@
 .bd .bd-swatch.on { box-shadow: 0 0 0 2px var(--ink); }
 .bd .bd-size { width: 36px; padding: 0; display: inline-grid; place-items: center; }
 .bd-size i { display: block; border-radius: 50%; background: var(--ink); }
+.bd .bd-font { width: auto; min-width: 120px; }
 .bd-zoom { min-width: 48px; text-align: center; font-size: 13px; cursor: pointer; }
 .bd-end { display: flex; gap: 6px; margin-inline-start: auto; }
 .bd .bd-present { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
@@ -67,7 +68,14 @@
 .bd-notes.live .bd-note-text { pointer-events: auto; cursor: pointer; }
 .bd-catch { position: absolute; inset: 0; pointer-events: auto; cursor: text; }
 .bd-note-text, .bd-note-edit { position: absolute; font-family: "Board Naskh", serif; line-height: 1.7; white-space: pre;
-  transform: translate(-50%, -50%); unicode-bidi: plaintext; }
+  transform: translate(-50%, -50%); }
+/* The text being typed sits in a box with a handle to move it. */
+.bd-note-box { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; }
+.bd .bd-note-box .bd-note-edit { position: static; transform: none; display: block; }
+.bd .bd-note-grip { position: absolute; top: -34px; inset-inline-start: 0; width: 32px; height: 32px; min-height: 32px;
+  padding: 0; border-radius: 50%; background: #1d6fd1; border-color: #1d6fd1; color: #fff; font-size: 18px;
+  cursor: grab; touch-action: none; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.bd .bd-note-grip:active { cursor: grabbing; }
 .bd .bd-note-edit { pointer-events: auto; background: rgba(255,255,255,.85); border: 2px dashed #1d6fd1; border-radius: 8px;
   padding: 0 8px; min-width: 160px; resize: none; overflow: hidden; outline: none; field-sizing: content; }
 .bd-notes.live .bd-note-text:hover { outline: 2px dashed #c9bfa8; outline-offset: 4px; border-radius: 4px; }
@@ -150,7 +158,9 @@
    dashboard's own header, so the board and its tools are all on screen. */
 .bd.embedded { position: relative; inset: auto; z-index: auto; height: calc(100dvh - 210px); min-height: 540px;
   border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-.bd.embedded.presenting { position: fixed; inset: 0; height: auto; border: 0; border-radius: 0; z-index: 1000; }
+.bd.embedded.presenting { position: fixed; inset: 0; height: auto; border: 0; border-radius: 0; z-index: 2147483000; }
+.bd.presenting { z-index: 2147483000; }
+.bd:fullscreen { width: 100vw; height: 100vh; }
 .bd.embedded .bd-side { width: 220px; }
 
 /* Narrow board: the side panel is a drawer over the page, which keeps the

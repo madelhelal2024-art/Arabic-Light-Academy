@@ -19,7 +19,24 @@ type Tool = "point" | "highlight" | "hide" | "error" | "pen" | "marker" | "text"
 type Background = "plain" | "lines" | "grid";
 // Typed text is HTML over the page (not drawn on the canvas), so Arabic
 // letters join and their vowel marks stay in place at every zoom.
-type Note = { id: string; x: number; y: number; text: string; color: string; size: number };
+// x, y: where the text starts (its right edge for Arabic, left for English).
+// Texts from before ("anchor" missing) stay centred on their point.
+type Note = { id: string; x: number; y: number; text: string; color: string; size: number; font?: string; anchor?: "start" };
+// The direction of a text: its first letter decides.
+const dirOf = (text: string): "rtl" | "ltr" | null => {
+  const m = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]|[A-Za-z\u00C0-\u024F]/.exec(text);
+  return m ? (/[A-Za-z\u00C0-\u024F]/.test(m[0]) ? "ltr" : "rtl") : null;
+};
+// Arabic grows to the left of its starting point, English to the right.
+const placeOf = (n: Note, dir: "rtl" | "ltr"): React.CSSProperties =>
+  n.anchor
+    ? {
+        left: n.x,
+        top: n.y,
+        transform: dir === "rtl" ? "translate(-100%, -50%)" : "translate(0, -50%)",
+        textAlign: dir === "rtl" ? "right" : "left",
+      }
+    : { left: n.x, top: n.y };
 type Surface = {
   strokes: Stroke[];
   marks: Record<string, "hl" | "hide">;
@@ -40,6 +57,16 @@ const ERRORS: [string, string, string, string][] = [
   ["Stopping", "وقف", "Stopping", "#b45309"],
 ];
 const TEXT_SIZES: Record<number, number> = { 3: 24, 5: 34, 9: 50 };
+// Fonts for typed text; Arial first, the default.
+const FONTS: Record<string, [string, string, string]> = {
+  arial: ["Arial", "Arial", 'Arial, "Board Naskh", sans-serif'],
+  tahoma: ["Tahoma", "Tahoma", 'Tahoma, Arial, sans-serif'],
+  times: ["Times New Roman", "Times New Roman", '"Times New Roman", Times, serif'],
+  naskh: ["نسخ", "Naskh", '"Board Naskh", serif'],
+  amiri: ["أميري", "Amiri", '"Board Quran", serif'],
+};
+// Texts written before fonts could be chosen keep the Naskh they had.
+const fontOf = (n: { font?: string }) => FONTS[n.font || "naskh"]?.[2] || FONTS.arial[2];
 type Verse = { s: number; a: number; t: string };
 type Sura = { n: number; ayas: number; name: string; tname: string; page: number };
 
@@ -117,6 +144,8 @@ const words: Record<string, [string, string]> = {
   traceHint: ["اختر القلم وتتبّع الحرف بالإصبع أو القلم أو الفأرة.", "Pick the pen and trace the letter with a finger, stylus or mouse."],
   noVowel: ["الألف لا تحمل حركة؛ هي حرف مد.", "Alif carries no vowel: it is a long-vowel letter."],
   color: ["اللون", "Colour"],
+  font: ["الخط", "Font"],
+  move: ["اسحب لتحريك النص", "Drag to move the text"],
   panel: ["السور والصفحات", "Surahs and pages"],
   size: ["السُّمك", "Thickness"],
 };
@@ -146,6 +175,7 @@ export default function Board({
   const [tool, setTool] = useState<Tool>("point");
   const [color, setColor] = useState(COLORS[1]);
   const [size, setSize] = useState(SIZES[1]);
+  const [font, setFont] = useState("arial");
   const [zoom, setZoom] = useState(1);
   const [presenting, setPresenting] = useState(false);
   // Where each surface is.
@@ -162,6 +192,17 @@ export default function Board({
   const [ayah, setAyah] = useState("");
   const [height, setHeight] = useState(1100);
   const [editing, setEditing] = useState<Note | null>(null);
+  // While typing: the box's direction follows the first letter typed (the
+  // board's language before that), and its width follows the text.
+  const [editDir, setEditDir] = useState<"rtl" | "ltr">("rtl");
+  useEffect(() => {
+    if (editing) setEditDir(dirOf(editing.text) || (lang === "ar" ? "rtl" : "ltr"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing?.id]);
+  const fitEdit = (el: HTMLTextAreaElement) => {
+    el.style.width = "0";
+    el.style.width = Math.max(160, el.scrollWidth + 4) + "px";
+  };
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const sheetBox = useRef<HTMLDivElement>(null);
@@ -356,9 +397,17 @@ export default function Board({
 
   // Fit the page to the screen width; the teacher can zoom from there.
   const fit = useCallback(() => {
-    const w = stage.current?.clientWidth || WIDTH;
+    const el = stage.current;
+    const w = el?.clientWidth || WIDTH;
+    if (presenting && el) {
+      // Presenting: the whole page on screen, nothing to scroll.
+      const pager = (el.querySelector(".bd-pager") as HTMLElement | null)?.offsetHeight || 0;
+      const h = el.clientHeight - pager - 28;
+      setZoom(Math.max(0.2, Math.min((w - 24) / WIDTH, h / height)));
+      return;
+    }
     setZoom(Math.min(1.25, Math.max(0.4, (w - 24) / WIDTH)));
-  }, []);
+  }, [presenting, height]);
   // The board's own width (inside the dashboard it is not the screen's):
   // below 1000px the side panel becomes a drawer, below 700px the tools
   // sit in one scrolling row.
@@ -385,7 +434,7 @@ export default function Board({
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fit, presenting]);
+  }, [fit]);
   const closeOnNarrow = () => narrow && setSide(false);
   // The drawing layer covers the whole page, however long it is.
   useEffect(() => {
@@ -455,7 +504,7 @@ export default function Board({
         pixelRatio: 2,
         cacheBust: false,
         style: { transform: "none", boxShadow: "none", borderRadius: "0" },
-        filter: (n: HTMLElement) => !n.classList?.contains("bd-catch"),
+        filter: (n: HTMLElement) => !n.classList?.contains("bd-catch") && !n.classList?.contains("bd-note-grip"),
       };
       // Safari can miss fonts on the first pass; the second is complete.
       await toBlob(el, opts);
@@ -660,9 +709,16 @@ export default function Board({
     setEditing(null);
     if (!note) return;
     const text = value.replace(/\s+$/, "");
-    const exists = (current.notes || []).some((x) => x.id === note.id);
-    if (!exists && !text) return;
-    if (exists && text === note.text) return;
+    const stored = (current.notes || []).find((x) => x.id === note.id);
+    if (!stored && !text) return;
+    if (
+      stored &&
+      text === stored.text &&
+      stored.x === note.x &&
+      stored.y === note.y &&
+      stored.font === note.font
+    )
+      return;
     change((s) => {
       const notes = (s.notes || []).filter((x) => x.id !== note.id);
       return { ...s, notes: text ? [...notes, { ...note, text }] : notes };
@@ -682,10 +738,19 @@ export default function Board({
     const on = !presenting;
     setPresenting(on);
     try {
-      if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+      // Only the board goes full screen: no dashboard menu or buttons on top.
+      if (on && !document.fullscreenElement) await root.current?.requestFullscreen?.();
       if (!on && document.fullscreenElement) await document.exitFullscreen?.();
     } catch {}
   };
+  // Leaving full screen with Esc ends presenting too.
+  useEffect(() => {
+    const off = () => {
+      if (!document.fullscreenElement) setPresenting(false);
+    };
+    document.addEventListener("fullscreenchange", off);
+    return () => document.removeEventListener("fullscreenchange", off);
+  }, []);
 
   const toolButton = (k: Tool, icon: string, show = true) =>
     show && (
@@ -777,6 +842,28 @@ export default function Board({
                   />
                 ))}
               </span>
+              {tool === "text" && (
+                <select
+                  className="bd-font"
+                  aria-label={t("font")}
+                  title={t("font")}
+                  value={font}
+                  onChange={(e) => {
+                    setFont(e.target.value);
+                    // The text being typed takes the font and keeps the cursor.
+                    if (editing) {
+                      setEditing({ ...editing, font: e.target.value });
+                      setTimeout(() => (document.querySelector(".bd-note-edit") as HTMLTextAreaElement | null)?.focus());
+                    }
+                  }}
+                >
+                  {Object.entries(FONTS).map(([k, [ar, en, family]]) => (
+                    <option key={k} value={k} style={{ fontFamily: family }}>
+                      {lang === "ar" ? ar : en}
+                    </option>
+                  ))}
+                </select>
+              )}
               <span className="bd-sizes" role="radiogroup" aria-label={t("size")}>
                 {SIZES.map((s) => (
                   <button
@@ -1244,7 +1331,12 @@ export default function Board({
                   <div
                     className="bd-catch"
                     onPointerDown={(e) => {
-                      if (editing) return;
+                      if (editing) {
+                        // A text still open (e.g. after the font list): finish it.
+                        const open = document.querySelector(".bd-note-edit") as HTMLTextAreaElement | null;
+                        commitNote(open?.value ?? editing.text);
+                        return;
+                      }
                       const r = e.currentTarget.getBoundingClientRect();
                       const k = r.width / WIDTH;
                       const note: Note = {
@@ -1254,6 +1346,8 @@ export default function Board({
                         text: "",
                         color,
                         size: TEXT_SIZES[size] || 34,
+                        font,
+                        anchor: "start",
                       };
                       e.preventDefault();
                       setEditing(note);
@@ -1265,8 +1359,8 @@ export default function Board({
                     <div
                       key={n.id}
                       className="bd-note-text"
-                      dir="auto"
-                      style={{ left: n.x, top: n.y, color: n.color, fontSize: n.size }}
+                      dir={dirOf(n.text) || "rtl"}
+                      style={{ ...placeOf(n, dirOf(n.text) || "rtl"), color: n.color, fontSize: n.size, fontFamily: fontOf(n) }}
                       onPointerDown={(e) => {
                         if (tool === "eraser") {
                           e.preventDefault();
@@ -1283,20 +1377,78 @@ export default function Board({
                   ),
                 )}
                 {editing && (
+                  <div
+                    className={"bd-note-box" + (editing.anchor ? " anchored" : "")}
+                    dir={editDir}
+                    style={placeOf(editing, editDir)}
+                  >
+                    {/* The handle: hold it to move the text anywhere on the page. */}
+                    <button
+                      type="button"
+                      className="bd-note-grip"
+                      aria-label={t("move")}
+                      title={t("move")}
+                      onPointerDown={(e) => {
+                        // Keep the cursor in the text while moving it.
+                        e.preventDefault();
+                        const grip = e.currentTarget;
+                        grip.setPointerCapture(e.pointerId);
+                        const r = grip.closest(".bd-sheet")!.getBoundingClientRect();
+                        const k = r.width / WIDTH;
+                        const from = { x: e.clientX, y: e.clientY, nx: editing.x, ny: editing.y };
+                        const move = (ev: PointerEvent) =>
+                          setEditing((n) =>
+                            n && {
+                              ...n,
+                              x: Math.round(Math.min(WIDTH, Math.max(0, from.nx + (ev.clientX - from.x) / k))),
+                              y: Math.round(Math.min(height, Math.max(0, from.ny + (ev.clientY - from.y) / k))),
+                            },
+                          );
+                        const end = () => {
+                          grip.removeEventListener("pointermove", move);
+                          grip.removeEventListener("pointerup", end);
+                          grip.removeEventListener("pointercancel", end);
+                          (document.querySelector(".bd-note-edit") as HTMLTextAreaElement | null)?.focus();
+                        };
+                        grip.addEventListener("pointermove", move);
+                        grip.addEventListener("pointerup", end);
+                        grip.addEventListener("pointercancel", end);
+                      }}
+                      onKeyDown={(e) => {
+                        // Arrow keys move it too (Shift: further).
+                        const step = e.shiftKey ? 20 : 4;
+                        const d: Record<string, [number, number]> = {
+                          ArrowLeft: [-step, 0],
+                          ArrowRight: [step, 0],
+                          ArrowUp: [0, -step],
+                          ArrowDown: [0, step],
+                        };
+                        if (!d[e.key]) return;
+                        e.preventDefault();
+                        setEditing((n) => n && { ...n, x: n.x + d[e.key][0], y: n.y + d[e.key][1] });
+                      }}
+                    >
+                      <span aria-hidden="true">✥</span>
+                    </button>
                   <textarea
                     key={editing.id}
                     className="bd-note-edit"
-                    dir="auto"
-                    lang="ar"
+                    dir={editDir}
+                    wrap="off"
                     autoFocus
+                    ref={(el) => {
+                      if (el) fitEdit(el);
+                    }}
                     aria-label={t("text")}
                     placeholder={t("textHint")}
                     defaultValue={editing.text}
                     rows={Math.max(1, editing.text.split("\n").length)}
-                    style={{ left: editing.x, top: editing.y, color: editing.color, fontSize: editing.size }}
+                    style={{ color: editing.color, fontSize: editing.size, fontFamily: fontOf(editing) }}
                     onInput={(e) => {
                       const el = e.currentTarget;
                       el.rows = Math.max(1, el.value.split("\n").length);
+                      setEditDir(dirOf(el.value) || editDir);
+                      fitEdit(el);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Escape") {
@@ -1304,8 +1456,14 @@ export default function Board({
                         setEditing(null);
                       }
                     }}
-                    onBlur={(e) => commitNote(e.currentTarget.value)}
+                    onBlur={(e) => {
+                      // Picking a font or holding the handle keeps the text open.
+                      const to = e.relatedTarget as HTMLElement | null;
+                      if (to?.classList?.contains("bd-font") || to?.classList?.contains("bd-note-grip")) return;
+                      commitNote(e.currentTarget.value);
+                    }}
                   />
+                  </div>
                 )}
               </div>
             </div>
