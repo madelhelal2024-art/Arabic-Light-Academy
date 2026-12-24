@@ -2,6 +2,7 @@
 // The lesson board: a teacher opens it in a class and shares the screen.
 // Three surfaces share one set of tools: a mushaf page, a letter card and
 // blank pages. Each surface keeps its own drawing, marks and history.
+import { TAFSIRS, TRANSLATIONS } from "../../lib/quranExtra";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { preload } from "react-dom";
@@ -157,7 +158,28 @@ const words: Record<string, [string, string]> = {
   color: ["اللون", "Colour"],
   font: ["الخط", "Font"],
   move: ["اسحب لتحريك النص", "Drag to move the text"],
-  panel: ["السور والصفحات", "Surahs and pages"],
+  panel: ["لوحة الخيارات", "Options panel"],
+  tabMushaf: ["المصحف", "Mushaf"],
+  tabRecite: ["التلاوة", "Recitation"],
+  tabStudent: ["الطالب", "Learner"],
+  tabPage: ["الصفحة", "Page"],
+  layoutTajweed: ["مصحف التجويد", "Tajweed mushaf"],
+  tajweedFailed: ["تعذّر تحميل مصحف التجويد، فظهر النص المتصل.", "The tajweed mushaf could not load; showing the running text."],
+  tajweedNote: ["في مصحف التجويد: القلم والتمييز والكتابة متاحة؛ تمييز الكلمات وتسجيل الأخطاء في النص المتصل والمصحف المدني.", "In the tajweed mushaf the pen, highlighter and text work; marking words and errors is in the running text and the printed mushaf."],
+  explainTitle: ["التفسير والترجمة", "Tafsir and translation"],
+  tafsir: ["التفسير", "Tafsir"],
+  translation: ["الترجمة", "Translation"],
+  none: ["بدون", "None"],
+  prevAyah: ["الآية السابقة", "Previous verse"],
+  nextAyah: ["الآية التالية", "Next verse"],
+  explainLoading: ["جارٍ التحميل…", "Loading…"],
+  explainFailed: ["تعذّر تحميل التفسير أو الترجمة.", "The tafsir or translation could not load."],
+  hideExplain: ["إخفاء", "Hide"],
+  sources: ["المصادر", "Sources"],
+  zoomLabel: ["نسبة التكبير", "Zoom"],
+  english: ["الإنجليزية", "English"],
+  french: ["الفرنسية", "French"],
+  german: ["الألمانية", "German"],
   size: ["السُّمك", "Thickness"],
 };
 
@@ -199,12 +221,32 @@ export default function Board({
   // The mushaf as printed (two facing Madani pages in the King Fahd Complex
   // font), or the text running freely. The printed layout is the default;
   // if its font or layout cannot load, the running text is shown instead.
-  const [layout, setLayout] = useState<"madani" | "flow">("madani");
+  const [layout, setLayout] = useState<"madani" | "flow" | "tajweed">("madani");
   useEffect(() => {
     try {
-      if (localStorage.getItem("ala-board-layout") === "flow") setLayout("flow");
+      const saved = localStorage.getItem("ala-board-layout");
+      if (saved === "flow" || saved === "tajweed") setLayout(saved);
     } catch {}
   }, []);
+  // The tajweed mushaf: one page of colour-coded text (cleaned on the server).
+  const [tajweed, setTajweed] = useState<{ page: number; verses: { s: number; a: number; html: string }[] } | null>(null);
+  const [tajweedFailed, setTajweedFailed] = useState(false);
+  // Tafsir and translation of one verse, from the listed sources.
+  const [tafsirPick, setTafsirPick] = useState("");
+  const [trPick, setTrPick] = useState("");
+  useEffect(() => {
+    try {
+      setTafsirPick(localStorage.getItem("ala-board-tafsir") || "");
+      setTrPick(localStorage.getItem("ala-board-tr") || "");
+    } catch {}
+  }, []);
+  const [focusRef, setFocusRef] = useState("");
+  const [explainOpen, setExplainOpen] = useState(true);
+  const [explained, setExplained] = useState<{ ref: string; tafsir: { ar: string; en: string; text: string } | null; translation: { name: string; text: string; lang: string } | null } | null>(null);
+  const [explainState, setExplainState] = useState<"" | "loading" | "failed">("");
+  const [sideTab, setSideTab] = useState<"main" | "recite" | "student">("main");
+  const [showSources, setShowSources] = useState(false);
+  const [zoomText, setZoomText] = useState<string | null>(null);
   const [madani, setMadani] = useState<MPage[] | null>(null);
   const [madaniFailed, setMadaniFailed] = useState(false);
   const [basmalaText, setBasmalaText] = useState("");
@@ -241,9 +283,10 @@ export default function Board({
   // Facing pages: the odd page on the right, as in a printed mushaf.
   const spread = printed ? (page % 2 ? page : page - 1) : page;
   const shown = printed ? [spread, spread + 1].filter((n) => n <= 604) : [page];
+  const tajweedOn = layout === "tajweed" && !tajweedFailed;
   const key =
     mode === "quran"
-      ? (printed ? "qm" : "q") + spread
+      ? (printed ? "qm" : tajweedOn ? "qt" : "q") + spread
       : mode === "letters"
         ? (letterView === "trace" ? "t" : "l") + letter
         : "b" + blank;
@@ -448,6 +491,47 @@ export default function Board({
     if (mode === "quran") loadPage(shown, printed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, spread, printed, loadPage]);
+  useEffect(() => {
+    if (mode !== "quran" || layout !== "tajweed") return;
+    let live = true;
+    setTajweed(null);
+    fetch("/api/mushaf/tajweed/" + page)
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then((d) => live && setTajweed(d))
+      .catch(() => live && setTajweedFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [mode, layout, page]);
+  // The verse the tafsir and translation are for: the one chosen, the one
+  // reciting, or the first on the page.
+  useEffect(() => {
+    if (!tafsirPick && !trPick) return setExplained(null);
+    const ref = focusRef || (verses?.[0] ? verses[0].s + ":" + verses[0].a : "");
+    if (!ref) return;
+    let live = true;
+    setExplainState("loading");
+    const q = new URLSearchParams({ ref });
+    if (tafsirPick) q.set("tafsir", tafsirPick);
+    if (trPick) q.set("tr", trPick);
+    fetch("/api/mushaf/explain?" + q)
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then((d) => {
+        if (!live) return;
+        setExplained(d);
+        setExplainState("");
+      })
+      .catch(() => live && setExplainState("failed"));
+    return () => {
+      live = false;
+    };
+  }, [focusRef, tafsirPick, trPick, verses]);
 
   // Fit the page to the screen width; the teacher can zoom from there.
   const fit = useCallback(() => {
@@ -563,6 +647,8 @@ export default function Board({
     if (!el || saving) return;
     setSaving(true);
     setNotice("");
+    // The sources line is shown only in the picture (as the text's terms ask).
+    el.classList.add("exporting");
     try {
       const { toBlob } = await import("html-to-image");
       const opts = {
@@ -595,6 +681,7 @@ export default function Board({
     } catch {
       setNotice(t("downloadFailed"));
     } finally {
+      el.classList.remove("exporting");
       setSaving(false);
     }
   };
@@ -689,6 +776,7 @@ export default function Board({
     userNav.current = true;
     setMode("quran");
     setPage(pageOf(s, a));
+    setFocusRef(s + ":" + a);
     setFlash(s + ":" + a);
     setTimeout(() => setFlash(null), 2600);
   };
@@ -757,6 +845,7 @@ export default function Board({
     pageVerses: verses,
     onVerse: (ref, ss, aa) => {
       if (ref && ss && aa && starts.length) setPage(pageOf(ss, aa));
+      if (ref && ss && aa) setFocusRef(ss + ":" + aa);
     },
   });
   // With the highlight or hide tool, words and verse numbers are buttons:
@@ -920,7 +1009,7 @@ export default function Board({
       lang={lang}
     >
       <header className="bd-bar">
-        {!presenting && narrow && (
+        {(
           <button
             type="button"
             className={"bd-tool bd-panel" + (side ? " on" : "")}
@@ -1039,7 +1128,31 @@ export default function Board({
           <button type="button" className="bd-tool" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.15).toFixed(2)))} title={t("zoomOut")} aria-label={t("zoomOut")}>
             <span aria-hidden="true">−</span>
           </button>
-          <output className="bd-zoom" onClick={fit}>{Math.round(zoom * 100)}%</output>
+          <label className="bd-zoom" title={t("zoomLabel")}>
+            <input
+              inputMode="numeric"
+              aria-label={t("zoomLabel")}
+              value={zoomText ?? String(Math.round(zoom * 100))}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => setZoomText(e.target.value.replace(/[^\d]/g, "").slice(0, 3))}
+              onBlur={() => {
+                const n = Number(zoomText);
+                if (zoomText && n) setZoom(Math.min(3, Math.max(0.2, n / 100)));
+                setZoomText(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") {
+                  setZoomText(null);
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+            %
+          </label>
+          <button type="button" className="bd-tool bd-fit" onClick={fit} title={lang === "ar" ? "ملاءمة الشاشة" : "Fit to screen"} aria-label={lang === "ar" ? "ملاءمة الشاشة" : "Fit to screen"}>
+            <span aria-hidden="true">⤢</span>
+          </button>
           <button type="button" className="bd-tool" onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))} title={t("zoomIn")} aria-label={t("zoomIn")}>
             <span aria-hidden="true">+</span>
           </button>
@@ -1075,11 +1188,26 @@ export default function Board({
       </header>
 
       <div className="bd-body">
-        {!presenting && side && narrow && (
+        {side && narrow && (
           <div className="bd-scrim" onClick={() => setSide(false)} aria-hidden="true" />
         )}
-        {!presenting && side && (
+        {side && (
           <aside className="bd-side" id="bd-side">
+            <div className="bd-tabs" role="tablist">
+              {(mode === "quran" ? (["main", "recite", "student"] as const) : (["main", "student"] as const)).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={sideTab === k || (k === "main" && sideTab === "recite" && mode !== "quran")}
+                  className={sideTab === k || (k === "main" && sideTab === "recite" && mode !== "quran") ? "on" : ""}
+                  onClick={() => setSideTab(k)}
+                >
+                  {k === "main" ? t(mode === "quran" ? "tabMushaf" : "tabPage") : k === "recite" ? t("tabRecite") : t("tabStudent")}
+                </button>
+              ))}
+            </div>
+            {sideTab === "student" && (
             <label>
               {t("student")}
               <select
@@ -1101,7 +1229,8 @@ export default function Board({
                 ))}
               </select>
             </label>
-            {mode === "quran" && (
+            )}
+            {mode === "quran" && sideTab === "main" && (
               <>
                 <label>
                   {t("surah")}
@@ -1149,7 +1278,7 @@ export default function Board({
                   />
                 </label>
                 <div className="bd-row" role="radiogroup" aria-label={t("layout")}>
-                  {(["madani", "flow"] as const).map((l) => (
+                  {(["madani", "tajweed", "flow"] as const).map((l) => (
                     <button
                       key={l}
                       type="button"
@@ -1159,16 +1288,64 @@ export default function Board({
                       onClick={() => {
                         setLayout(l);
                         setMadaniFailed(false);
+                        setTajweedFailed(false);
                         try {
                           localStorage.setItem("ala-board-layout", l);
                         } catch {}
                       }}
                     >
-                      {t(l === "madani" ? "layoutPrinted" : "layoutFlow")}
+                      {t(l === "madani" ? "layoutPrinted" : l === "tajweed" ? "layoutTajweed" : "layoutFlow")}
                     </button>
                   ))}
                 </div>
                 {madaniFailed && layout === "madani" && <p className="bd-small">{t("printedFailed")}</p>}
+                {tajweedFailed && layout === "tajweed" && <p className="bd-small">{t("tajweedFailed")}</p>}
+                {tajweedOn && <p className="bd-small">{t("tajweedNote")}</p>}
+                <h2>{t("explainTitle")}</h2>
+                <label>
+                  {t("tafsir")}
+                  <select
+                    value={tafsirPick}
+                    onChange={(e) => {
+                      setTafsirPick(e.target.value);
+                      setExplainOpen(true);
+                      try {
+                        localStorage.setItem("ala-board-tafsir", e.target.value);
+                      } catch {}
+                    }}
+                  >
+                    <option value="">{t("none")}</option>
+                    {TAFSIRS.map((x) => (
+                      <option key={x.k} value={x.k}>
+                        {lang === "ar" ? x.ar : x.en}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("translation")}
+                  <select
+                    value={trPick}
+                    onChange={(e) => {
+                      setTrPick(e.target.value);
+                      setExplainOpen(true);
+                      try {
+                        localStorage.setItem("ala-board-tr", e.target.value);
+                      } catch {}
+                    }}
+                  >
+                    <option value="">{t("none")}</option>
+                    {(["en", "fr", "de"] as const).map((g) => (
+                      <optgroup key={g} label={t(g === "en" ? "english" : g === "fr" ? "french" : "german")}>
+                        {TRANSLATIONS.filter((x) => x.lang === g).map((x) => (
+                          <option key={x.k} value={x.k}>
+                            {x.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
                 <div className="bd-row">
                   <button type="button" onClick={() => change((s) => {
                     const marks = { ...s.marks };
@@ -1183,7 +1360,7 @@ export default function Board({
                 </div>
               </>
             )}
-            {mode === "quran" && student && record && (
+            {mode === "quran" && sideTab === "student" && student && record && (
               <section className="bd-record" aria-label={t("record")}>
                 <h2>{t("record")}</h2>
                 {record.place && (
@@ -1256,8 +1433,8 @@ export default function Board({
                 })()}
               </section>
             )}
-            {mode === "quran" && recite.panel}
-            {mode === "letters" && (
+            {mode === "quran" && sideTab === "recite" && recite.panel}
+            {mode === "letters" && sideTab !== "student" && (
               <div className="bd-row" role="radiogroup" aria-label={t("letters")}>
                 {(["card", "trace"] as const).map((v) => (
                   <button
@@ -1273,7 +1450,7 @@ export default function Board({
                 ))}
               </div>
             )}
-            {mode === "letters" && (
+            {mode === "letters" && sideTab !== "student" && (
               <div className="bd-letters" role="listbox" aria-label={t("letters")}>
                 {LETTERS.map((l, i) => (
                   <button
@@ -1293,7 +1470,7 @@ export default function Board({
                 ))}
               </div>
             )}
-            {mode === "blank" && (
+            {mode === "blank" && sideTab !== "student" && (
               <>
                 <div className="bd-row" role="radiogroup">
                   {(["plain", "lines", "grid"] as Background[]).map((b) => (
@@ -1318,6 +1495,22 @@ export default function Board({
             <p className={"bd-note " + sync} role="status">
               {sync === "saved" ? "✓ " + t("savedServer") : sync === "saving" ? t("savingServer") : sync === "offline" ? t("offline") : "✓ " + t("saved")}
             </p>
+            {mode === "quran" && (
+              <div className="bd-sources">
+                <button type="button" className="bd-link" aria-expanded={showSources} onClick={() => setShowSources(!showSources)}>
+                  ⓘ {t("sources")}
+                </button>
+                {showSources && (
+                  <p className="bd-small">
+                    {t("source")} · <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">tanzil.net</a>
+                    <br />
+                    {t("printedSource")} <a href="https://quran.com" target="_blank" rel="noopener noreferrer">quran.com</a>
+                    <br />
+                    {lang === "ar" ? "مصحف التجويد والتفاسير والترجمات والتلاوات: Quran Foundation (quran.com)" : "Tajweed script, tafsirs, translations and recitations: Quran Foundation (quran.com)"}
+                  </p>
+                )}
+              </div>
+            )}
           </aside>
         )}
 
@@ -1369,6 +1562,30 @@ export default function Board({
                     <div className="bd-empty" role="status">{t("loading")}</div>
                   ) : printed && madani ? (
                     <Madani pages={madani} suras={suras} basmala={basmalaOf} word={printedWord} end={printedEnd} />
+                  ) : tajweedOn ? (
+                    !tajweed ? (
+                      <div className="bd-empty" role="status">{t("loading")}</div>
+                    ) : (
+                      <div className="bd-mushaf bd-tajweed" lang="ar" dir="rtl">
+                        {tajweed.verses.map((v) => (
+                          <span
+                            key={v.s + ":" + v.a}
+                            className={"bd-verse" + (flash === v.s + ":" + v.a ? " flash" : "") + (recite.playing === v.s + ":" + v.a ? " playing" : "")}
+                            data-verse={v.s + ":" + v.a}
+                            onClick={() => setFocusRef(v.s + ":" + v.a)}
+                          >
+                            {v.a === 1 && (
+                              <span className="bd-surah">
+                                <span>سورة {suras.find((x) => x.n === v.s)?.name}</span>
+                              </span>
+                            )}
+                            {v.a === 1 && v.s !== 1 && v.s !== 9 && <span className="bd-basmala">{basmalaOf(v.s)}</span>}
+                            {/* Cleaned on the server: only tajweed colour spans. */}
+                            <span dangerouslySetInnerHTML={{ __html: v.html }} />{" "}
+                          </span>
+                        ))}
+                      </div>
+                    )
                   ) : (
                     <div className="bd-mushaf" lang="ar" dir="rtl">
                       {pageWords.map(({ v, head, items }) => {
@@ -1494,7 +1711,7 @@ export default function Board({
               {/* Tanzil's terms: the source is named on the page, and so in
                   every picture made from it. */}
               {mode === "quran" && verses && (
-                <p className="bd-credit">
+                <p className="bd-credit" aria-hidden="true">
                   {printed && madani ? (
                     <>
                       {t("printedSource")} · <a href="https://quran.com" target="_blank" rel="noopener noreferrer">quran.com</a> ·{" "}
@@ -1646,6 +1863,47 @@ export default function Board({
             </div>
           </div>
 
+          {mode === "quran" && (tafsirPick || trPick) && (
+            explainOpen ? (
+              <section className="bd-explain" aria-label={t("explainTitle")}>
+                <header>
+                  <b>{explained?.ref ? refLabel(explained.ref) : ""}</b>
+                  <span>
+                    <button type="button" aria-label={t("prevAyah")} title={t("prevAyah")} onClick={() => {
+                      const [ss, aa] = (explained?.ref || focusRef || "1:1").split(":").map(Number);
+                      if (aa > 1) setFocusRef(ss + ":" + (aa - 1));
+                      else if (ss > 1) setFocusRef(ss - 1 + ":" + (suras.find((x) => x.n === ss - 1)?.ayas || 1));
+                    }}>{lang === "ar" ? "›" : "‹"}</button>
+                    <button type="button" aria-label={t("nextAyah")} title={t("nextAyah")} onClick={() => {
+                      const [ss, aa] = (explained?.ref || focusRef || "1:1").split(":").map(Number);
+                      const max = suras.find((x) => x.n === ss)?.ayas || 1;
+                      if (aa < max) setFocusRef(ss + ":" + (aa + 1));
+                      else if (ss < 114) setFocusRef(ss + 1 + ":1");
+                    }}>{lang === "ar" ? "‹" : "›"}</button>
+                    <button type="button" onClick={() => setExplainOpen(false)}>{t("hideExplain")}</button>
+                  </span>
+                </header>
+                {explainState === "loading" && <p className="bd-small">{t("explainLoading")}</p>}
+                {explainState === "failed" && <p className="bd-small" role="alert">{t("explainFailed")}</p>}
+                {explained?.tafsir && (
+                  <div dir="rtl" lang="ar">
+                    <h3>{lang === "ar" ? explained.tafsir.ar : explained.tafsir.en}</h3>
+                    <p>{explained.tafsir.text}</p>
+                  </div>
+                )}
+                {explained?.translation && (
+                  <div dir="ltr" lang={explained.translation.lang}>
+                    <h3>{explained.translation.name}</h3>
+                    <p>{explained.translation.text}</p>
+                  </div>
+                )}
+              </section>
+            ) : (
+              <button type="button" className="bd-explain-open" onClick={() => setExplainOpen(true)}>
+                {t("explainTitle")}
+              </button>
+            )
+          )}
         </Area>
       </div>
       {errMenu && (

@@ -3921,7 +3921,10 @@ test("Lesson board P0: per-learner board on the server, errors, last place, reci
   await sign(t, "teacher");
   await t.goto("/board");
   await t.locator(".bd-lang").click();
+  // The panel's tabs: the learner, the mushaf, the recitation.
+  await t.getByRole("tab", { name: "الطالب" }).click();
   await t.getByRole("combobox", { name: "الطالب", exact: true }).selectOption(learner.id);
+  await t.getByRole("tab", { name: "المصحف" }).click();
   await t.getByRole("combobox", { name: "السورة", exact: true }).selectOption("2");
   await expect(t.locator('[data-verse="2:2"]')).toBeVisible();
   // Q3: an error on a word, saved with its verse and type.
@@ -3929,6 +3932,7 @@ test("Lesson board P0: per-learner board on the server, errors, last place, reci
   await t.locator('[data-word="2:2:1"]').click();
   await t.locator(".bd-pop-types button", { hasText: "تجويد" }).click();
   await expect(t.locator('[data-word="2:2:1"]')).toHaveClass(/err/);
+  await t.getByRole("tab", { name: "الطالب" }).click();
   await expect(t.locator(".bd-record")).toContainText("1");
   // L3: a drawing on this learner's page reaches the server.
   await t.getByRole("button", { name: "قلم", exact: true }).click();
@@ -3943,6 +3947,7 @@ test("Lesson board P0: per-learner board on the server, errors, last place, reci
     .toBe(1);
   await expect(t.locator(".bd-note")).toHaveText(/محفوظ/);
   // Q5: the recitation panel builds the range from this page.
+  await t.getByRole("tab", { name: "التلاوة" }).click();
   await expect(t.locator(".bd-recite input").first()).toHaveValue("1");
   // A2: tracing view of a letter.
   await t.getByRole("button", { name: "الحروف" }).click();
@@ -3958,10 +3963,12 @@ test("Lesson board P0: per-learner board on the server, errors, last place, reci
   await sign(t2, "teacher");
   await t2.goto("/board");
   await t2.locator(".bd-lang").click();
+  await t2.getByRole("tab", { name: "الطالب" }).click();
   await t2.getByRole("combobox", { name: "الطالب", exact: true }).selectOption(learner.id);
   await expect(t2.locator(".bd-record")).toContainText("البقرة");
   await t2.getByRole("button", { name: "المصحف" }).click();
   await t2.getByRole("button", { name: "استكمال" }).click();
+  await t2.getByRole("tab", { name: "المصحف" }).click();
   await expect(t2.getByRole("spinbutton", { name: "صفحة", exact: true })).toHaveValue("2");
   await expect(t2.locator('[data-word="2:2:1"]')).toHaveClass(/err/);
   await expect
@@ -3985,6 +3992,51 @@ test("Lesson board P0: per-learner board on the server, errors, last place, reci
   if (active) await act(page, { action: "boardLoad", student: active.id });
   const disabled = users.find((u: any) => u.role === "student" && !u.enabled);
   if (disabled) await act(page, { action: "boardLoad", student: disabled.id }, 403);
+});
+
+test("Lesson board: tajweed mushaf, tafsir and translation, typed zoom, options while presenting", async ({ page }) => {
+  test.setTimeout(90_000);
+  await sign(page, "teacher");
+  await page.goto("/board");
+  await page.evaluate(() => {
+    localStorage.setItem("ala-board-layout", "madani");
+    localStorage.removeItem("ala-board-tafsir");
+    localStorage.removeItem("ala-board-tr");
+  });
+  await page.reload();
+  await page.locator(".bd-lang").click();
+  // The sources line is not on the board (it goes into downloaded pictures only).
+  await expect(page.locator(".bd-mpage").first()).toBeVisible({ timeout: 20000 });
+  await expect(page.locator(".bd-credit")).toBeHidden();
+  await page.getByRole("button", { name: /المصادر/ }).click();
+  await expect(page.locator(".bd-sources")).toContainText("tanzil.net");
+  // The tajweed mushaf: colour-coded text from the server, cleaned.
+  await page.getByRole("radio", { name: "مصحف التجويد" }).click();
+  await page.getByRole("combobox", { name: "السورة", exact: true }).selectOption("1");
+  await expect(page.locator(".bd-tajweed .tj").first()).toBeVisible({ timeout: 20000 });
+  expect(await page.locator(".bd-tajweed script, .bd-tajweed img").count()).toBe(0);
+  // Tafsir and translation of the chosen verse, with the next verse.
+  await page.locator(".bd-side label").filter({ hasText: "التفسير" }).locator("select").selectOption("ar-tafsir-muyassar");
+  await page.locator(".bd-side label").filter({ hasText: "الترجمة" }).locator("select").selectOption("31");
+  const card = page.locator(".bd-explain");
+  await expect(card).toContainText("Muhammad Hamidullah", { timeout: 20000 });
+  await expect(card.locator("header b")).toContainText("الفاتحة");
+  await card.getByRole("button", { name: "الآية التالية" }).click();
+  await expect(card.locator("header b")).toContainText("٢");
+  // The zoom takes a typed percentage.
+  const zoom = page.getByRole("textbox", { name: "نسبة التكبير" });
+  await zoom.fill("70");
+  await zoom.press("Enter");
+  await expect(page.locator(".bd-frame")).toHaveCSS("width", "896px"); // 1280 × 70%
+  // Presenting keeps the panel and its tabs.
+  await page.getByRole("button", { name: "وضع العرض" }).click();
+  await expect(page.locator(".bd.presenting")).toBeVisible();
+  await expect(page.locator(".bd-side")).toBeVisible();
+  await page.getByRole("tab", { name: "التلاوة" }).click();
+  await expect(page.locator(".bd-recite")).toBeVisible();
+  await page.getByRole("tab", { name: "المصحف" }).click();
+  await expect(page.getByRole("combobox", { name: "السورة", exact: true })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("ala-board-layout", "madani"));
 });
 
 test("Lesson board: the printed Madani mushaf, two facing pages with tappable words", async ({ page }) => {

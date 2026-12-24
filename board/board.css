@@ -217,3 +217,47 @@
 @media (max-width: 640px) {
   .bd.embedded { height: calc(100dvh - 150px); min-height: 480px; }
 }
+/* Panel tabs: mushaf, recitation, learner */
+.bd-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 3px; background: #f1f0f3; border-radius: 10px; }
+.bd-tabs button { border: 0; background: transparent; height: 32px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.bd-tabs button.on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px #0001; }
+/* Presenting keeps the panel: every option stays at hand. */
+.bd.presenting .bd-side { width: 240px; }
+/* Zoom: type a percentage */
+.bd-zoom { display: inline-flex; align-items: center; gap: 1px; }
+.bd-zoom input { width: 42px; height: 30px; text-align: center; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 13px; background: #fff; }
+/* The sources line: only in downloaded pictures */
+.bd-credit { display: none; }
+.exporting .bd-credit { display: block; }
+.bd-sources { margin-top: 4px; }
+.bd-sources .bd-link { font-size: 12px; }
+/* Tafsir and translation of a verse */
+.bd-explain { position: sticky; bottom: 8px; z-index: 4; margin: 10px auto 0; max-width: 900px; max-height: 38vh; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px #0002; padding: 10px 14px; }
+.bd-explain header { display: flex; justify-content: space-between; align-items: center; gap: 8px; position: sticky; top: -10px; background: #fff; padding: 4px 0; }
+.bd-explain header span { display: flex; gap: 6px; }
+.bd-explain header button, .bd-explain-open { border: 1px solid var(--line); background: #fff; border-radius: 8px; min-width: 32px; height: 30px; font: inherit; font-size: 13px; cursor: pointer; padding: 0 8px; }
+.bd-explain h3 { margin: 8px 0 2px; font-size: 13px; color: var(--muted); }
+.bd-explain p { margin: 0; font-size: 17px; line-height: 1.9; white-space: pre-line; }
+.bd-explain div[dir=ltr] p { font-size: 15px; line-height: 1.6; }
+.bd-explain-open { position: sticky; bottom: 8px; display: block; margin: 8px auto 0; z-index: 4; }
+/* Tajweed colours (the common Dar al-Maarifah scheme) */
+.bd-tajweed .tj-ham_wasl, .bd-tajweed .tj-slnt, .bd-tajweed .tj-laam_shamsiyah { color: #9a9a9a; }
+.bd-tajweed .tj-madda_normal { color: #537fff; }
+.bd-tajweed .tj-madda_permissible { color: #4050ff; }
+.bd-tajweed .tj-madda_necessary { color: #000ebc; }
+.bd-tajweed .tj-madda_obligatory { color: #2144c1; }
+.bd-tajweed .tj-qalaah, .bd-tajweed .tj-qalqalah { color: #dd0008; }
+.bd-tajweed .tj-ikhafa_shafawi { color: #d500b7; }
+.bd-tajweed .tj-ikhafa { color: #9400a8; }
+.bd-tajweed .tj-idgham_shafawi { color: #58b800; }
+.bd-tajweed .tj-iqlab { color: #26bffd; }
+.bd-tajweed .tj-idgham_ghunnah { color: #169777; }
+.bd-tajweed .tj-idgham_wo_ghunnah { color: #169200; }
+.bd-tajweed .tj-idgham_mutajanisayn, .bd-tajweed .tj-idgham_mutaqaribayn { color: #a1a1a1; }
+.bd-tajweed .tj-ghunnah { color: #ff7e1e; }
+.bd-tajweed .tj-end { font-size: .8em; color: var(--muted); margin-inline: 4px; }
+.bd-tajweed .bd-verse { cursor: pointer; }
+.bd-bar .bd-zoom input { flex: none; width: 46px !important; min-width: 0; padding: 0 2px; }
+.bd-explain, .bd-explain-open { flex: none; }
+.bd-explain { width: min(900px, calc(100% - 24px)); }
+.bd-explain p { color: var(--ink, #1f2937); }
