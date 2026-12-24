@@ -547,4 +547,36 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .feed-comments{background:#18141d}
 :where(html[data-theme="dark"]) .feed-comment small{color:#adafb7}
 :where(html[data-theme="dark"]) .feed-reply input{border:1px solid #403942}
+:where(html[data-theme="dark"]) .storage-search{border:1px solid #403942;background:#1e2127}
+:where(html[data-theme="dark"]) .storage-search svg{color:#adafb7}
+:where(html[data-theme="dark"]) .storage-views{background:#1a1c21}
+:where(html[data-theme="dark"]) .storage-views button.on{background:#1e2127;color:#d99670}
+:where(html[data-theme="dark"]) .storage-tree button{border:1px solid #3c3542;background:#1e2127}
+:where(html[data-theme="dark"]) .storage-tree button svg{color:#d99670}
+:where(html[data-theme="dark"]) .storage-tree button small{color:#adafb7}
+:where(html[data-theme="dark"]) .storage-tree button.on{background:#271c13}
+:where(html[data-theme="dark"]) .file-card{border:1px solid #3b3241;background:#1e2127}
+:where(html[data-theme="dark"]) .file-card > small{color:#adafb7}
+:where(html[data-theme="dark"]) .file-thumb{background:#221d16}
+:where(html[data-theme="dark"]) .file-thumb canvas{background:#1e2127}
+:where(html[data-theme="dark"]) .file-thumb > svg{color:#d99670}
+:where(html[data-theme="dark"]) .file-kind{background:#1e2127dd;color:#bfc5cd}
+:where(html[data-theme="dark"]) .file-preview-box{background:#1e2127}
+:where(html[data-theme="dark"]) .es{background:#221e18}
+:where(html[data-theme="dark"]) .es-top{background:#1e2127;border-bottom:1px solid #483f33}
+:where(html[data-theme="dark"]) .es-top input:not([type=color]){border:1px solid #3f3f3f}
+:where(html[data-theme="dark"]) .es-top input[type=color]{border:1px solid #3f3f3f}
+:where(html[data-theme="dark"]) .es-top small{color:#adafb7}
+:where(html[data-theme="dark"]) .es-top small.warn{color:#ee9958}
+:where(html[data-theme="dark"]) .es-pages{background:#1e2127;border-inline-end:1px solid #483f33}
+:where(html[data-theme="dark"]) .es-pages ol button.on{background:#271c13;border-color:#5a4330}
+:where(html[data-theme="dark"]) .es-pages ol button b{color:#d99670}
+:where(html[data-theme="dark"]) .es-pages ol button svg{color:#b2b6bf}
+:where(html[data-theme="dark"]) .es-add summary{border:1px dashed #5d4b3a;color:#d99670}
+:where(html[data-theme="dark"]) .es-add button{border:1px solid #393939;background:#1e2127}
+:where(html[data-theme="dark"]) .es-add button svg{color:#d99670}
+:where(html[data-theme="dark"]) .es-edit input:not([type=radio]):not([type=checkbox]):not([type=file]),:where(html[data-theme="dark"]) .es-edit textarea{border:1px solid #3f3f3f}
+:where(html[data-theme="dark"]) .es-kind{color:#d99670}
+:where(html[data-theme="dark"]) .es-list{border:1px solid #393939}
+:where(html[data-theme="dark"]) .es-preview iframe{border:1px solid #483f33;background:#1e2127}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

@@ -3008,6 +3008,8 @@ test("File storage: admin and teacher folders, level folders, large files for th
   });
   await sign(page, "admin");
   await openPage(page, "Administration files");
+  // The table view (cards are the default).
+  await page.getByRole("button", { name: "List", exact: true }).click();
   await page.getByLabel("Level folder", { exact: true }).fill("Level One");
   await page.getByLabel("Upload files").setInputFiles(pdf("admin-plan.pdf"));
   // The upload opens the level folder it created.
@@ -3027,6 +3029,7 @@ test("File storage: admin and teacher folders, level folders, large files for th
   const teacher = await browser.newPage();
   await sign(teacher, "teacher");
   await openPage(teacher, "My files");
+  await teacher.getByRole("button", { name: "List", exact: true }).click();
   await teacher.getByLabel("Upload files").setInputFiles(pdf("teacher-notes.pdf"));
   const mine = teacher.locator(".storage-table");
   await expect(mine).toContainText("teacher-notes.pdf");
@@ -3062,6 +3065,98 @@ test("File storage: admin and teacher folders, level folders, large files for th
     .click();
   await expect(teacher.getByText("This folder is empty")).toBeVisible();
   await teacher.close();
+});
+
+test("File storage: cards with previews, folders inside folders, search and preview", async ({ page }) => {
+  await sign(page, "admin");
+  await openPage(page, "Administration files");
+  await page.getByRole("button", { name: "Cards", exact: true }).click();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await page.getByLabel("Level folder", { exact: true }).fill("Arabic Language / Level One");
+  await page.getByLabel("Upload files").setInputFiles({ name: "cover-art.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator(".file-card", { hasText: "cover-art.png" })).toBeVisible();
+  // The next upload goes into the open folder.
+  await page.getByLabel("Upload files").setInputFiles("public/samples/ala-practice.pdf");
+  // The nested folder opens: Program › Level, and the tree shows both.
+  await expect(page.locator(".storage-crumbs")).toContainText("Arabic Language");
+  await expect(page.locator(".storage-crumbs")).toContainText("Level One");
+  await expect(page.locator(".storage-tree")).toContainText("Arabic Language");
+  await expect(page.locator(".storage-tree")).toContainText("Level One");
+  // Cards with previews: the picture itself and the PDF's first page.
+  const card = (name: string) => page.locator(".file-card", { hasText: name });
+  await expect(card("cover-art.png").locator(".file-thumb img")).toBeVisible();
+  await expect(card("ala-practice.pdf").locator(".file-thumb canvas")).toBeVisible();
+  await expect.poll(() => card("ala-practice.pdf").locator("canvas").evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15000 }).toBeGreaterThan(100);
+  // The program folder holds the level folder.
+  await page.locator(".storage-tree button", { hasText: "Arabic Language" }).click();
+  await expect(page.locator(".storage-folder", { hasText: "Level One" })).toBeVisible();
+  // Search finds files in every folder; the type filter narrows it.
+  await page.locator(".storage-tree button", { hasText: "All folders" }).click();
+  await page.getByRole("searchbox", { name: "Search files" }).fill("ala-practice");
+  await expect(page.locator(".file-card")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Search files" }).fill("");
+  await page.getByRole("combobox", { name: "Type" }).selectOption("Image");
+  await expect(page.locator(".file-card", { hasText: "ala-practice.pdf" })).toHaveCount(0);
+  await expect(card("cover-art.png")).toBeVisible();
+  // Preview without leaving the page.
+  await card("cover-art.png").getByRole("button", { name: /Preview/ }).first().click();
+  await expect(page.locator(".file-preview img")).toBeVisible();
+  await page.locator(".file-preview").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".file-preview")).toHaveCount(0);
+});
+
+test("Book studio: write an interactive lesson, try it, save it to the lesson and open it again", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1500, height: 950 });
+  await sign(page, "admin");
+  await act(page, { action: "saveBook", title: "Studio QA volume", bookSeries: "Qur'anic Arabic", part: "Studio", series: true, amount: "10", status: "Published" });
+  await page.reload();
+  await openPage(page, "Books");
+  await page.locator("article.course-card").filter({ hasText: "Studio QA volume" }).getByRole("button", { name: "Edit" }).first().click();
+  await page.getByRole("button", { name: "Add a lesson" }).click();
+  await page.getByLabel("Lesson title (English)").fill("Lesson 01 · Studio");
+  await page.getByRole("button", { name: "Write in the book studio" }).click();
+  const studio = page.getByRole("dialog", { name: "Book studio" });
+  await expect(studio).toBeVisible();
+  // A content page, then a multiple choice question.
+  const addPage = async (name: string) => {
+    if (!(await studio.locator(".es-add").evaluate((d: HTMLDetailsElement) => d.open))) await studio.locator(".es-add summary").click();
+    await studio.getByRole("button", { name, exact: true }).click();
+  };
+  await addPage("Content page");
+  await studio.getByLabel("Page title").fill("Surah An-Nas");
+  await studio.getByLabel("Text", { exact: true }).fill("Say: I seek refuge with the Lord of mankind.");
+  await addPage("Multiple choice");
+  await studio.getByLabel("Page title").fill("How many verses?");
+  await studio.getByLabel("Question").fill("How many verses are in Surah An-Nas?");
+  const opts = studio.locator(".es-list .row input:not([type=radio])");
+  await opts.nth(0).fill("5");
+  await opts.nth(1).fill("6");
+  await studio.getByRole("radio", { name: "Right answer" }).nth(1).check();
+  // The live preview opens the page being edited; the answer is checked.
+  const frame = page.frameLocator(".es-preview iframe");
+  await expect(frame.locator("h2")).toHaveText("How many verses?");
+  await frame.getByRole("button", { name: "6", exact: true }).click();
+  await expect(frame.locator(".say")).toHaveClass(/ok/);
+  await studio.getByRole("button", { name: "Save to the lesson" }).click();
+  await expect(studio).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "The book is attached" })).toBeVisible();
+  await page.getByRole("button", { name: "Save lesson" }).click();
+  // The lesson's file is the book, readable back with both pages.
+  await expect.poll(async () => {
+    const d = await (await page.request.get("/api/academy")).json();
+    return d.rows.find((r: any) => r.kind === "readlesson" && r.title === "Lesson 01 · Studio")?.file || "";
+  }).not.toBe("");
+  const d = await (await page.request.get("/api/academy")).json();
+  const lesson = d.rows.find((r: any) => r.kind === "readlesson" && r.title === "Lesson 01 · Studio");
+  const html = await (await page.request.get("/api/files/" + lesson.file)).text();
+  expect(html).toContain('id="ebook-data"');
+  expect(html).toContain("How many verses are in Surah An-Nas?");
+  // It opens again in the studio with its pages.
+  await page.locator(".volume-lessons li, .volume-lessons tr, .volume-lessons article").filter({ hasText: "Lesson 01 · Studio" }).getByRole("button", { name: "Edit" }).first().click();
+  await page.getByRole("button", { name: "Edit in the book studio" }).click();
+  await expect(page.locator(".es-pages ol li")).toHaveCount(2);
+  await expect(page.locator(".es-pages ol li").first()).toContainText("Surah An-Nas");
 });
 
 test("Series volume: four books, a free lesson, locked lessons and progress", async ({

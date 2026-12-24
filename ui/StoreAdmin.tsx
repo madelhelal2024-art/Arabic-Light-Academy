@@ -12,8 +12,10 @@ import {
   ExternalLink,
   X,
   Trash2,
+  BookOpenText,
 } from "lucide-react";
 import { activeLocale, tx } from "./i18n";
+import { readBook, type Ebook } from "../lib/ebook";
 import { api } from "./api";
 import { currencies, defaultShelves, type Row } from "../lib/domain";
 import { ageGroups, couponUses, priceOf } from "../lib/store";
@@ -26,6 +28,8 @@ const localDate = (v?: string) => {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 };
+const EbookStudio = dynamic(() => import("./EbookStudio"), { ssr: false });
+
 async function upload(file: File) {
   const form = new FormData();
   form.append("file", file);
@@ -824,6 +828,20 @@ function VolumeLessons({
   const [f, set] = useState<typeof blank | null>(null);
   const [loading, load] = useState(false);
   const [problem, fail] = useState("");
+  // The book studio, open with the lesson's book (or a new one).
+  const [studio, setStudio] = useState<Ebook | null>(null);
+  const [studioNote, setStudioNote] = useState("");
+  const openStudio = async () => {
+    if (!f) return;
+    fail("");
+    let book: Ebook | null = null;
+    if (f.file) {
+      const text = await fetch("/api/files/" + f.file).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+      book = readBook(text);
+      if (!book && !confirm(tx("This lesson's file was not made in the book studio. Start a new book in its place?"))) return;
+    }
+    setStudio(book || { v: 1, title: f.titleAr || f.title || "", dir: "rtl", color: "#a65324", pages: [] });
+  };
   const put = (patch: Partial<typeof blank>) =>
     set((v) => ({ ...v!, ...patch }));
   return (
@@ -971,6 +989,23 @@ function VolumeLessons({
                   : tx("Up to 4 MB. Lessons open in a protected reader.")}
             </small>
           </label>
+          <div className="row es-open">
+            <button type="button" onClick={openStudio}>
+              <BookOpenText /> {tx(f.file ? "Edit in the book studio" : "Write in the book studio")}
+            </button>
+            {studioNote && <small role="status">{studioNote}</small>}
+          </div>
+          {studio && (
+            <EbookStudio
+              start={studio}
+              onClose={() => setStudio(null)}
+              onSaved={(id) => {
+                put({ file: id });
+                setStudio(null);
+                setStudioNote(tx("The book is attached. Save the lesson to publish it."));
+              }}
+            />
+          )}
           <label>
             {tx("Book pages for Book view (PDF, optional)")}
             <input
