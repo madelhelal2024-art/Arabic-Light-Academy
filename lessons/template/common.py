@@ -96,7 +96,8 @@ def qword(w, verse=None, cls="qw"):
 
 
 def listen(text):
-    return '<button type="button" class="speak" data-say="' + e(text) + '" aria-label="Listen">🔊 Listen</button>'
+    # Only the Qur'an is heard in the lessons; no machine reading of text.
+    return ""
 
 
 def ayah_words(n):
@@ -147,7 +148,8 @@ def table(head, rows, cls="", word_col=None, verse=None):
     body = ""
     for r in rows:
         body += "<tr>" + "".join(
-            "<td>" + (qword(c, verse) if word_col is not None and j == word_col else rich(c)) + "</td>" for j, c in enumerate(r)) + "</tr>"
+            # The table's Qur'anic words are shown, not sounded.
+            "<td>" + ('<span class="qw" dir="rtl" lang="ar">' + e(c) + "</span>" if word_col is not None and j == word_col else rich(c)) + "</td>" for j, c in enumerate(r)) + "</tr>"
     return '<div class="tbl"><table class="' + cls + '"><thead><tr>' + h + "</tr></thead><tbody>" + body + "</tbody></table></div>"
 
 

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { tx } from "./i18n";
 import { api } from "./api";
-import RichText from "./RichText";
+import RichText, { RichView } from "./RichText";
 import { payoutMethods, type Row } from "../lib/domain";
 
 type Person = { id: string; name: string; role: string; email: string };
@@ -200,7 +200,9 @@ export function Profile({ rows, me, busy, send, go }: Props) {
                       : "")}
                 </span>
               </div>
-              {profile?.summary && (
+              {(profile as any)?.summaryRich ? (
+                <RichView html={(profile as any).summaryRich} />
+              ) : profile?.summary && (
                 <p className="pre" dir="auto">
                   {profile.summary}
                 </p>
@@ -254,6 +256,7 @@ const current = (p: Row | undefined, me: Person) => ({
   name: me.name,
   title: p?.title || "",
   summary: p?.summary || "",
+  summaryRich: (p as any)?.summaryRich || "",
   rich: p?.rich || "",
   phone: p?.phone || "",
   country: p?.country || "",
@@ -400,14 +403,13 @@ function EditProfile({
       </div>
       <label>
         {tx("Short bio")}
-        <textarea
-          dir="auto"
+        <RichText
+          value={f.summaryRich || (f.summary ? "<p>" + f.summary.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!) + "</p>" : "")}
           rows={3}
-          maxLength={1000}
-          value={f.summary}
-          onChange={(e) => put({ summary: e.target.value })}
+          max={1000}
+          label={tx("Short bio")}
+          onChange={(html, text) => put({ summaryRich: html, summary: text })}
         />
-        <small>{f.summary.length} / 1000</small>
       </label>
       {teacher && (
         <div>

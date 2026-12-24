@@ -2431,10 +2431,15 @@ export function operate(s: State, u: User, p: any) {
       400,
     );
     const described = p.rich ? rich(p.rich, 20000) : null;
+    // The short bio may come formatted (bold, font, size); its text is kept
+    // too, for lists and search.
+    const short = p.summaryRich ? rich(p.summaryRich, 6000) : null;
+    check(!short || short.text.length <= 1000, "The short bio is too long", 400);
     const fields = {
       ref: u.id,
       title: str(p.title, 120),
-      summary: str(p.summary, 1000),
+      summary: short ? short.text : str(p.summary, 1000),
+      summaryRich: short?.text ? short.html : "",
       rich: described?.html || "",
       phone: str(p.phone, 40),
       country: str(p.country, 80),
