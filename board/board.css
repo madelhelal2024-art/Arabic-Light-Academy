@@ -372,3 +372,15 @@
     linear-gradient(#e6ecf3 1px, transparent 1px), linear-gradient(90deg, #e6ecf3 1px, transparent 1px);
   background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px;
 }
+/* The selected picture: a frame and eight handles (corners keep its shape). */
+.bd-placed.picked { outline: 2px solid #a65324; outline-offset: 0; }
+.bd-placed .bd-placed-grip { display: none; }
+.bd-handle { position: absolute; width: 16px; height: 16px; background: #fff; border: 2.5px solid #a65324; border-radius: 4px; box-shadow: 0 1px 4px #0003; z-index: 2; touch-action: none; }
+.bd-handle.h-nw { left: -9px; top: -9px; cursor: nwse-resize; }
+.bd-handle.h-se { right: -9px; bottom: -9px; cursor: nwse-resize; }
+.bd-handle.h-ne { right: -9px; top: -9px; cursor: nesw-resize; }
+.bd-handle.h-sw { left: -9px; bottom: -9px; cursor: nesw-resize; }
+.bd-handle.h-n { left: calc(50% - 8px); top: -9px; cursor: ns-resize; border-radius: 50%; }
+.bd-handle.h-s { left: calc(50% - 8px); bottom: -9px; cursor: ns-resize; border-radius: 50%; }
+.bd-handle.h-e { right: -9px; top: calc(50% - 8px); cursor: ew-resize; border-radius: 50%; }
+.bd-handle.h-w { left: -9px; top: calc(50% - 8px); cursor: ew-resize; border-radius: 50%; }

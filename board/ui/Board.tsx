@@ -1395,6 +1395,9 @@ export default function Board({
             />
             %
           </label>
+          <button type="button" className="bd-tool" onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))} title={t("zoomIn")} aria-label={t("zoomIn")}>
+            <span aria-hidden="true">+</span>
+          </button>
           {/* Full screen: the board fills the screen (Esc leaves), its page fitted. */}
           <button
             type="button"
@@ -1411,9 +1414,6 @@ export default function Board({
             aria-label={lang === "ar" ? (isFull ? "الخروج من ملء الشاشة" : "ملء الشاشة") : isFull ? "Exit full screen" : "Full screen"}
           >
             <span aria-hidden="true">{isFull ? "⤡" : "⤢"}</span>
-          </button>
-          <button type="button" className="bd-tool" onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))} title={t("zoomIn")} aria-label={t("zoomIn")}>
-            <span aria-hidden="true">+</span>
           </button>
           <span className="bd-sep" />
           <button
@@ -2417,6 +2417,8 @@ function PlacedImage({
   save: (b: { x: number; y: number; w: number; h: number }) => void;
 }) {
   const [live, setLive] = useState<typeof box>(undefined);
+  // Selected: its frame and the eight handles show.
+  const [picked, setPicked] = useState(false);
   const [ratio, setRatio] = useState(0);
   const b = live || box;
   // Until placed, it fills the page as before.
@@ -2432,9 +2434,10 @@ function PlacedImage({
         onPointerDown={(e) => {
           if (!active || !ratio) return;
           // The first touch turns it into a placed picture of the same size.
-          let w = page.w,
-            h = page.w * ratio;
-          if (h > page.h) (h = page.h), (w = page.h / ratio);
+          // Placed at 85% of the page, so every handle is within reach.
+          let w = page.w * 0.85,
+            h = w * ratio;
+          if (h > page.h * 0.85) (h = page.h * 0.85), (w = h / ratio);
           const start = { x: Math.round((page.w - w) / 2), y: Math.round((page.h - h) / 2), w: Math.round(w), h: Math.round(h) };
           setLive(start);
           save(start);
@@ -2442,10 +2445,12 @@ function PlacedImage({
         }}
       />
     );
-  const drag = (e: React.PointerEvent, resize: boolean) => {
+  // Move (no handle) or resize from a corner (shape kept) or a side.
+  const drag = (e: React.PointerEvent, handle = "") => {
     if (!active) return;
     e.preventDefault();
     e.stopPropagation();
+    setPicked(true);
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     const k = el.closest(".bd-sheet")!.getBoundingClientRect().width / page.w;
@@ -2457,15 +2462,33 @@ function PlacedImage({
     const move = (ev: PointerEvent) => {
       const dx = (ev.clientX - px) / k,
         dy = (ev.clientY - py) / k;
-      if (resize) {
-        const w = Math.max(60, Math.min(page.w - from.x, from.w + dx));
-        last = { ...from, w: Math.round(w), h: Math.round(w * r) };
-      } else
+      if (!handle) {
         last = {
           ...from,
           x: Math.round(Math.min(page.w - 40, Math.max(40 - from.w, from.x + dx))),
           y: Math.round(Math.min(page.h - 40, Math.max(40 - from.h, from.y + dy))),
         };
+      } else {
+        let { x, y, w, h } = from;
+        const east = handle.includes("e"),
+          west = handle.includes("w"),
+          north = handle.includes("n"),
+          south = handle.includes("s");
+        if (east) w = from.w + dx;
+        if (west) (w = from.w - dx), (x = from.x + dx);
+        if (south) h = from.h + dy;
+        if (north) (h = from.h - dy), (y = from.y + dy);
+        // A corner keeps the picture's shape.
+        if ((east || west) && (north || south)) {
+          h = w * r;
+          if (north) y = from.y + from.h - h;
+        }
+        w = Math.max(40, w);
+        h = Math.max(30, h);
+        if (west) x = Math.min(x, from.x + from.w - 40);
+        if (north) y = Math.min(y, from.y + from.h - 30);
+        last = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+      }
       setLive(last);
     };
     const end = () => {
@@ -2481,12 +2504,13 @@ function PlacedImage({
   };
   return (
     <div
-      className={"bd-placed" + (active ? " movable" : "")}
+      className={"bd-placed" + (active ? " movable" : "") + (active && picked ? " picked" : "")}
       style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
       title={active ? label : undefined}
       tabIndex={active ? 0 : -1}
       aria-label={label}
-      onPointerDown={(e) => drag(e, false)}
+      onPointerDown={(e) => drag(e)}
+      onBlur={() => setPicked(false)}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 20 : 4;
         const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
@@ -2496,7 +2520,10 @@ function PlacedImage({
       }}
     >
       <img src={src} alt="" draggable={false} />
-      {active && <span className="bd-placed-grip" aria-hidden="true" onPointerDown={(e) => drag(e, true)} />}
+      {active && picked &&
+        ["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((h) => (
+          <span key={h} className={"bd-handle h-" + h} aria-hidden="true" onPointerDown={(e) => drag(e, h)} />
+        ))}
     </div>
   );
 }

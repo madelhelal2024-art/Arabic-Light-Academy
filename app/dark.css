@@ -627,4 +627,13 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .notice-card p{color:#c9cdd4}
 :where(html[data-theme="dark"]) .notice-card-ic{background:#271c13;color:#d99670}
 :where(html[data-theme="dark"]) .alert-item:hover{background:#241b11}
+:where(html[data-theme="dark"]) .sc-ic{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) .sc-title small,:where(html[data-theme="dark"]) .sc-next small{color:#b2b6bf}
+:where(html[data-theme="dark"]) .sc-link.ok{background:#12251a;color:#68df94}
+:where(html[data-theme="dark"]) .sc-link.missing{background:#241c11;color:#ed8961}
+:where(html[data-theme="dark"]) .sc-body{border-top:1px solid #4d3b29;background:#1e2127}
+:where(html[data-theme="dark"]) .sc-list button{border:1px solid #4e3c2a;background:#1e2127}
+:where(html[data-theme="dark"]) .sc-list button:hover{border-color:#614734}
+:where(html[data-theme="dark"]) .sc-list .ok{color:#68df94}
+:where(html[data-theme="dark"]) .sc-list .missing{color:#ed8961}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

@@ -5914,3 +5914,27 @@ html[data-theme="dark"] form:fullscreen, html[data-theme="dark"] .exam-run:fulls
 .notice-card-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: #fbf1e9; color: #a65324; }
 .alert-item { cursor: pointer; transition: background .15s; }
 .alert-item:hover { background: #fbf6f1; }
+/* Class schedule cards */
+.sc-cards { display: grid; gap: 12px; margin-bottom: 16px; }
+.sc-card { padding: 0 !important; overflow: hidden; transition: box-shadow .18s; }
+.sc-card.on { box-shadow: 0 10px 26px #a653241c; }
+.sc-head { width: 100%; display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 14px; padding: 14px 16px; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+.sc-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #fbf1e9; color: #a65324; }
+.sc-title { display: grid; } .sc-title small, .sc-next small { color: #6b7280; }
+.sc-next { display: grid; text-align: end; }
+.sc-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.sc-link svg { width: 15px; height: 15px; }
+.sc-link.ok { background: #ecfdf3; color: #15803d; } .sc-link.missing { background: #fff7ed; color: #c2410c; }
+.sc-chev { transition: transform .2s; color: #9ca3af; } .sc-card.on .sc-chev { transform: rotate(180deg); }
+.sc-body { border-top: 1px solid #f0e8e0; padding: 14px 16px; display: grid; gap: 12px; background: #fffcf9; }
+.sc-linkform { align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.sc-linkform label { flex: 1; min-width: 260px; display: grid; gap: 4px; }
+.sc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sc-list button { width: 100%; display: grid; grid-template-columns: 170px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid #eee5dc; border-radius: 10px; background: #fff; font: inherit; text-align: start; cursor: pointer; }
+.sc-list button:hover { border-color: #d7b9a2; }
+.sc-list svg { width: 16px; height: 16px; } .sc-list .ok { color: #15803d; } .sc-list .missing { color: #c2410c; }
+@media (max-width: 720px) { .sc-head { grid-template-columns: auto 1fr auto; } .sc-next, .sc-link { grid-column: 2 / -1; text-align: start; } .sc-list button { grid-template-columns: 1fr auto; } }
+/* Week calendar: taller hours, wider days, readable when classes overlap */
+.wk-grid { min-width: 960px; }
+.wk-ev { font-size: 12.5px; padding: 5px 7px; }
+.wk-ev b, .wk-ev span, .wk-ev small { display: block; }

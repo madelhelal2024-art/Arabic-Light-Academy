@@ -36,7 +36,7 @@ export default function WeekCalendar({ rows, users, open, showTeacherFilter = tr
     return t >= start.getTime() && t < end.getTime() && (!teacher || teacherOf(s) === teacher);
   });
   const hours = Array.from({ length: Math.max(1, to - from) }, (_, i) => from + i);
-  const HOUR = 56;
+  const HOUR = 84;
   const today = new Date().toDateString();
   const fmtHour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(locale, { hour: "numeric" });
   const busyHours = week.reduce((n, s) => n + (Date.parse(s.end!) - Date.parse(s.start!)) / 36e5, 0);
@@ -83,7 +83,7 @@ export default function WeekCalendar({ rows, users, open, showTeacherFilter = tr
         {week.length} {tx("classes this week")} · {Math.round(busyHours * 10) / 10} {tx("hours")} · {tx("empty squares are free time")}
       </p>
       <div className="wk-scroll">
-        <div className="wk-grid" style={{ gridTemplateColumns: "64px repeat(7, minmax(120px, 1fr))" }}>
+        <div className="wk-grid" style={{ gridTemplateColumns: "64px repeat(7, minmax(128px, 1fr))" }}>
           <div className="wk-corner" />
           {days.map((d) => (
             <div key={d.toISOString()} className={"wk-day" + (d.toDateString() === today ? " today" : "")}>
@@ -107,7 +107,7 @@ export default function WeekCalendar({ rows, users, open, showTeacherFilter = tr
                 {mine.map((s) => {
                   const a = new Date(s.start!), b = new Date(s.end!);
                   const top = ((a.getTime() - dayStart) / 36e5 - from) * HOUR;
-                  const h = Math.max(22, ((b.getTime() - a.getTime()) / 36e5) * HOUR - 2);
+                  const h = Math.max(44, ((b.getTime() - a.getTime()) / 36e5) * HOUR - 3);
                   if (top + h <= 0 || top >= hours.length * HOUR) return null;
                   // Classes at the same time share the hour side by side.
                   const same = mine.filter((x) => Date.parse(x.start!) < b.getTime() && Date.parse(x.end!) > a.getTime());
