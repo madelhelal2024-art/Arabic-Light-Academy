@@ -2393,6 +2393,7 @@ const ar: Record<string, string> = {
   "Dark mode": "الوضع الليلي",
   "Lesson board": "السبورة",
   "Person file": "ملف الشخص",
+  "Result": "النتيجة",
   "Open the book": "افتح الكتاب",
   "Table": "جدول",
   "Text above the table (optional)": "نص فوق الجدول (اختياري)",

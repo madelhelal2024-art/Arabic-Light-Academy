@@ -199,7 +199,7 @@ export function QuizzesManager({
         />
       </div>
       <div className="panel row toolbar-filters">
-        <select
+        <select aria-label={tx("Course")}
           value={course}
           onChange={(e) => (pickCourse(e.target.value), turn(0))}
         >
@@ -210,7 +210,7 @@ export function QuizzesManager({
             </option>
           ))}
         </select>
-        <select
+        <select aria-label={tx("Type")}
           value={mode}
           onChange={(e) => (pickMode(e.target.value), turn(0))}
         >
@@ -1560,13 +1560,13 @@ function QuizResults({
                 onChange={(e) => search(e.target.value)}
               />
             </label>
-            <select value={result} onChange={(e) => pickResult(e.target.value)}>
+            <select aria-label={tx("Result")} value={result} onChange={(e) => pickResult(e.target.value)}>
               <option value="">{tx("All")}</option>
               <option value="Passed">{tx("Passed")}</option>
               <option value="Failed">{tx("Failed")}</option>
               <option value="Needs grading">{tx("Needs grading")}</option>
             </select>
-            <select value={band} onChange={(e) => pickBand(e.target.value)}>
+            <select aria-label={tx("Level")} value={band} onChange={(e) => pickBand(e.target.value)}>
               <option value="">{tx("All scores")}</option>
               {bands.map(([k]) => (
                 <option key={k} value={k}>
@@ -2044,7 +2044,7 @@ export function ProctoringManager({
         />
       </div>
       <div className="panel row toolbar-filters">
-        <select value={course} onChange={(e) => pickCourse(e.target.value)}>
+        <select aria-label={tx("Course")} value={course} onChange={(e) => pickCourse(e.target.value)}>
           <option value="">{tx("All courses")}</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
@@ -2060,7 +2060,7 @@ export function ProctoringManager({
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        <select value={state} onChange={(e) => pickState(e.target.value)}>
+        <select aria-label={tx("Status")} value={state} onChange={(e) => pickState(e.target.value)}>
           <option value="">{tx("All")}</option>
           <option value="Active">{tx("Enabled")}</option>
           <option value="Off">{tx("Disabled")}</option>

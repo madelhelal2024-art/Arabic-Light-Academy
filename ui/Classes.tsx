@@ -154,9 +154,9 @@ export function TeacherClasses({
         return (
           <section className="panel stack class-course" key={c.id}>
             <div className="row between">
-              <h3 dir="auto">
+              <h2 dir="auto">
                 <Video /> {c.title}
-              </h3>
+              </h2>
               <div className="row">
                 <span className="tag">
                   {mine.length} {tx("classes")} · {hours(total)}
@@ -250,7 +250,7 @@ export function TeacherClasses({
             )}
             {!!learners.length && (
               <div className="stack">
-                <h4>{tx("Learners")}</h4>
+                <h3 className="h4">{tx("Learners")}</h3>
                 <ul className="learner-list">
                   {learners.map((l) => {
                     const pr = profile(l.id);
@@ -329,9 +329,9 @@ export function StudentClasses({ rows }: { rows: Row[] }) {
   return (
     <section className="panel stack my-classes">
       <div className="row between">
-        <h3>
+        <h2>
           <CalendarClock /> {tx("My next classes")}
-        </h3>
+        </h2>
         <small className="muted-note">
           {tx("Your time zone")}: <b dir="ltr">{zoneName()}</b>
         </small>
@@ -460,9 +460,9 @@ export function TeacherMonitor({
   return (
     <div className="stack teacher-monitor">
       <section className="panel stack">
-        <h3>
+        <h2>
           <Radio /> {tx("Live now")} <span className="tag">{live.length}</span>
-        </h3>
+        </h2>
         {live.length ? (
           <div className="quiz-grid">{live.map((s) => card(s, true))}</div>
         ) : (
@@ -470,10 +470,10 @@ export function TeacherMonitor({
         )}
       </section>
       <section className="panel stack">
-        <h3>
+        <h2>
           <Clock /> {tx("Next 24 hours")}{" "}
           <span className="tag">{soon.length}</span>
-        </h3>
+        </h2>
         {soon.length ? (
           <div className="quiz-grid">{soon.map((s) => card(s, false))}</div>
         ) : (

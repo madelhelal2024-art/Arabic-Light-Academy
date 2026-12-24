@@ -680,7 +680,7 @@ export function UnitsManager({
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        <select value={state} onChange={(e) => pick(e.target.value)}>
+        <select aria-label={tx("Status")} value={state} onChange={(e) => pick(e.target.value)}>
           <option value="">{tx("All statuses")}</option>
           <option value="shown">{tx("Published")}</option>
           <option value="hidden">{tx("Draft")}</option>
@@ -1206,7 +1206,7 @@ export function LessonsManager({
               onChange={(e) => (search(e.target.value), turn(0))}
             />
           </label>
-          <select
+          <select aria-label={tx("Type")}
             value={kind}
             onChange={(e) => (pickKind(e.target.value), turn(0))}
           >
@@ -1230,7 +1230,7 @@ export function LessonsManager({
               </option>
             ))}
           </select>
-          <select
+          <select aria-label={tx("Status")}
             value={state}
             onChange={(e) => (pickState(e.target.value), turn(0))}
           >
@@ -1238,7 +1238,7 @@ export function LessonsManager({
             <option value="Published">{tx("Published")}</option>
             <option value="Draft">{tx("Draft")}</option>
           </select>
-          <select
+          <select aria-label={tx("Course")}
             value={course}
             onChange={(e) => (pickCourse(e.target.value), turn(0))}
           >
@@ -1249,7 +1249,7 @@ export function LessonsManager({
               </option>
             ))}
           </select>
-          <select value={order} onChange={(e) => sort(e.target.value)}>
+          <select aria-label={tx("Sort by")} value={order} onChange={(e) => sort(e.target.value)}>
             <option value="default">{tx("Default order")}</option>
             <option value="newest">{tx("Recently updated")}</option>
             <option value="title">{tx("Title")}</option>

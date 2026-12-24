@@ -128,6 +128,8 @@ export function LiveBoard({
         const classes = mine.reduce((n, x) => n + x.own.length, 0);
         return (
           <section className="panel teacher-folder" key={t || "none"}>
+            {/* The teacher's file opens beside the folder's button, not inside it. */}
+            <div className="folder-bar">
             <button
               className="folder-head"
               aria-expanded={open}
@@ -146,13 +148,14 @@ export function LiveBoard({
               <span className="tag">
                 {classes} {tx("classes")}
               </span>
+              <ChevronDown className={open ? "turn" : ""} />
+            </button>
               {t && (
-                <a href={fileOf(t)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="folder-link">
+                <a href={fileOf(t)} target="_blank" rel="noreferrer" className="folder-link">
                   {tx("Open file")} <ExternalLink />
                 </a>
               )}
-              <ChevronDown className={open ? "turn" : ""} />
-            </button>
+            </div>
             {open && (
               <div className="scroll">
                 <table>
@@ -465,7 +468,7 @@ export function CourseAttendance({ rows, attendance, users }: { rows: Row[]; att
   return (
     <section className="panel stack course-attendance">
       <div className="row between">
-        <h3>{tx("Attendance by course")}</h3>
+        <h2>{tx("Attendance by course")}</h2>
         <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={tx("Course")}>
           {courses.map((x) => (
             <option key={x.id} value={x.id}>

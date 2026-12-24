@@ -285,7 +285,7 @@ function ListPage({
               onChange={(e) => (search(e.target.value), turn(0))}
             />
           </label>
-          <select
+          <select aria-label={tx("Category")}
             value={program}
             onChange={(e) => (pick(e.target.value), turn(0))}
           >
@@ -296,7 +296,7 @@ function ListPage({
               </option>
             ))}
           </select>
-          <select
+          <select aria-label={tx("Status")}
             value={status}
             onChange={(e) => (pickStatus(e.target.value), turn(0))}
           >
@@ -599,7 +599,7 @@ function BankPage({
                 onChange={(e) => search(e.target.value)}
               />
             </label>
-            <select value={type} onChange={(e) => pickType(e.target.value)}>
+            <select aria-label={tx("Type")} value={type} onChange={(e) => pickType(e.target.value)}>
               <option value="">{tx("All types")}</option>
               {(Object.keys(kindLabels) as Kind[]).map((k) =>
                 count((q) => q.type === k) ? (
@@ -609,7 +609,7 @@ function BankPage({
                 ) : null,
               )}
             </select>
-            <select value={level} onChange={(e) => pickLevel(e.target.value)}>
+            <select aria-label={tx("Level")} value={level} onChange={(e) => pickLevel(e.target.value)}>
               <option value="">{tx("All levels")}</option>
               {difficulties.map((d) =>
                 count((q) => q.difficulty === d) ? (

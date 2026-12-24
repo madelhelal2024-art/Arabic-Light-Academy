@@ -43,9 +43,9 @@ export default function WeekCalendar({ rows, users, open, showTeacherFilter = tr
   return (
     <section className="panel stack wk">
       <div className="row between wk-head">
-        <h3 className="row">
+        <h2 className="row">
           <CalendarDays /> {tx("Week calendar")}
-        </h3>
+        </h2>
         <div className="row wk-nav">
           <button type="button" aria-label={tx("Previous week")} onClick={() => setStart(new Date(start.getTime() - 7 * DAY))}>
             <ChevronRight className="flip-ltr" />

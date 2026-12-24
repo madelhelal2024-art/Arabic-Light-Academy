@@ -224,9 +224,9 @@ function Catalogue({
           <button type="button" onClick={back}>
             {document.dir === "rtl" ? <ChevronRight /> : <ChevronLeft />} {tx("My courses")}
           </button>
-          <h3 className="cat-title">
+          <h2 className="cat-title">
             <Sparkles /> {tx(browse ? "Courses you can join" : "Recommended for you")}
-          </h3>
+          </h2>
         </div>
         <div className="learn-tools">
           {programs.length > 1 && (
@@ -441,6 +441,9 @@ export function MyCourses({
         </div>
       </div>
       {shown.length ? (
+        <>
+        {/* The list's heading, for screen readers: course titles sit under it. */}
+        <h2 className="sr-only">{tx("My courses")}</h2>
         <div className="learn-grid">
           {shown.map(({ c, p, since }) => {
             const next =
@@ -495,6 +498,7 @@ export function MyCourses({
                     <div
                       className="bar"
                       role="progressbar"
+                      aria-label={tx("Progress")}
                       aria-valuenow={p.pct}
                       aria-valuemin={0}
                       aria-valuemax={100}
@@ -553,6 +557,7 @@ export function MyCourses({
             );
           })}
         </div>
+        </>
       ) : (
         <div className="panel empty-state">
           <BookOpen />
@@ -848,7 +853,7 @@ export function CoursePlayer({
               <small>{tx("Completed")}</small>
               <small>{p.pct}%</small>
             </div>
-            <div className="bar" role="progressbar" aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="bar" role="progressbar" aria-label={tx("Completed")} aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100}>
               <span style={{ width: p.pct + "%" }} />
             </div>
           </div>

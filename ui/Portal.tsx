@@ -1614,6 +1614,14 @@ export default function Portal({
       wait(false);
     }
   }
+  // Each page has its own title in the browser tab (and in history).
+  useEffect(() => {
+    const name = tx(page) + " · " + tx("Arabic Light Academy");
+    document.title = name;
+    // On first load the page's own head is applied after this: set it again.
+    const later = setTimeout(() => (document.title = name), 300);
+    return () => clearTimeout(later);
+  }, [page]);
   useEffect(() => {
     mount(true);
     function route() {
@@ -2182,6 +2190,24 @@ export default function Portal({
       </section>
       {metrics}
       {admin && figures && <AdminFigures f={figures} go={go} />}
+      {admin && !figures && (
+        // Its place is kept while the figures load, so nothing below jumps.
+        <section className="panel stack figures-wait" aria-busy="true">
+          <div className="row between">
+            <h2>{tx("Quick figures")}</h2>
+            <small>{tx("Last 30 days, unless stated")}</small>
+          </div>
+          <div className="figures">
+            {Array.from({ length: 7 }, (_, i) => (
+              <button key={i} type="button" disabled tabIndex={-1} aria-hidden="true">
+                <small>&nbsp;</small>
+                <strong>&nbsp;</strong>
+                <span>&nbsp;</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="columns">
         {queue(
           admin

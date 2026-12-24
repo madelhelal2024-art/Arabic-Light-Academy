@@ -266,7 +266,7 @@ export default function CourseGallery({
               }}
             />
           </label>
-          <select
+          <select aria-label={tx("Category")}
             value={program}
             onChange={(e) => (pickProgram(e.target.value), turn(0))}
           >
@@ -277,7 +277,7 @@ export default function CourseGallery({
               </option>
             ))}
           </select>
-          <select
+          <select aria-label={tx("Level")}
             value={level}
             onChange={(e) => (pickLevel(e.target.value), turn(0))}
           >
@@ -290,7 +290,7 @@ export default function CourseGallery({
               ),
             )}
           </select>
-          <select
+          <select aria-label={tx("Status")}
             value={status}
             onChange={(e) => (pickStatus(e.target.value), turn(0))}
           >
@@ -301,7 +301,7 @@ export default function CourseGallery({
               </option>
             ))}
           </select>
-          <select value={order} onChange={(e) => sort(e.target.value)}>
+          <select aria-label={tx("Sort by")} value={order} onChange={(e) => sort(e.target.value)}>
             <option value="newest">{tx("Recently updated")}</option>
             <option value="oldest">{tx("Oldest")}</option>
             <option value="title">{tx("Title")}</option>

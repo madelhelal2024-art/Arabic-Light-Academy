@@ -465,7 +465,7 @@ export function FileStorage({
                 const k = kindOf(f.mode);
                 return (
                   <article key={f.id} className="file-card">
-                    <button type="button" className="file-thumb" aria-label={tx("Preview") + " · " + f.title} onClick={() => setPreview(f)}>
+                    <button type="button" className="file-thumb" aria-label={tx(k) + " · " + tx("Preview") + " · " + f.title} onClick={() => setPreview(f)}>
                       <Thumb f={f} />
                       <span className="file-kind">{tx(k)}</span>
                     </button>

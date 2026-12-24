@@ -145,7 +145,7 @@
 .bd-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .bd-chip { border: 2px solid; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
 .bd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
-.bd .bd-link { min-height: 0; padding: 2px 4px; border: 0; background: none; color: #1d4f91; text-decoration: underline; }
+.bd .bd-link { min-height: 24px; padding: 2px 4px; border: 0; background: none; color: #1d4f91; text-decoration: underline; }
 .bd .bd-play { background: #15803d; color: #fff; border-color: #15803d; font-weight: 700; }
 .bd-player { position: sticky; bottom: 8px; z-index: 8; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
   background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.12); font-size: 14px; order: 99; }

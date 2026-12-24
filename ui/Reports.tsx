@@ -239,7 +239,7 @@ export default function Reports({ initial = "overview" }: { initial?: ReportTab 
           </div>
           <section className="panel stack">
             <div className="row between">
-              <h3>{tx("Income by month")}</h3>
+              <h2>{tx("Income by month")}</h2>
               {currencies.length > 1 && (
                 <select value={cur} onChange={(e) => setCurrency(e.target.value)} aria-label={tx("Currency")}>
                   {currencies.map((c) => (
@@ -249,7 +249,7 @@ export default function Reports({ initial = "overview" }: { initial?: ReportTab 
               )}
             </div>
             <Bars label={tx("Income by month") + " (" + cur + ")"} data={d.financial.monthly.map((m) => ({ label: m.month, value: m.money[cur] || 0 }))} />
-            <h3>{tx("New learners by month")}</h3>
+            <h2>{tx("New learners by month")}</h2>
             <Bars label={tx("New learners by month")} data={d.financial.monthly.map((m) => ({ label: m.month, value: m.joined }))} />
           </section>
         </>
@@ -273,7 +273,7 @@ export default function Reports({ initial = "overview" }: { initial?: ReportTab 
         <Table title={tx("Courses")} t={tables.courses} name="courses" period={period} />
       ) : (
         <section className="panel stack">
-          <h3>{tx("Export centre")}</h3>
+          <h2>{tx("Export centre")}</h2>
           <p>{period}</p>
           <div className="rep-exports">
             {(
@@ -300,7 +300,7 @@ export default function Reports({ initial = "overview" }: { initial?: ReportTab 
               </div>
             ))}
           </div>
-          <h3>{tx("A full report per teacher")}</h3>
+          <h2>{tx("A full report per teacher")}</h2>
           <div className="rep-exports">
             {d.teachers.map((t, i) => (
               <div key={t.id} className="rep-export">
@@ -335,9 +335,9 @@ function Table({ title, t, name, period }: { title: string; t: { head: string[];
   return (
     <section className="panel stack">
       <div className="row between">
-        <h3>
+        <h2>
           {title} <small>({t.rows.length})</small>
-        </h3>
+        </h2>
         <div className="row">
           <button type="button" onClick={() => csv("report-" + name, t.head, t.rows)}>
             <FileSpreadsheet /> CSV
