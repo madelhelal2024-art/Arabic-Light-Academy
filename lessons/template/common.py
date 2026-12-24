@@ -207,7 +207,7 @@ def quiz(title_en, title_ar, items, intro=""):
     body = "".join((h3(it[1], it[2] if len(it) > 2 else "") if isinstance(it, tuple) else it) for it in items)
     return ('<div class="quiz">' + (h2(title_en, title_ar) if title_en else "") + (p(intro) if intro else "") + body
             + '<div class="score"><b>Score:</b> <span class="got">0</span> / <span class="of">0</span> answered correctly'
-            ' <button type="button" class="reset">↻ Try again</button></div></div>')
+            '</div></div>')
 
 
 def written(qid, question, answer=None, lines=2):
@@ -233,7 +233,7 @@ def fill(rows, head):
             ('<td><input dir="rtl" lang="ar" data-key="' + e(c[1]) + '" aria-label="answer"/><span class="mark"></span></td>' if isinstance(c, tuple)
              else "<td>" + rich(c) + "</td>") for c in r) + "</tr>"
     return ('<div class="fill"><div class="tbl"><table><thead><tr>' + h + "</tr></thead><tbody>" + body
-            + '</tbody></table></div><button type="button" class="check-fill">Check</button> <button type="button" class="show-fill">Show answers</button></div>')
+            + '</tbody></table></div><button type="button" class="check-fill">Check</button></div>')
 
 
 CSS = open(os.path.join(HERE, "lesson.css")).read()
