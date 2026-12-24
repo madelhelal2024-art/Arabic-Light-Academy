@@ -278,3 +278,23 @@
 .bd-side .bd-checks label { flex-direction: row; justify-content: flex-start; }
 .bd-side .bd-send-btn { background: #a65324; color: #fff; border: 0; font-weight: 700; }
 .bd-side .bd-send-btn:hover:not(:disabled) { background: #8e4519; }
+/* Tafsir and translation beside the mushaf: half and half */
+.bd-split.on { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr); gap: 14px; align-items: start; }
+.bd-split-main { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.bd-split.on .bd-explain { position: sticky; top: 0; margin: 0; width: auto; max-width: none; max-height: calc(100vh - 140px); align-self: stretch; }
+.bd.presenting .bd-split.on .bd-explain { max-height: calc(100vh - 90px); }
+.bd-explain p { font-size: var(--ex, 22px); line-height: 2; }
+.bd-explain div[dir=ltr] p { font-size: calc(var(--ex, 22px) * .85); line-height: 1.7; }
+.bd-explain h3 { font-size: calc(var(--ex, 22px) * .6); }
+@media (max-width: 900px) { .bd-split.on { grid-template-columns: 1fr; } .bd-split.on .bd-explain { position: static; max-height: none; } }
+/* Board lines in the toolbar */
+.bd-bgs { display: flex; gap: 4px; padding: 3px; background: #f1f0f3; border-radius: 10px; }
+.bd-bgs button { border: 0; background: transparent; height: 30px; padding: 0 10px; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; }
+.bd-bgs button.on { background: #fff; color: #a65324; font-weight: 700; box-shadow: 0 1px 3px #0001; }
+/* The verse playing, and verses as buttons with the pointer */
+.bd-verse.playing { background: #dcfce7; border-radius: 6px; }
+.tool-point .bd-word, .tool-point .bd-end-mark, .tool-point .bd-tajweed .bd-verse { cursor: pointer; }
+.tool-point .bd-word:hover { background: #ecfdf3; }
+.bd-split-main { overflow: hidden; }
+/* One page beside the tafsir: drawn larger, to fill the sheet. */
+.bd-split.on .bd-madani { zoom: 2.5; }

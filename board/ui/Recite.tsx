@@ -58,7 +58,7 @@ export function useRecite({
   pageVerses: Verse[] | null;
   // Called with "s:a" for the verse playing, or null when it stops.
   onVerse: (ref: string | null, s?: number, a?: number) => void;
-}): { panel: ReactNode; bar: ReactNode; playing: string | null } {
+}): { panel: ReactNode; bar: ReactNode; playing: string | null; playVerse: (s: number, a: number) => void } {
   const t = (k: keyof typeof words) => words[k][lang === "ar" ? 0 : 1];
   const sura = suras.find((x) => x.n === surah);
   const [from, setFrom] = useState(1);
@@ -139,6 +139,17 @@ export function useRecite({
       for (let a = lo; a <= hi; a++) for (let e = 0; e < each; e++) seq.push(a);
     list.current = seq;
     playingSurah.current = surah;
+    playingReciter.current = reciter;
+    setError("");
+    setStatus("playing");
+    playIndex(0);
+  };
+  // One verse, tapped on the page: with the reciter, repeats and speed chosen
+  // in the panel. Tapping the verse that is playing stops it.
+  const playVerse = (s: number, a: number) => {
+    if (status !== "idle" && playingSurah.current === s && list.current.length === each && list.current[0] === a) return stop();
+    list.current = Array.from({ length: each }, () => a);
+    playingSurah.current = s;
     playingReciter.current = reciter;
     setError("");
     setStatus("playing");
@@ -260,5 +271,5 @@ export function useRecite({
         {controls}
       </div>
     );
-  return { panel, bar, playing: at && status !== "idle" ? playingSurah.current + ":" + at.a : null };
+  return { panel, bar, playVerse, playing: at && status !== "idle" ? playingSurah.current + ":" + at.a : null };
 }

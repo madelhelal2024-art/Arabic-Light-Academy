@@ -2393,6 +2393,7 @@ const ar: Record<string, string> = {
   "Dark mode": "الوضع الليلي",
   "Lesson board": "السبورة",
   "Person file": "ملف الشخص",
+  continued: "تابع",
   "Offer popup": "نافذة العروض",
   "A large window that opens on the website for an offer or a discount. Visitors close it once; it returns according to how often you choose.": "نافذة كبيرة تظهر على الموقع لعرض أو خصم. يغلقها الزائر، وتعود حسب عدد مرات الظهور الذي تختاره.",
   "Title (English)": "العنوان (إنجليزي)",

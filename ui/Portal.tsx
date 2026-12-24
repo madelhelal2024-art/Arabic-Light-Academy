@@ -2632,7 +2632,8 @@ export default function Portal({
                   aria-label={tr("Lesson board")}
                   title={tr("Lesson board")}
                   aria-current={page === "Lesson board" ? "page" : undefined}
-                  onClick={() => go("Lesson board")}
+                  // The board opens in its own tab, beside the dashboard.
+                  onClick={() => window.open("/board", "_blank", "noopener")}
                 >
                   <Presentation />
                 </button>

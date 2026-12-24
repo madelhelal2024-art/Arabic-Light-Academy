@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Wallet, Users, GraduationCap, BookOpen, FileDown, FileSpreadsheet, AlertTriangle, RefreshCw } from "lucide-react";
 import { activeLocale, tx } from "./i18n";
 import { api } from "./api";
-import { a4Sheet, esc, pdfFromElement, saveBlob } from "./payslip";
+import { A4, a4Sheet, esc, pdfFromPages, saveBlob } from "./payslip";
 import type { Reports as Data, Money } from "../lib/reports";
 
 export type ReportTab = "overview" | "financial" | "learners" | "teachers" | "courses" | "export";
@@ -30,33 +30,76 @@ function csv(name: string, head: string[], rows: (string | number | null)[][]) {
   const text = "\uFEFF" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
   saveBlob(new Blob([text], { type: "text/csv;charset=utf-8" }), name + ".csv");
 }
-// A report as an A4 PDF: title, period, then the given tables.
-async function pdf(name: string, title: string, period: string, parts: { heading: string; head: string[]; rows: (string | number | null)[][] }[]) {
-  const el = a4Sheet();
-  el.dir = activeLocale().startsWith("ar") ? "rtl" : "ltr";
-  el.innerHTML =
-    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #a65324;padding-bottom:12px;margin-bottom:18px"><div><h1 style="margin:0;font-size:22px;color:#303245">' +
-    esc(title) +
-    '</h1><p style="margin:4px 0 0;color:#6b6f7d">' +
-    esc(period) +
-    '</p></div><img src="/v18/logo.png" style="height:36px"/></div>' +
-    parts
-      .map(
-        (p) =>
-          '<h2 style="font-size:16px;color:#a65324;margin:18px 0 8px">' +
-          esc(p.heading) +
-          '</h2><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>' +
-          p.head.map((h) => '<th style="background:#f6f1ec;text-align:start;padding:7px;border-bottom:1px solid #e5ddd5">' + esc(h) + "</th>").join("") +
-          "</tr></thead><tbody>" +
-          (p.rows.length
-            ? p.rows.map((r) => "<tr>" + r.map((v) => '<td style="padding:6px 7px;border-bottom:1px solid #eee">' + esc(v ?? "—") + "</td>").join("") + "</tr>").join("")
-            : '<tr><td style="padding:8px;color:#888" colspan="' + p.head.length + '">—</td></tr>') +
-          "</tbody></table>",
-      )
-      .join("") +
-    '<p style="margin-top:22px;color:#8a8f9c;font-size:11px">Arabic Light Academy · www.arabiclightacademy.org · ' + esc(new Date().toISOString().slice(0, 10)) + "</p>";
-  const { blob } = await pdfFromElement(el, title);
-  saveBlob(blob, name + ".pdf");
+// A report as A4 pages: a header on the first page, each table with its
+// heading row repeated on every page it continues on, never a row cut in
+// two, a footer with the page number on every page.
+type Part = { heading: string; head: string[]; rows: (string | number | null)[][] };
+async function pdf(name: string, title: string, period: string, parts: Part[]) {
+  const rtl = activeLocale().startsWith("ar");
+  const td = "padding:7px 8px;border-bottom:1px solid #ece7e2;vertical-align:top;word-break:break-word";
+  const footerH = 40;
+  const pages: HTMLElement[] = [];
+  let page!: HTMLElement, body!: HTMLElement;
+  const fresh = () => {
+    page = a4Sheet();
+    page.dir = rtl ? "rtl" : "ltr";
+    page.style.height = A4.H + "px";
+    page.style.overflow = "hidden";
+    page.style.left = "-10000px";
+    body = document.createElement("div");
+    page.appendChild(body);
+    if (!pages.length)
+      body.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #a65324;padding-bottom:12px;margin-bottom:8px"><div><h1 style="margin:0;font-size:22px;color:#303245">' +
+        esc(title) + '</h1><p style="margin:4px 0 0;color:#6b6f7d">' + esc(period) + '</p></div><img src="/v18/logo.png" style="height:36px"/></div>';
+    pages.push(page);
+    document.body.appendChild(page);
+  };
+  // Room left on the page: its height less the padding and the footer.
+  const fits = () => body.offsetHeight <= A4.H - 96 - footerH;
+  const table = (p: Part, cont: boolean) => {
+    const h = document.createElement("h2");
+    h.style.cssText = "font-size:15px;color:#a65324;margin:18px 0 8px";
+    h.textContent = p.heading + (cont ? " (" + tx("continued") + ")" : "");
+    const t = document.createElement("table");
+    t.style.cssText = "width:100%;border-collapse:collapse;font-size:11.5px;table-layout:auto";
+    t.innerHTML = "<thead><tr>" + p.head.map((x) => '<th style="background:#f6f1ec;color:#303245;text-align:start;padding:8px;border-bottom:2px solid #e2d6ca;font-weight:700">' + esc(x) + "</th>").join("") + "</tr></thead><tbody></tbody>";
+    body.append(h, t);
+    return { h, t, tb: t.tBodies[0] };
+  };
+  fresh();
+  for (const p of parts) {
+    let cur = table(p, false);
+    // A heading with no room for its first rows starts the next page.
+    if (!fits()) {
+      cur.h.remove(); cur.t.remove(); fresh(); cur = table(p, false);
+    }
+    const rows = p.rows.length ? p.rows : [null];
+    rows.forEach((r, k) => {
+      const tr = document.createElement("tr");
+      if (k % 2) tr.style.background = "#fcfaf8";
+      tr.innerHTML = r
+        ? r.map((v) => '<td dir="auto" style="' + td + '">' + esc(v ?? "—") + "</td>").join("")
+        : '<td style="' + td + ';color:#888" colspan="' + p.head.length + '">—</td>';
+      cur.tb.appendChild(tr);
+      if (!fits() && cur.tb.rows.length > 1) {
+        tr.remove();
+        fresh();
+        cur = table(p, true);
+        cur.tb.appendChild(tr);
+      }
+    });
+  }
+  const stamp = new Date().toISOString().slice(0, 10);
+  pages.forEach((pg, n) => {
+    const f = document.createElement("div");
+    f.style.cssText = "position:absolute;left:54px;right:54px;bottom:28px;display:flex;justify-content:space-between;border-top:1px solid #eee;padding-top:8px;color:#8a8f9c;font-size:11px";
+    f.innerHTML = "<span>Arabic Light Academy · " + esc(title) + " · " + stamp + "</span><span>" + (n + 1) + " / " + pages.length + "</span>";
+    pg.style.position = "fixed";
+    pg.appendChild(f);
+    pg.remove();
+  });
+  saveBlob(await pdfFromPages(pages, title), name + ".pdf");
 }
 
 // Bars for a series: one value per label.
@@ -235,7 +278,7 @@ export default function Reports({ initial = "overview" }: { initial?: ReportTab 
           <div className="rep-exports">
             {(
               [
-                ["Full report", "full", [["Overview", tables.money], ["Month by month", tables.monthly], ["By country", tables.countries], ["Teachers", tables.teachers], ["Courses", tables.courses]]],
+                ["Full report", "full", [["Income by source and method", tables.money], ["Month by month", tables.monthly], ["By country", tables.countries], ["Learners", tables.learners], ["Teachers", tables.teachers], ["Courses", tables.courses]]],
                 ["Financial reports", "financial", [["Income by source and method", tables.money], ["Month by month", tables.monthly], ["By country", tables.countries]]],
                 ["Student reports", "learners", [["Learners", tables.learners]]],
                 ["Teacher reports", "teachers", [["Teachers", tables.teachers]]],

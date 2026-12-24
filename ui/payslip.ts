@@ -140,3 +140,26 @@ export async function downloadPayslip(slip: Row, teacher: string) {
   const { blob } = await payslipPdf(slip, teacher);
   saveBlob(blob, "pay-statement-" + slip.month + ".pdf");
 }
+
+// A document of several A4 pages, each drawn on its own (nothing is cut in
+// the middle of a row). Every element is one page, W x H.
+export async function pdfFromPages(pages: HTMLElement[], title: string) {
+  const [{ toJpeg }, { PDFDocument }] = await Promise.all([import("html-to-image"), import("pdf-lib")]);
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(title);
+  const opts = { width: W, height: H, pixelRatio: 2, quality: 0.92, backgroundColor: "#fff", style: { position: "static", left: "0", top: "0", margin: "0" } };
+  for (const el of pages) {
+    document.body.appendChild(el);
+    try {
+      await toJpeg(el, opts);
+      const url = await toJpeg(el, opts);
+      const img = await pdf.embedJpg(Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0)));
+      pdf.addPage([595.28, 841.89]).drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
+    } finally {
+      el.remove();
+    }
+  }
+  const out = await pdf.save();
+  return new Blob([out as BlobPart], { type: "application/pdf" });
+}
+export const A4 = { W, H };

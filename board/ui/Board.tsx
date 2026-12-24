@@ -201,6 +201,8 @@ const words: Record<string, [string, string]> = {
   explainLoading: ["جارٍ التحميل…", "Loading…"],
   explainFailed: ["تعذّر تحميل التفسير أو الترجمة.", "The tafsir or translation could not load."],
   hideExplain: ["إخفاء", "Hide"],
+  smaller: ["تصغير الخط", "Smaller text"],
+  bigger: ["تكبير الخط", "Bigger text"],
   sources: ["المصادر", "Sources"],
   zoomLabel: ["نسبة التكبير", "Zoom"],
   media: ["صور وملفات", "Pictures and files"],
@@ -287,6 +289,20 @@ export default function Board({
   }, []);
   const [focusRef, setFocusRef] = useState("");
   const [explainOpen, setExplainOpen] = useState(true);
+  // The tafsir's text size, kept on this device.
+  const [explainSize, setExplainSize] = useState(22);
+  useEffect(() => {
+    const n = Number(localStorage.getItem("ala-board-tafsir-size"));
+    if (n >= 14 && n <= 44) setExplainSize(n);
+  }, []);
+  const sizeBy = (d: number) =>
+    setExplainSize((n) => {
+      const v = Math.max(14, Math.min(44, n + d));
+      try {
+        localStorage.setItem("ala-board-tafsir-size", String(v));
+      } catch {}
+      return v;
+    });
   const [explained, setExplained] = useState<{ ref: string; tafsir: { ar: string; en: string; text: string } | null; translation: { name: string; text: string; lang: string } | null } | null>(null);
   const [explainState, setExplainState] = useState<"" | "loading" | "failed">("");
   const [sideTab, setSideTab] = useState<"main" | "recite" | "student">("main");
@@ -326,12 +342,15 @@ export default function Board({
   const [letterView, setLetterView] = useState<"card" | "trace">("card");
   const printed = layout === "madani" && !madaniFailed;
   // Facing pages: the odd page on the right, as in a printed mushaf.
-  const spread = printed ? (page % 2 ? page : page - 1) : page;
-  const shown = printed ? [spread, spread + 1].filter((n) => n <= 604) : [page];
+  // With the tafsir beside it, the printed mushaf shows one page, not two.
+  const splitOn = mode === "quran" && !!(tafsirPick || trPick) && explainOpen;
+  const single = printed && splitOn;
+  const spread = printed && !single ? (page % 2 ? page : page - 1) : page;
+  const shown = printed && !single ? [spread, spread + 1].filter((n) => n <= 604) : [page];
   const tajweedOn = layout === "tajweed" && !tajweedFailed;
   const key =
     mode === "quran"
-      ? (printed ? "qm" : tajweedOn ? "qt" : "q") + spread
+      ? (single ? "qs" : printed ? "qm" : tajweedOn ? "qt" : "q") + spread
       : mode === "letters"
         ? (letterView === "trace" ? "t" : "l") + letter
         : "b" + blank;
@@ -542,7 +561,7 @@ export default function Board({
   useEffect(() => {
     if (mode === "quran") loadPage(shown, printed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, spread, printed, loadPage]);
+  }, [mode, spread, printed, single, loadPage]);
   useEffect(() => {
     if (mode !== "quran" || layout !== "tajweed") return;
     let live = true;
@@ -586,10 +605,11 @@ export default function Board({
   }, [focusRef, tafsirPick, trPick, verses]);
 
   // Fit the page to the screen width; the teacher can zoom from there.
-  const fit = useCallback(() => {
+  const fit = useCallback((whole?: boolean) => {
     const el = stage.current;
-    const w = el?.clientWidth || WIDTH;
-    if (presenting && el) {
+    // With the tafsir beside the page, the page has its own column.
+    const w = (el?.querySelector(".bd-split-main") as HTMLElement | null)?.clientWidth || el?.clientWidth || WIDTH;
+    if ((presenting || whole === true) && el) {
       // Presenting: the whole page on screen, nothing to scroll.
       const pager = (el.querySelector(".bd-pager") as HTMLElement | null)?.offsetHeight || 0;
       // The stage's padding (12 + 12), the gap under the pager (10) and a
@@ -602,6 +622,11 @@ export default function Board({
     // Only presenting fits the height; otherwise a new page keeps the zoom.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presenting, presenting ? height : 0]);
+  // Opening or closing the tafsir beside the page fits the page to its column.
+  useEffect(() => {
+    requestAnimationFrame(() => fit(splitOn));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [splitOn]);
   // The board's own width (inside the dashboard it is not the screen's):
   // below 1000px the side panel becomes a drawer, below 700px the tools
   // sit in one scrolling row.
@@ -940,6 +965,15 @@ export default function Board({
   const markWord = (k: string | string[], el?: HTMLElement) => {
     const keys = Array.isArray(k) ? k : [k];
     if (tool === "error") return openError(keys[0], el);
+    // With the pointer, a word plays its verse (and shows its tafsir).
+    if (tool === "point" && keys[0]) {
+      const [ss, aa] = keys[0].split(":").map(Number);
+      if (ss && aa) {
+        setFocusRef(ss + ":" + aa);
+        recite.playVerse(ss, aa);
+      }
+      return;
+    }
     if (tool !== "highlight" && tool !== "hide") return;
     const kind = tool === "highlight" ? "hl" : "hide";
     change((s) => {
@@ -953,6 +987,10 @@ export default function Board({
     });
   };
   const markVerse = (v: Verse, keys: string[]) => {
+    if (tool === "point") {
+      setFocusRef(v.s + ":" + v.a);
+      return recite.playVerse(v.s, v.a);
+    }
     if (tool !== "highlight" && tool !== "hide") return;
     const kind = tool === "highlight" ? "hl" : "hide";
     const all = keys.every((k) => current.marks[k] === kind);
@@ -1114,6 +1152,11 @@ export default function Board({
   const bg = current.bg || "plain";
 
   const present = async () => {
+    // Inside the dashboard: the board opens presenting in its own tab.
+    if (embedded && !presenting) {
+      window.open("/board?present=1", "_blank", "noopener");
+      return;
+    }
     const on = !presenting;
     setPresenting(on);
     try {
@@ -1122,6 +1165,10 @@ export default function Board({
       if (!on && document.fullscreenElement) await document.exitFullscreen?.();
     } catch {}
   };
+  useEffect(() => {
+    if (!embedded && new URLSearchParams(location.search).get("present") === "1") setPresenting(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Leaving full screen with Esc ends presenting too.
   useEffect(() => {
     const off = () => {
@@ -1195,6 +1242,15 @@ export default function Board({
             </button>
           ))}
         </nav>
+        {mode === "blank" && (
+          <div className="bd-row bd-bgs" role="radiogroup" aria-label={t("layout")}>
+            {(["plain", "lines", "grid"] as Background[]).map((b) => (
+              <button key={b} type="button" role="radio" aria-checked={bg === b} className={bg === b ? "on" : ""} title={t(b)} onClick={() => change((x) => ({ ...x, bg: b }))}>
+                {t(b)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="bd-tools" role="toolbar">
           {toolButton("point", "☝")}
           {toolButton("highlight", "▮", mode === "quran")}
@@ -1302,7 +1358,7 @@ export default function Board({
             />
             %
           </label>
-          <button type="button" className="bd-tool bd-fit" onClick={fit} title={lang === "ar" ? "ملاءمة الشاشة" : "Fit to screen"} aria-label={lang === "ar" ? "ملاءمة الشاشة" : "Fit to screen"}>
+          <button type="button" className="bd-tool bd-fit" onClick={() => fit(true)} title={lang === "ar" ? "ملاءمة الشاشة" : "Fit to screen"} aria-label={lang === "ar" ? "ملاءمة الشاشة" : "Fit to screen"}>
             <span aria-hidden="true">⤢</span>
           </button>
           <button type="button" className="bd-tool" onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))} title={t("zoomIn")} aria-label={t("zoomIn")}>
@@ -1765,16 +1821,18 @@ export default function Board({
           aria-label={t(mode)}
           role={embedded ? "region" : undefined}
         >
+          <div className={"bd-split" + (splitOn ? " on" : "")}>
+          <div className="bd-split-main">
           {mode === "quran" && (
             <div className="bd-pager" dir="rtl">
-              <button type="button" onClick={() => turn((p) => Math.max(1, (printed ? spread : p) - (printed ? 2 : 1)))} disabled={spread <= 1} aria-label={t("prev")}>
+              <button type="button" onClick={() => turn((p) => Math.max(1, (printed && !single ? spread : p) - (printed && !single ? 2 : 1)))} disabled={spread <= 1} aria-label={t("prev")}>
                 ›
               </button>
               <span>
                 {sura ? (lang === "ar" ? "سورة " + sura.name : sura.tname) + " · " : ""}
                 {t("page")} {shown.map((n) => (lang === "ar" ? digits(n) : n)).join(lang === "ar" ? " – " : "–")}
               </span>
-              <button type="button" onClick={() => turn((p) => Math.min(604, (printed ? spread : p) + (printed ? 2 : 1)))} disabled={shown[shown.length - 1] >= 604} aria-label={t("next")}>
+              <button type="button" onClick={() => turn((p) => Math.min(604, (printed && !single ? spread : p) + (printed && !single ? 2 : 1)))} disabled={shown[shown.length - 1] >= 604} aria-label={t("next")}>
                 ‹
               </button>
             </div>
@@ -1817,7 +1875,10 @@ export default function Board({
                             key={v.s + ":" + v.a}
                             className={"bd-verse" + (flash === v.s + ":" + v.a ? " flash" : "") + (recite.playing === v.s + ":" + v.a ? " playing" : "")}
                             data-verse={v.s + ":" + v.a}
-                            onClick={() => setFocusRef(v.s + ":" + v.a)}
+                            onClick={() => {
+                              setFocusRef(v.s + ":" + v.a);
+                              if (tool === "point") recite.playVerse(v.s, v.a);
+                            }}
                           >
                             {v.a === 1 && (
                               <span className="bd-surah">
@@ -2108,9 +2169,10 @@ export default function Board({
             </div>
           </div>
 
+          </div>
           {mode === "quran" && (tafsirPick || trPick) && (
             explainOpen ? (
-              <section className="bd-explain" aria-label={t("explainTitle")}>
+              <section className="bd-explain" aria-label={t("explainTitle")} style={{ "--ex": explainSize + "px" } as React.CSSProperties}>
                 <header>
                   <b>{explained?.ref ? refLabel(explained.ref) : ""}</b>
                   <span>
@@ -2125,6 +2187,8 @@ export default function Board({
                       if (aa < max) setFocusRef(ss + ":" + (aa + 1));
                       else if (ss < 114) setFocusRef(ss + 1 + ":1");
                     }}>{lang === "ar" ? "‹" : "›"}</button>
+                    <button type="button" aria-label={t("smaller")} title={t("smaller")} onClick={() => sizeBy(-2)}>A−</button>
+                    <button type="button" aria-label={t("bigger")} title={t("bigger")} onClick={() => sizeBy(2)}>A+</button>
                     <button type="button" onClick={() => setExplainOpen(false)}>{t("hideExplain")}</button>
                   </span>
                 </header>
@@ -2149,6 +2213,7 @@ export default function Board({
               </button>
             )
           )}
+          </div>
         </Area>
       </div>
       {errMenu && (

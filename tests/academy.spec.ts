@@ -3935,9 +3935,13 @@ test("Lesson board: mushaf page, word marks, drawing with undo, letter card; tea
   browser,
 }) => {
   await sign(page, "teacher");
-  // One tap from the top bar, next to the dark mode switch.
+  // One tap from the top bar, next to the dark mode switch: in its own tab.
+  const opened = page.waitForEvent("popup");
   await page.locator("button.board-open").click();
-  await expect(page.locator(".bd.embedded .bd-madani, .bd.embedded .bd-mushaf").first()).toBeVisible();
+  const tab = await opened;
+  await expect(tab).toHaveURL(/\/board$/);
+  await expect(tab.locator(".bd-madani, .bd-mushaf").first()).toBeVisible({ timeout: 20000 });
+  await tab.close();
   await expect(page.locator("button.theme-toggle + button.board-open")).toHaveCount(1);
   // It is also the teacher's "Lesson board" page in the menu.
   await openPage(page, "Dashboard");
@@ -4239,6 +4243,55 @@ test("Lesson board: the teacher sends a page to a group, less one learner; learn
   // Only learners the teacher teaches can be sent to.
   const admin = info.users.find((u: any) => u.email === "admin@academy.test");
   await act(t, { action: "boardSend", file: src.split("/").pop(), students: [admin.id], title: "x" }, 400);
+});
+
+test("Lesson board: tapping a verse plays it, tafsir beside the page with text size, board lines in the toolbar, fit, presenting in a tab", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sign(page, "teacher");
+  // Recitation files are answered here (no outside audio in tests).
+  const asked: string[] = [];
+  await page.context().route(/\.mp3$/, (r) => {
+    asked.push(r.request().url());
+    return r.fulfill({ status: 200, contentType: "audio/mpeg", body: Buffer.alloc(0) });
+  });
+  await page.goto("/board");
+  await page.evaluate(() => {
+    localStorage.setItem("ala-board-layout", "flow");
+    localStorage.setItem("ala-board-tafsir", "ar-tafsir-muyassar");
+    localStorage.removeItem("ala-board-tr");
+  });
+  await page.reload();
+  await page.locator(".bd-lang").click();
+  await expect(page.locator(".bd-word").first()).toBeVisible({ timeout: 20000 });
+  // With the pointer, a word plays its verse with the chosen reciter.
+  await page.locator('[data-word="1:2:1"]').click();
+  await expect.poll(() => asked.find((u) => /001002\.mp3$/.test(u)) || "").toContain("Minshawi");
+  // The tafsir sits beside the page, for that verse, and its text grows.
+  const card = page.locator(".bd-split.on .bd-explain");
+  await expect(card).toBeVisible({ timeout: 20000 });
+  await expect(card.locator("header b")).toContainText("٢");
+  const main = (await page.locator(".bd-split-main").boundingBox())!;
+  const side = (await card.boundingBox())!;
+  expect(Math.abs(main.y - side.y)).toBeLessThan(40);
+  const before = await card.locator("p").first().evaluate((p) => parseFloat(getComputedStyle(p).fontSize));
+  await card.getByRole("button", { name: "تكبير الخط" }).click();
+  await card.getByRole("button", { name: "تكبير الخط" }).click();
+  expect(await card.locator("p").first().evaluate((p) => parseFloat(getComputedStyle(p).fontSize))).toBeGreaterThan(before);
+  // Fit to screen: the whole page fits, width and height.
+  await page.getByRole("textbox", { name: "نسبة التكبير" }).fill("150");
+  await page.getByRole("textbox", { name: "نسبة التكبير" }).press("Enter");
+  await page.getByRole("button", { name: "ملاءمة الشاشة" }).click();
+  const stage = (await page.locator(".bd-stage").boundingBox())!;
+  const frame = (await page.locator(".bd-frame").boundingBox())!;
+  expect(frame.height).toBeLessThanOrEqual(stage.height);
+  // On the blank board the lines are in the toolbar.
+  await page.getByRole("button", { name: "سبورة", exact: true }).click();
+  await page.locator(".bd-bgs").getByRole("radio", { name: "أسطر" }).click();
+  await expect(page.locator(".bd-sheet.bg-lines")).toBeVisible();
+  // ?present=1 opens the board presenting.
+  await page.goto("/board?present=1");
+  await expect(page.locator(".bd.presenting")).toBeVisible();
 });
 
 test("Lesson board: the printed Madani mushaf, two facing pages with tappable words", async ({ page }) => {
