@@ -126,3 +126,37 @@ test("the administrator's figures count learners, messages and classes held", ()
   assert.ok(t.due >= 2);
   assert.ok(t.held >= 2);
 });
+
+test("a teacher sends the month's invoice; the administration approves, then pays it", () => {
+  const { s, run, admin, teacher, other, month } = world();
+  // No rate yet: the teacher is told to ask the administration.
+  assert.throws(() => run(teacher, { action: "payInvoice", month }), /hourly rate/);
+  run(admin, { action: "payRate", teacher: teacher.id, amount: 100 });
+  assert.throws(() => run(other, { action: "payInvoice", month }), /No classes/);
+  run(teacher, { action: "payInvoice", month, body: "All classes given" });
+  const slip = s.rows.find((r) => r.kind === "payslip" && r.teacher === teacher.id);
+  assert.equal(slip.status, "Submitted");
+  assert.equal(slip.hours, 2.75);
+  assert.equal(slip.amount, 275);
+  assert.ok(view(s, teacher).rows.some((r) => r.id === slip.id));
+  assert.ok(s.rows.some((r) => r.kind === "notice" && r.ref === admin.id && r.title.startsWith("Teacher invoice")));
+  // Paid only once approved, and only by the administration.
+  assert.throws(() => run(admin, { action: "payPaid", id: slip.id }), /Approve/);
+  assert.throws(() => run(teacher, { action: "payApprove", id: slip.id }));
+  run(admin, { action: "payApprove", id: slip.id });
+  assert.throws(() => run(teacher, { action: "payPaid", id: slip.id }));
+  run(admin, { action: "payPaid", id: slip.id, note: "Ref 123" });
+  assert.equal(slip.status, "Paid");
+  assert.ok(s.rows.some((r) => r.kind === "notice" && r.ref === teacher.id && r.title === "Pay statement · Paid"));
+  // A paid month cannot be invoiced again.
+  assert.throws(() => run(teacher, { action: "payInvoice", month }), /already approved/);
+});
+
+test("a teacher's payment account is kept field by field", () => {
+  const { s, run, teacher } = world();
+  run(teacher, { action: "saveProfile", name: "Pay 1", method: "InstaPay", payTo: { holder: "Teacher Name", number: "teacher@instapay <b>", bank: "" } });
+  const p = s.rows.find((r) => r.kind === "profile" && r.ref === teacher.id);
+  assert.equal(p.method, "InstaPay");
+  assert.equal(p.payTo.holder, "Teacher Name");
+  assert.ok(!/[<>]/.test(p.payTo.number));
+});

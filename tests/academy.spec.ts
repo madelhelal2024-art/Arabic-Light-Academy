@@ -2594,7 +2594,8 @@ test("Profile: details, completion, payment settings and password change", async
   await expect(form.locator(".notice.good")).toContainText("Profile saved");
   await t.getByRole("tab", { name: "Payment settings" }).click();
   await t.getByLabel("Payment method").selectOption("InstaPay");
-  await t.getByLabel("Payment details").fill("profile@instapay");
+  await t.getByLabel("Account holder's name").fill("Profile Teacher");
+  await t.getByLabel("InstaPay address or phone").fill("profile@instapay");
   await t.getByRole("button", { name: "Save payment settings" }).click();
   await expect(t.locator(".payment-settings .notice.good")).toBeVisible();
   await t.getByRole("tab", { name: "Overview" }).click();

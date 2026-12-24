@@ -632,7 +632,7 @@ function TeacherFile({
 }
 
 // The teacher's own approved statements, on their earnings page.
-export function MyPayslips({ rows, me }: { rows: Row[]; me: Person }) {
+export function MyPayslips({ rows, me, busy, send }: { rows: Row[]; me: Person; busy?: boolean; send?: (p: any) => Promise<boolean | unknown> }) {
   const slips = useMemo(
     () =>
       rows
@@ -640,21 +640,138 @@ export function MyPayslips({ rows, me }: { rows: Row[]; me: Person }) {
         .sort((a, b) => (b.month || "").localeCompare(a.month || "")),
     [rows, me.id],
   );
-  if (!slips.length) return null;
+  // The month just finished, by default.
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 1);
+    return d.toISOString().slice(0, 7);
+  });
+  const [note, setNote] = useState("");
+  const [sent, setSent] = useState("");
+  const label: Record<string, string> = { Submitted: "Waiting for approval", Approved: "Approved · to be paid", Paid: "Paid" };
   return (
-    <section className="panel">
-      <h2>{tx("Pay statements")}</h2>
+    <section className="panel stack pay-invoices">
+      <h2>{tx("Monthly invoices")}</h2>
+      {send && (
+        <form
+          className="row pay-invoice-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSent("");
+            if (await send({ action: "payInvoice", month, body: note })) {
+              setSent(tx("Your invoice was sent to the administration."));
+              setNote("");
+            }
+          }}
+        >
+          <label>
+            {tx("Month")}
+            <input type="month" required value={month} max={new Date().toISOString().slice(0, 7)} onChange={(e) => setMonth(e.target.value)} />
+          </label>
+          <label className="grow">
+            {tx("Note (optional)")}
+            <input dir="auto" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button className="primary" disabled={busy}>
+            <FileDown /> {tx("Send the invoice")}
+          </button>
+          {sent && <span role="status" className="muted">{sent}</span>}
+        </form>
+      )}
+      <small className="muted">{tx("The invoice counts every class you gave in the month at your hourly rate. The administration approves it, then pays it to the account in your payment settings.")}</small>
       {slips.map((s) => (
         <div key={s.id} className="entry">
           <span dir="ltr">{s.month}</span>
           <small>
             {s.hours} {tx("hours")} · <bdi dir="ltr">{money(s.amount || 0, PAY_CURRENCY)}</bdi>
           </small>
+          <span className={"tag " + s.status}>{tx(label[s.status] || s.status)}</span>
           <button onClick={() => downloadPayslip(s, me.name)}>
             <FileDown /> PDF
           </button>
         </div>
       ))}
+    </section>
+  );
+}
+
+// The administration's list of teachers' monthly invoices: approve, then
+// mark paid (with a reference), each to the teacher's payment account.
+export function TeacherInvoices({ rows, users, busy, send }: { rows: Row[]; users: { id: string; name: string }[]; busy: boolean; send: (p: any) => Promise<boolean | unknown> }) {
+  const slips = rows.filter((r) => r.kind === "payslip" && ["Submitted", "Approved", "Paid"].includes(r.status)).sort((a, b) => b.updated.localeCompare(a.updated));
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const name = (id?: string) => users.find((u) => u.id === id)?.name || "—";
+  const payTo = (id?: string) => rows.find((r) => r.kind === "profile" && r.ref === id);
+  if (!slips.length) return null;
+  return (
+    <section className="panel stack">
+      <h2>{tx("Teacher invoices")}</h2>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{tx("Teacher")}</th>
+              <th>{tx("Month")}</th>
+              <th>{tx("Hours")}</th>
+              <th>{tx("Amount")}</th>
+              <th>{tx("Pay to")}</th>
+              <th>{tx("Status")}</th>
+              <th>{tx("Actions")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {slips.map((r) => {
+              const p = payTo(r.teacher) as any;
+              return (
+                <tr key={r.id}>
+                  <td>{name(r.teacher)}</td>
+                  <td dir="ltr">{r.month}</td>
+                  <td>{r.hours}</td>
+                  <td>
+                    <bdi dir="ltr">{money(r.amount || 0, PAY_CURRENCY)}</bdi>
+                  </td>
+                  <td dir="auto">
+                    {p?.method ? <b>{tx(p.method)}</b> : <small>{tx("Not specified")}</small>}
+                    {p?.payTo && (
+                      <small className="pre">
+                        {" "}
+                        {[p.payTo.holder, p.payTo.number, p.payTo.bank].filter(Boolean).join(" · ")}
+                      </small>
+                    )}
+                    {!p?.payTo && p?.details && <small className="pre"> {p.details}</small>}
+                  </td>
+                  <td>
+                    <span className={"tag " + r.status}>{tx(r.status)}</span>
+                  </td>
+                  <td className="row">
+                    {r.status === "Submitted" && (
+                      <>
+                        <button disabled={busy} className="primary" onClick={() => send({ action: "payApprove", id: r.id })}>
+                          {tx("Approve")}
+                        </button>
+                        <button disabled={busy} onClick={() => confirm(tx("Discard this invoice?")) && send({ action: "payDiscard", id: r.id })}>
+                          {tx("Discard")}
+                        </button>
+                      </>
+                    )}
+                    {r.status === "Approved" && (
+                      <>
+                        <input placeholder={tx("Transfer reference (optional)")} value={notes[r.id] || ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
+                        <button disabled={busy} className="primary" onClick={() => send({ action: "payPaid", id: r.id, note: notes[r.id] || "" })}>
+                          {tx("Mark paid")}
+                        </button>
+                      </>
+                    )}
+                    <button onClick={() => downloadPayslip(r, name(r.teacher))}>
+                      <FileDown /> PDF
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

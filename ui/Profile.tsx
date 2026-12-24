@@ -59,7 +59,7 @@ export function Profile({ rows, me, busy, send, go }: Props) {
     ...(teacher
       ? ([
           ["Detailed bio", !!profile?.rich, 10],
-          ["Payment settings", !!profile?.method && !!profile?.details, 15],
+          ["Payment settings", !!profile?.method && (!!(profile as any)?.payTo?.number || !!profile?.details), 15],
         ] as [string, boolean, number][])
       : []),
   ];
@@ -526,14 +526,26 @@ function PaymentSettings({
   send: (p: any) => Promise<boolean>;
 }) {
   const [f, set] = useState(() => current(profile, me));
+  const [to, setTo] = useState<{ holder: string; number: string; bank: string }>(() => ({ holder: "", number: "", bank: "", ...((profile as any)?.payTo || {}) }));
   const [saved, say] = useState("");
+  // What the account number is called for each method.
+  const numberLabel: Record<string, string> = {
+    "Bank card": "Card number",
+    "Bank transfer": "Account number or IBAN",
+    PayPal: "PayPal email",
+    Wise: "Wise email or account",
+    "Vodafone Cash": "Vodafone Cash number",
+    InstaPay: "InstaPay address or phone",
+    Other: "Account",
+  };
+  const banked = f.method === "Bank card" || f.method === "Bank transfer";
   return (
     <form
       className="panel stack payment-settings"
       onSubmit={async (e) => {
         e.preventDefault();
         say("");
-        if (await send({ action: "saveProfile", ...f }))
+        if (await send({ action: "saveProfile", ...f, payTo: to }))
           say(tx("Payment settings saved"));
       }}
     >
@@ -560,14 +572,31 @@ function PaymentSettings({
           ))}
         </select>
       </label>
+      {f.method && (
+        <div className="columns">
+          <label>
+            {tx("Account holder's name")}
+            <input dir="auto" required maxLength={120} value={to.holder} onChange={(e) => setTo({ ...to, holder: e.target.value })} />
+          </label>
+          <label>
+            {tx(numberLabel[f.method] || "Account")}
+            <input dir="ltr" required maxLength={80} value={to.number} onChange={(e) => setTo({ ...to, number: e.target.value })} />
+          </label>
+          {banked && (
+            <label>
+              {tx("Bank")}
+              <input dir="auto" maxLength={120} value={to.bank} onChange={(e) => setTo({ ...to, bank: e.target.value })} />
+            </label>
+          )}
+        </div>
+      )}
       <label>
-        {tx("Payment details")}
+        {tx("More details (optional)")}
         <textarea
           dir="auto"
-          required
-          rows={3}
+          rows={2}
           maxLength={500}
-          placeholder={tx("Account name, number or IBAN, wallet number…")}
+          placeholder={tx("Anything the administration should know to pay you")}
           value={f.details}
           onChange={(e) => set({ ...f, details: e.target.value })}
         />

@@ -55,7 +55,7 @@ import dynamic from "next/dynamic";
 import { useRows, EARLY } from "./shared";
 import type { QuizPage } from "./QuizAdmin";
 import Member from "./Member";
-import PersonFile, { MyPayslips } from "./PersonFile";
+import PersonFile, { MyPayslips, TeacherInvoices } from "./PersonFile";
 import { Payments as PaymentsPage, Subscriptions as SubscriptionsPage } from "./Billing";
 import { ClassFile, CourseAttendance, EnrollmentsBoard, LinkCheck } from "./LiveOps";
 import { leaveOk } from "./unsaved";
@@ -163,6 +163,7 @@ const NOTICE_PAGES: [RegExp, string[], string][] = [
   [/· (Absent|Late|Present|Excused)$/i, ["Attendance"], "Open the attendance"],
   [/^(Class link|New classes?|Rescheduled|New time|Enrolled|Scheduled|Cancelled)\b/i, ["Class schedule"], "Open the class schedule"],
   [/^Pay statement/i, ["Earnings"], "Open your earnings"],
+  [/^Teacher invoice/i, ["Payout requests"], "Open the teacher invoices"],
   [/^(Course assigned|You were added to a course|New learner)\b/i, ["Courses", "My courses", "Live courses", "Enrollments"], "Open the course"],
   [/^Class recording/i, ["Recordings"], "Open the recordings"],
   [/^Certificate/i, ["Certificates"], "Open your certificates"],
@@ -3156,7 +3157,7 @@ export default function Portal({
               />
             ) : page === "Earnings" && (admin || teacher) ? (
               <div className="stack">
-                {teacher && <MyPayslips rows={rows} me={me} />}
+                {teacher && <MyPayslips rows={rows} me={me} busy={busy} send={send} />}
                 <Earnings
                   rows={rows}
                   users={users}
@@ -3166,6 +3167,8 @@ export default function Portal({
                 />
               </div>
             ) : page === "Payout requests" && admin ? (
+              <div className="stack">
+              <TeacherInvoices rows={rows} users={users} busy={busy} send={send} />
               <Payouts
                 rows={rows}
                 users={users}
@@ -3173,6 +3176,7 @@ export default function Portal({
                 busy={busy}
                 send={send}
               />
+              </div>
             ) : page === "Affiliate links" && admin ? (
               <Affiliates
                 rows={rows}

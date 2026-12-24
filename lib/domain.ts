@@ -396,6 +396,7 @@ export function available(s: State, teacher: string, currency: string) {
   return Math.round(n * 100) / 100;
 }
 export const payoutMethods = [
+  "Bank card",
   "Bank transfer",
   "PayPal",
   "Wise",
@@ -2468,6 +2469,14 @@ export function operate(s: State, u: User, p: any) {
       photo: photo?.id || "",
       // How a teacher wants to be paid; only they and administrators see it.
       method: teacher && p.method ? choice(p.method, payoutMethods) : undefined,
+      // The account the money goes to, field by field.
+      payTo: teacher && p.payTo
+        ? {
+            holder: str(p.payTo.holder, 120),
+            number: str(p.payTo.number, 80).replace(/[^\w+@.\- ]/g, ""),
+            bank: str(p.payTo.bank, 120),
+          }
+        : undefined,
       details: teacher ? str(p.details, 500) : undefined,
     };
     const old = s.rows.find((r) => r.kind === "profile" && r.ref === u.id);
@@ -3281,15 +3290,46 @@ export function operate(s: State, u: User, p: any) {
     const old = s.rows.find(
       (r) => r.kind === "payslip" && r.teacher === t.id && r.month === month,
     );
-    check(!old || old.status === "Draft", "This month's statement was already approved", 400);
+    check(!old || ["Draft", "Submitted"].includes(old.status), "This month's statement was already approved", 400);
     if (old) patch(old, props);
     else add("payslip", t.name + " · " + month, "Draft", props);
+    return;
+  }
+  // A teacher sends the month's invoice: every class they gave that month,
+  // at their hourly rate. It reaches the administrators to approve and pay.
+  if (p.action === "payInvoice") {
+    check(teacher, "Access denied", 403);
+    const month = str(p.month, 7, true);
+    check(/^\d{4}-(0[1-9]|1[0-2])$/.test(month), "Choose a month", 400);
+    check(cairoMonth(Date.now()) >= month, "Choose a month that has started", 400);
+    const classes = teacherClasses(s, u.id, month);
+    check(classes.length, "No classes in this month", 400);
+    const rate = payRate(s, u.id);
+    check(rate > 0, "Your hourly rate is not set yet; ask the administration", 400);
+    const minutes = classes.reduce((n, c) => n + c.minutes, 0);
+    const hours = Math.round((minutes / 60) * 100) / 100;
+    const old = s.rows.find((r) => r.kind === "payslip" && r.teacher === u.id && r.month === month);
+    check(!old || ["Draft", "Submitted"].includes(old.status), "This month's statement was already approved", 400);
+    const props = { teacher: u.id, month, classes, hours, rate, amount: Math.round(hours * rate * 100) / 100, body: str(p.body, 1000), submitted: true };
+    if (old) patch(old, { ...props, status: "Submitted" });
+    else add("payslip", u.name + " · " + month, "Submitted", props);
+    for (const a of s.users.filter((x) => x.role === "admin" && x.enabled))
+      notify(a.id, "Teacher invoice · " + u.name, month + " · " + hours + " h · " + props.amount + " " + PAY_CURRENCY);
+    return;
+  }
+  // The administration pays an approved statement.
+  if (p.action === "payPaid") {
+    check(admin);
+    const r = find(p.id, "payslip");
+    check(r.status === "Approved", "Approve the statement first", 400);
+    patch(r, { status: "Paid", paidAt: new Date().toISOString(), response: str(p.note, 300) });
+    notify(r.teacher!, "Pay statement · Paid", r.month + " · " + r.amount + " " + PAY_CURRENCY + (p.note ? " · " + str(p.note, 300) : ""));
     return;
   }
   if (p.action === "payApprove" || p.action === "payDiscard") {
     check(admin);
     const r = find(p.id, "payslip");
-    check(r.status === "Draft", "This statement was already approved", 400);
+    check(["Draft", "Submitted"].includes(r.status), "This statement was already approved", 400);
     if (p.action === "payDiscard") {
       s.rows.splice(s.rows.indexOf(r), 1);
       return;
