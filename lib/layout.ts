@@ -1,0 +1,202 @@
+// Pages built from parts: a section holds rows, a row holds one to six
+// columns, a column holds elements (headings, text, buttons, pictures,
+// video, lists, dividers, spaces). The same functions check a tree when it
+// is saved and draw it, on the website and in the visual editor, so both
+// always match.
+import { check, choice, safeUrl, str, richText as richCleaner } from "./domain.ts";
+import { embedUrl } from "./embed.ts";
+
+export type Look = {
+  bg?: string;
+  grad?: string; // a second colour: the background becomes a gradient
+  bgImage?: string;
+  color?: string;
+  align?: string;
+  size?: number;
+  weight?: string;
+  width?: number; // a picture's or a button's width, in %
+  m?: number[]; // margin: top, end, bottom, start
+  p?: number[]; // padding: top, end, bottom, start
+  radius?: number;
+  borderStyle?: string;
+  borderWidth?: number;
+  borderColor?: string;
+  shadow?: string;
+  hide?: string[];
+  cls?: string;
+  anim?: string;
+};
+export type ElementKind = "heading" | "subheading" | "paragraph" | "rich" | "list" | "button" | "image" | "video" | "divider" | "spacer";
+export type Node = {
+  id: string;
+  kind: "section" | "row" | "col" | "el";
+  el?: ElementKind;
+  look: Look;
+  ar?: string;
+  en?: string;
+  href?: string;
+  src?: string;
+  alt?: string;
+  level?: number; // a heading's level, 1 to 3
+  span?: string; // a section's width: full, wide, medium, small
+  children?: Node[];
+};
+export const ELEMENTS: ElementKind[] = ["heading", "subheading", "paragraph", "rich", "list", "button", "image", "video", "divider", "spacer"];
+export const ANIMATIONS = ["fade-up", "fade-in", "zoom-in", "slide-start", "slide-end"];
+type Locale = "ar" | "en";
+
+const hex = /^#[0-9a-f]{6}$/i;
+const esc = (s: unknown) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+// Checks a section's tree as it is saved: kinds in their places, known
+// values only, safe links, and a size limit.
+export function checkTree(root: Node) {
+  let count = 0;
+  const walk = (n: Node, depth: number) => {
+    check(n && typeof n === "object" && ++count <= 600, "This section is too large", 400);
+    check(typeof n.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(n.id), "Invalid part", 400);
+    const want = ["section", "row", "col", "el"][depth];
+    check(n.kind === want, "Parts go section, row, column, element", 400);
+    checkLook(n.look || {});
+    if (n.kind === "section") n.span = choice(n.span || "wide", ["full", "wide", "medium", "small"]);
+    if (n.kind === "row") check(Array.isArray(n.children) && n.children.length >= 1 && n.children.length <= 6, "A row has one to six columns", 400);
+    if (n.kind === "el") {
+      choice(n.el, ELEMENTS);
+      str(n.ar, n.el === "rich" ? 30000 : 4000);
+      str(n.en, n.el === "rich" ? 30000 : 4000);
+      str(n.alt, 300);
+      if (n.href) safeUrl(n.href);
+      if (n.src) {
+        if (n.el === "video") check(!!embedUrl(n.src) || /^(\/api\/files\/|https:\/\/)/.test(n.src), "Use a YouTube or Vimeo link, or an uploaded video", 400);
+        else safeUrl(n.src);
+      }
+      if (n.level != null) check([1, 2, 3].includes(n.level), "Invalid heading level", 400);
+      check(!n.children?.length, "Elements hold no parts", 400);
+      return;
+    }
+    check(Array.isArray(n.children) && n.children.length <= 40, "Too many parts", 400);
+    for (const c of n.children!) walk(c, depth + 1);
+  };
+  walk(root, 0);
+}
+function checkLook(z: Look) {
+  for (const c of [z.bg, z.grad, z.color, z.borderColor]) if (c) check(hex.test(c), "Invalid colour", 400);
+  if (z.bgImage) safeUrl(z.bgImage);
+  if (z.align) choice(z.align, ["start", "center", "end", "justify"]);
+  if (z.weight) choice(z.weight, ["400", "600", "700", "800"]);
+  if (z.borderStyle) choice(z.borderStyle, ["none", "solid", "dashed", "dotted"]);
+  if (z.shadow) choice(z.shadow, ["none", "soft", "raised"]);
+  if (z.anim) choice(z.anim, ANIMATIONS);
+  for (const n of [z.size, z.radius, z.borderWidth, z.width])
+    if (n != null) check(Number.isFinite(n) && n >= 0 && n <= 400, "Invalid size", 400);
+  for (const box of [z.m, z.p])
+    if (box != null) check(Array.isArray(box) && box.length === 4 && box.every((n) => Number.isFinite(n) && n >= -200 && n <= 400), "Invalid spacing", 400);
+  if (z.hide) for (const t of z.hide) choice(t, ["desktop", "tablet", "mobile"]);
+  if (z.cls) check(/^[A-Za-z][\w -]{0,80}$/.test(z.cls), "Use letters, digits and dashes in class names", 400);
+}
+// Rich text keeps only safe formatting; done when saved and again when shown.
+export function cleanTree(n: Node): Node {
+  if (n.kind === "el" && n.el === "rich")
+    return { ...n, ar: richCleaner.clean(n.ar || "", 30000).html, en: richCleaner.clean(n.en || "", 30000).html };
+  return n.children ? { ...n, children: n.children.map(cleanTree) } : n;
+}
+
+// A part's look as CSS declarations (values were checked when saved; they
+// are checked again here, so a bad value is dropped, never written).
+export function lookCss(z: Look = {}, rtl = false): string {
+  const out: string[] = [];
+  const col = (c?: string) => (c && hex.test(c) ? c : "");
+  const num = (n?: number) => (n != null && Number.isFinite(n) ? n : null);
+  if (col(z.bg) && col(z.grad)) out.push("background:linear-gradient(135deg," + z.bg + "," + z.grad + ")");
+  else if (col(z.bg)) out.push("background-color:" + z.bg);
+  if (z.bgImage && /^(\/|https:\/\/)[^"'()\s]+$/.test(z.bgImage))
+    out.push("background-image:url(" + z.bgImage + ");background-size:cover;background-position:center");
+  if (col(z.color)) out.push("color:" + z.color);
+  if (z.align && ["start", "center", "end", "justify"].includes(z.align)) out.push("text-align:" + z.align);
+  if (num(z.size)) out.push("font-size:" + z.size + "px");
+  if (z.weight && /^[4-8]00$/.test(z.weight)) out.push("font-weight:" + z.weight);
+  if (num(z.width)) out.push("width:" + Math.min(100, z.width!) + "%");
+  const box = (name: string, b?: number[]) => {
+    if (!Array.isArray(b) || b.length !== 4 || !b.every((n) => Number.isFinite(n))) return;
+    // Start and end follow the page's direction.
+    const [t, e, bt, s] = b;
+    out.push(name + ":" + t + "px " + (rtl ? s : e) + "px " + bt + "px " + (rtl ? e : s) + "px");
+  };
+  box("margin", z.m);
+  box("padding", z.p);
+  if (num(z.radius) != null) out.push("border-radius:" + z.radius + "px");
+  if (z.borderStyle && z.borderStyle !== "none" && ["solid", "dashed", "dotted"].includes(z.borderStyle))
+    out.push("border:" + (num(z.borderWidth) ?? 1) + "px " + z.borderStyle + " " + (col(z.borderColor) || "#d9d5dc"));
+  if (z.shadow === "soft") out.push("box-shadow:0 6px 20px #20263c18");
+  if (z.shadow === "raised") out.push("box-shadow:0 14px 40px #20263c2e");
+  return out.join(";");
+}
+const hideCss = (sel: string, hide: string[] = []) =>
+  [
+    ["desktop", "(min-width:1001px)"],
+    ["tablet", "(min-width:601px) and (max-width:1000px)"],
+    ["mobile", "(max-width:600px)"],
+  ]
+    .filter(([k]) => hide.includes(k))
+    .map(([, m]) => "@media " + m + "{" + sel + "{display:none!important}}")
+    .join("");
+
+// One element's HTML.
+export function elementHtml(n: Node, lang: Locale): string {
+  const text = (lang === "ar" ? n.ar : n.en) || n.ar || n.en || "";
+  const t = esc(text);
+  const href = n.href && /^(\/|https:\/\/|mailto:|tel:|#)/.test(n.href) ? esc(lang === "ar" && n.href.startsWith("/") && !/^\/(ar|lms|login|api)(\/|$)/.test(n.href) ? "/ar" + (n.href === "/" ? "" : n.href) : n.href) : "";
+  const src = n.src && /^(\/|https:\/\/)/.test(n.src) ? esc(n.src) : "";
+  switch (n.el) {
+    case "heading": {
+      const h = "h" + (n.level || 2);
+      return "<" + h + ' class="lx-h">' + t + "</" + h + ">";
+    }
+    case "subheading":
+      return '<p class="lx-sub">' + t + "</p>";
+    case "paragraph":
+      return '<p class="lx-p">' + t.replace(/\n/g, "<br>") + "</p>";
+    case "rich":
+      return '<div class="lx-rich">' + (typeof window === "undefined" ? richCleaner.clean(text, 30000).html : text) + "</div>";
+    case "list":
+      return '<ul class="lx-list">' + text.split("\n").filter((x) => x.trim()).map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>";
+    case "button":
+      return '<a class="btn lx-btn" href="' + (href || "#") + '">' + t + "</a>";
+    case "image": {
+      const img = src ? '<img class="lx-img" loading="lazy" src="' + src + '" alt="' + esc(n.alt) + '"/>' : '<div class="lx-empty">🖼</div>';
+      return href ? '<a href="' + href + '">' + img + "</a>" : img;
+    }
+    case "video": {
+      const e = embedUrl(n.src);
+      if (e) return '<div class="lx-video"><iframe src="' + esc(e) + '" title="' + esc(n.alt || "Video") + '" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>';
+      return src ? '<video class="lx-video-file" controls preload="metadata" src="' + src + '"></video>' : '<div class="lx-empty">▶</div>';
+    }
+    case "divider":
+      return '<hr class="lx-hr"/>';
+    case "spacer":
+      return '<div class="lx-space" aria-hidden="true"></div>';
+  }
+  return "";
+}
+
+// A whole section's HTML, with each part's look in one style sheet.
+export function layoutHtml(root: Node, lang: Locale): string {
+  const rtl = lang === "ar";
+  const css: string[] = [];
+  const draw = (n: Node): string => {
+    const sel = '[data-lx="' + n.id + '"]';
+    const look = lookCss(n.look, rtl);
+    if (look) css.push(sel + "{" + look + "}");
+    css.push(hideCss(sel, n.look?.hide));
+    const cls = (n.look?.cls ? " " + esc(n.look.cls) : "") + (n.look?.anim ? " lx-anim lx-" + esc(n.look.anim) : "");
+    const kids = (n.children || []).map(draw).join("");
+    if (n.kind === "section")
+      return '<section class="lx-sec' + cls + '" data-lx="' + n.id + '"><div class="lx-in lx-' + esc(n.span || "wide") + '">' + kids + "</div></section>";
+    if (n.kind === "row") return '<div class="lx-row lx-c' + (n.children?.length || 1) + cls + '" data-lx="' + n.id + '">' + kids + "</div>";
+    if (n.kind === "col") return '<div class="lx-col' + cls + '" data-lx="' + n.id + '">' + kids + "</div>";
+    return '<div class="lx-el lx-' + n.el + cls + '" data-lx="' + n.id + '">' + elementHtml(n, lang) + "</div>";
+  };
+  const html = draw(root);
+  return "<style>" + css.filter(Boolean).join("") + "</style>" + html;
+}

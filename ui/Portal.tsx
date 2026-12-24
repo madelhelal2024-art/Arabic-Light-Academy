@@ -2572,13 +2572,6 @@ export default function Portal({
               </a>
             </div>
           )}
-          <div className="user">
-            {myPhoto ? <img className="me-photo" src={myPhoto} alt="" /> : <i>{me.name[0]}</i>}
-            <span>
-              {me.name}
-              <small>{tx(me.role)}</small>
-            </span>
-          </div>
         </aside>
         <div className="workspace">
           <header className="toolbar">

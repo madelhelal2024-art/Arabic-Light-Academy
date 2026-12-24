@@ -11,6 +11,7 @@ import { Puck, type Config, type Data, type Fields } from "@puckeditor/core";
 import { ArrowLeft, Save, ExternalLink, Upload, Send } from "lucide-react";
 import { activeLocale, tx } from "./i18n";
 import { api } from "./api";
+import { LAYOUT_TYPES, ROW_TYPES, ELEMENT_TYPES, itemToNode, layoutComponents, newId, nodeToItem } from "./PuckLayout";
 import { blockHtml, block as newBlock, brandCss, dict, esc, extras, templates, type Block, type Locale, type Page } from "../lib/site";
 import type { Brand } from "../lib/domain";
 
@@ -85,11 +86,40 @@ function toBlock(type: string, p: Props): Block {
 export function toData(page: Page): Data {
   return {
     root: { props: {} },
-    content: page.blocks.map((b) => ({ type: b.type, props: toProps(b) as any })),
+    content: page.blocks.map((b) =>
+      b.type === "layout" && b.tree ? nodeToItem(b.tree) : { type: b.type, props: toProps(b) as any },
+    ),
   };
 }
+// Parts dropped straight on the page (a row, a column or an element) are
+// kept inside a section of their own.
 export function fromData(page: Page, data: Data): Page {
-  return { ...page, blocks: (data.content || []).map((c: any) => toBlock(c.type, c.props)) };
+  const blocks: Block[] = [];
+  let loose: any[] = [];
+  const flush = () => {
+    if (!loose.length) return;
+    const rows = loose.map((c) =>
+      ROW_TYPES.includes(c.type)
+        ? c
+        : { type: "Row1", props: { id: newId(), look: {}, count: 1, columns: [c.type === "Column" ? c : { type: "Column", props: { id: newId(), look: {}, items: [c] } }] } },
+    );
+    const tree = itemToNode({ type: "Section", props: { id: newId(), span: "wide", look: { p: [32, 0, 32, 0] }, content: rows } });
+    blocks.push({ key: tree.id, type: "layout", en: [], ar: [], images: [], alts: [], links: [], style: {}, tree });
+    loose = [];
+  };
+  for (const c of (data.content || []) as any[]) {
+    if (c.type === "Section") {
+      flush();
+      const tree = itemToNode(c);
+      blocks.push({ key: tree.id, type: "layout", en: [], ar: [], images: [], alts: [], links: [], style: {}, tree });
+    } else if (LAYOUT_TYPES.includes(c.type)) loose.push(c);
+    else {
+      flush();
+      blocks.push(toBlock(c.type, c.props));
+    }
+  }
+  flush();
+  return { ...page, blocks };
 }
 
 // A picture: preview, link and upload to the academy's storage.
@@ -267,7 +297,7 @@ export default function PuckStudio({
 
   const config = useMemo<Config>(() => {
     const types = [...new Set([...basic, ...Object.keys(templates), ...page.blocks.map((b) => b.type)])].filter(
-      (t) => isLayout || (t !== "header" && t !== "footer"),
+      (t) => (isLayout || (t !== "header" && t !== "footer")) && t !== "layout",
     );
     const components: Record<string, any> = {};
     for (const type of types) {
@@ -288,10 +318,16 @@ export default function PuckStudio({
         },
       };
     }
-    const categories: Record<string, any> = {};
+    // The building parts first: sections and rows, then elements.
+    Object.assign(components, layoutComponents(lang, ar));
+    const categories: Record<string, any> = {
+      build: { title: ar ? "الأقسام والصفوف" : "Sections and rows", components: ["Section", ...ROW_TYPES], defaultExpanded: true },
+      elements: { title: ar ? "العناصر" : "Elements", components: ELEMENT_TYPES, defaultExpanded: true },
+      columns: { title: "", components: ["Column"], visible: false },
+    };
     for (const [g, [en, arName]] of Object.entries(groups)) {
       const list = types.filter((t) => groupOf(t) === g);
-      if (list.length) categories[g] = { title: ar ? arName : en, components: list, defaultExpanded: g === "basic" };
+      if (list.length) categories[g] = { title: ar ? arName : en, components: list, defaultExpanded: false };
     }
     // The site's header and footer around the page (edited on the layout page).
     const chrome = (footer: boolean) =>

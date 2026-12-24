@@ -4234,6 +4234,73 @@ test("Visual editor (Puck): edit one text, the rest of the page is kept, then pu
   void field;
 });
 
+test("Visual editor: section, row and elements by drag and drop, look panel, publish", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await sign(page, "admin");
+  await openFromMenu(page, "Site Builder", "Website Studio");
+  await page.getByRole("button", { name: "New page" }).click();
+  await page.locator("[name=title]").fill("Layout QA");
+  await page.locator("[name=slug]").fill("layout-qa");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  const studio = page.locator(".pk-studio");
+  const frame = page.frameLocator(".pk-studio iframe");
+  await expect(frame.locator(".pk-section").first()).toBeVisible({ timeout: 20000 });
+  const iframe = await page.locator(".pk-studio iframe").first().boundingBox();
+  // Drags a drawer item onto a point of the page, or into a part.
+  const drag = async (name: string, to: { x: number; y: number; width: number; height: number }) => {
+    const item = studio.locator('[data-testid="drawer-item:' + name + '"]').first();
+    await item.scrollIntoViewIfNeeded();
+    const from = (await item.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 10, { steps: 5 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 20 });
+    await page.waitForTimeout(400);
+    await page.mouse.move(to.x + to.width / 2 + 2, to.y + to.height / 2 + 2, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag("Section", { x: iframe!.x, y: iframe!.y + 20, width: iframe!.width, height: 20 });
+  // A new section comes with one row and an empty column.
+  await expect(frame.locator(".lx-sec")).toHaveCount(1);
+  await expect(frame.locator(".lx-col")).toHaveCount(1);
+  const column = async () => (await frame.locator(".lx-col").first().boundingBox())!;
+  await drag("Headline", await column());
+  await expect(frame.locator(".lx-h")).toHaveCount(1);
+  await drag("ButtonEl", await column());
+  await expect(frame.locator(".lx-btn")).toHaveCount(1);
+  // The headline's words and look.
+  await frame.locator(".lx-h").first().click();
+  await studio.getByRole("button", { name: "English" }).click();
+  await frame.locator(".lx-h").first().click();
+  await studio.locator('input[name="en"]:visible').first().fill("Built from parts");
+  const textColour = studio.locator(".lk-colour", { hasText: "Text colour" }).locator("input[dir=ltr]:visible").first();
+  await textColour.fill("#a65324");
+  await studio.locator(".lk select:visible").filter({ has: page.locator('option[value="justify"]') }).first().selectOption("center");
+  await studio.getByRole("tab", { name: "Animations" }).first().click();
+  await studio.locator(".lk select:visible").first().selectOption("fade-up");
+  await expect(frame.locator(".lx-h")).toHaveText("Built from parts");
+  await studio.getByRole("button", { name: "Publish" }).click();
+  await expect(studio.locator(".pk-msg")).toContainText(/Published/);
+  const html = await (await page.request.get("/layout-qa")).text();
+  expect(html).toContain('<h2 class="lx-h">Built from parts</h2>');
+  expect(html).toMatch(/\{color:#a65324;text-align:center\}/);
+  expect(html).toContain("lx-anim lx-fade-up");
+  expect(html).toContain('class="btn lx-btn" href="/placement"');
+  // The saved page holds one section in section, row, column, element order.
+  const saved = await page.evaluate(async () => {
+    const d = await (await fetch("/api/academy")).json();
+    return d.rows.find((r: any) => r.slug === "layout-qa" && r.kind === "publication").page;
+  });
+  const tree = saved.blocks.find((b: any) => b.type === "layout").tree;
+  expect([tree.kind, tree.children[0].kind, tree.children[0].children[0].kind]).toEqual(["section", "row", "col"]);
+  expect(tree.children[0].children[0].children.map((n: any) => n.el)).toEqual(["heading", "button"]);
+  // The server refuses a part out of its place or an unsafe value.
+  const bad = structuredClone(saved);
+  bad.blocks.find((b: any) => b.type === "layout").tree.look.bg = "red;}body{display:none";
+  await act(page, { action: "publication", page: bad, base: "" }, 400);
+});
+
 test("Site settings: contact, social links, search codes, footer, mode and maintenance", async ({ page, playwright }) => {
   await sign(page, "admin");
   const settings = {

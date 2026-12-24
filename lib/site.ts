@@ -3,6 +3,7 @@ import dictionary from "./ar.json";
 import { formatArticle } from "./rich.ts";
 import { THEME_BOOT } from "./theme.ts";
 import { embedUrl } from "./embed.ts";
+import { checkTree, cleanTree, layoutHtml, type Node as LayoutNode } from "./layout.ts";
 import {
   check,
   safeUrl,
@@ -42,6 +43,8 @@ export type Block = {
   alts: string[];
   links: string[];
   style: Style;
+  // A section built from rows, columns and elements (type "layout").
+  tree?: LayoutNode;
 };
 type Template = {
   label: string;
@@ -101,6 +104,7 @@ export const builtins: Record<string, { cls: string; layers: string[] }> = {
 };
 export const templates: Record<string, Template> = model.templates;
 export const extras: Record<string, string> = {
+  layout: "Section",
   text: "Text",
   article: "Article section",
   rich: "Article text",
@@ -230,6 +234,7 @@ export function categoriesMenu(
   );
 }
 export function block(type: string, key: string = crypto.randomUUID()): Block {
+  if (type === "layout") return { key, type, en: [], ar: [], images: [], alts: [], links: [], style: {}, tree: newSection() };
   let t = templates[type],
     en = t?.texts || ["Section title", "Write your content here."],
     ar = t?.ar ? [...t.ar] : en.map((x) => dict[x] || x);
@@ -514,6 +519,10 @@ export function validatePage(p: Page) {
     }
     if (b.type === "header" || b.type === "footer")
       check(p.slug === "layout", "Use the layout editor", 400);
+    if (b.type === "layout") {
+      check(!!b.tree, "Invalid block", 400);
+      checkTree(b.tree!);
+    } else check(b.tree == null, "Invalid block", 400);
     const z = b.style;
     if (z.hide)
       for (let target of z.hide)
@@ -573,7 +582,9 @@ export function savePage(s: State, u: User, p: any) {
   page = {
     ...page,
     blocks: page.blocks.map((b) =>
-      b.type === "rich"
+      b.type === "layout" && b.tree
+        ? { ...b, tree: cleanTree(b.tree) }
+        : b.type === "rich"
         ? {
             ...b,
             en: [str(b.en[0], 200), richCleaner.clean(b.en[1] || "", 60000).html],
@@ -705,7 +716,9 @@ export function blockHtml(
           "</a>",
       )
       .join("");
-    if (Object.hasOwn(templates, b.type))
+    if (b.type === "layout" && b.tree)
+      content = '<div class="lx-wrap">' + layoutHtml(b.tree, lang) + "</div>";
+    else if (Object.hasOwn(templates, b.type))
       content = templates[b.type].html.replace(
         /__(?:([TLIA])(\d+)|(NAV|LOCALE|LANG))__/g,
         (_, k, n, tag) =>
@@ -1181,4 +1194,33 @@ export function analyticsTags(ids: { ga?: string; pixel?: string; adsense?: stri
       ? '<meta name="google-adsense-account" content="' + ad + '"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ad + '" crossorigin="anonymous"' + n + "></script>"
       : "")
   );
+}
+
+// A new section: one row, one column, a heading and a paragraph.
+export function newSection(cols = 1): LayoutNode {
+  const id = () => "n" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  return {
+    id: id(),
+    kind: "section",
+    span: "wide",
+    look: { p: [48, 0, 48, 0] },
+    children: [
+      {
+        id: id(),
+        kind: "row",
+        look: {},
+        children: Array.from({ length: cols }, (_, i) => ({
+          id: id(),
+          kind: "col" as const,
+          look: {},
+          children: i
+            ? []
+            : [
+                { id: id(), kind: "el" as const, el: "heading" as const, level: 2, ar: "عنوان القسم", en: "Section title", look: {} },
+                { id: id(), kind: "el" as const, el: "paragraph" as const, ar: "اكتب المحتوى هنا.", en: "Write your content here.", look: {} },
+              ],
+        })),
+      },
+    ],
+  };
 }

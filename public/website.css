@@ -1541,3 +1541,49 @@ footer .social-links a:hover { background: #ffffff1a; text-decoration: none; }
 .maintenance { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 30px; }
 .maintenance img { max-width: 220px; height: auto; }
 .maintenance p { max-width: 52ch; }
+/* Sections built from rows, columns and elements (the visual editor) */
+.lx-sec { position: relative; }
+.lx-in { margin-inline: auto; padding-inline: 24px; }
+.lx-full { max-width: none; padding-inline: 0; }
+.lx-wide { max-width: 1200px; }
+.lx-medium { max-width: 960px; }
+.lx-small { max-width: 720px; }
+.lx-row { display: grid; gap: 24px; align-items: start; }
+.lx-row + .lx-row { margin-top: 24px; }
+.lx-c1 { grid-template-columns: 1fr; }
+.lx-c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lx-c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lx-c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lx-c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lx-c6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.lx-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lx-el { min-width: 0; }
+.lx-h { margin: 0; color: inherit; }
+.lx-sub { margin: 0; font-size: 1.2rem; font-weight: 600; color: var(--dark); }
+.lx-p { margin: 0; max-width: none; }
+.lx-rich > :first-child { margin-top: 0; }
+.lx-list { margin: 0; padding-inline-start: 1.2em; }
+.lx-list li { margin: 4px 0; }
+.lx-button { display: flex; }
+.lx-el[style*="text-align:center"] .lx-btn { margin-inline: auto; }
+.lx-img { display: block; width: 100%; height: auto; border-radius: inherit; }
+.lx-video { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; }
+.lx-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.lx-video-file { width: 100%; border-radius: 14px; }
+.lx-hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
+.lx-space { height: 32px; }
+.lx-empty { display: grid; place-items: center; min-height: 120px; border: 1px dashed var(--line); border-radius: 12px; color: #9a9aa8; font-size: 28px; }
+@media (max-width: 1000px) { .lx-c4, .lx-c5, .lx-c6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .lx-row { grid-template-columns: 1fr !important; } .lx-in { padding-inline: 16px; } }
+/* Entrance animations, as the part comes into view where supported */
+@keyframes lx-fade-up { from { opacity: 0; transform: translateY(24px); } }
+@keyframes lx-fade-in { from { opacity: 0; } }
+@keyframes lx-zoom-in { from { opacity: 0; transform: scale(.92); } }
+@keyframes lx-slide-start { from { opacity: 0; transform: translateX(calc(var(--lx-dir, 1) * -32px)); } }
+@keyframes lx-slide-end { from { opacity: 0; transform: translateX(calc(var(--lx-dir, 1) * 32px)); } }
+[dir="rtl"] { --lx-dir: -1; }
+.lx-anim { animation-duration: .7s; animation-fill-mode: both; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+.lx-fade-up { animation-name: lx-fade-up; } .lx-fade-in { animation-name: lx-fade-in; } .lx-zoom-in { animation-name: lx-zoom-in; }
+.lx-slide-start { animation-name: lx-slide-start; } .lx-slide-end { animation-name: lx-slide-end; }
+@supports (animation-timeline: view()) { .lx-anim { animation-timeline: view(); animation-range: entry 0% cover 25%; } }
+@media (prefers-reduced-motion: reduce) { .lx-anim { animation: none !important; } }
