@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { load, save } from "../../../../lib/server";
+import { secret } from "../../../../lib/secrets";
 import { fulfil, fail } from "../../../../lib/store";
 import { verifySignature, minor } from "../../../../lib/xpay";
 import { sendMail, storeReceipt } from "../../../../lib/mail";
@@ -10,11 +11,15 @@ export const dynamic = "force-dynamic";
 // answer makes XPay retry, so a failed save is reported as an error.
 export async function POST(req: Request) {
   const raw = await req.text();
+  // Loading the state first applies the webhook secret saved on the
+  // Integrations page (the environment's is the fallback).
+  const snapshot = await load(),
+    s = snapshot.state;
   if (
     !verifySignature(
       raw,
       req.headers.get("xpay-signature"),
-      process.env.XPAY_WEBHOOK_SECRET || "",
+      secret("XPAY_WEBHOOK_SECRET") || "",
     )
   )
     return new Response("invalid signature", { status: 400 });
@@ -28,8 +33,6 @@ export async function POST(req: Request) {
   const type = String(event?.type || "");
   if (!type.startsWith("checkout.session.") || !session?.id)
     return new Response("ignored", { status: 200 });
-  const snapshot = await load(),
-    s = snapshot.state;
   const order = s.rows.find(
     (r) =>
       r.kind === "order" &&

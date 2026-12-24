@@ -1199,6 +1199,9 @@ export default function Portal({
   const { me, users } = d,
     // Archived history loaded on request; kept apart so refreshes keep it.
     rows = older.length ? [...d.rows, ...older] : d.rows,
+    // The signed-in person's own photo, in the top bar and the sidebar.
+    myPhotoId = d.rows.find((r) => r.kind === "profile" && r.ref === me.id)?.photo,
+    myPhoto = myPhotoId ? "/api/files/" + myPhotoId : "",
     admin = me.role === "admin",
     teacher = me.role === "teacher",
     student = me.role === "student",
@@ -2556,18 +2559,11 @@ export default function Portal({
             </div>
           )}
           <div className="user">
-            <i>{me.name[0]}</i>
+            {myPhoto ? <img className="me-photo" src={myPhoto} alt="" /> : <i>{me.name[0]}</i>}
             <span>
               {me.name}
               <small>{tx(me.role)}</small>
             </span>
-            <button
-              title={tx("Sign out")}
-              className="icon"
-              onClick={() => send({ action: "logout" })}
-            >
-              <LogOut />
-            </button>
           </div>
         </aside>
         <div className="workspace">
@@ -2756,7 +2752,7 @@ export default function Portal({
                     openMenu(headerMenu === "account" ? "" : "account");
                   }}
                 >
-                  {me.name[0]}
+                  {myPhoto ? <img src={myPhoto} alt="" /> : me.name[0]}
                 </button>
                 {headerMenu === "account" && (
                   <div

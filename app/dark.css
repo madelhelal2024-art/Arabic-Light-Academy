@@ -501,4 +501,8 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .int-status li svg{color:#d99670}
 :where(html[data-theme="dark"]) .integrations .notice.soft{background:#16211b;border-color:#2e503f;color:#ced8d4}
 :where(html[data-theme="dark"]) .key-field .unsaved{color:#f6bc51}
+:where(html[data-theme="dark"]) .integrations .pay-box{border:1px solid #3b3241;background:#1e2127}
+:where(html[data-theme="dark"]) .profile-hero .row > button{background:#1e2127;color:#dc936b;border-color:#333333cc}
+:where(html[data-theme="dark"]) .profile-hero .row > button svg{color:#d99670}
+:where(html[data-theme="dark"]) .profile-hero .row > button:hover{background:#271c13}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

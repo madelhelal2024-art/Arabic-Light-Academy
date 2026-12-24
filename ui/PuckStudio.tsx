@@ -9,7 +9,7 @@ import "@puckeditor/core/puck.css";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Puck, type Config, type Data, type Fields } from "@puckeditor/core";
 import { ArrowLeft, Save, ExternalLink, Upload, Send } from "lucide-react";
-import { tx } from "./i18n";
+import { activeLocale, tx } from "./i18n";
 import { api } from "./api";
 import { blockHtml, block as newBlock, brandCss, dict, esc, extras, templates, type Block, type Locale, type Page } from "../lib/site";
 import type { Brand } from "../lib/domain";
@@ -169,7 +169,7 @@ function HideField({ value, onChange }: { value: string[]; onChange: (v: string[
 }
 
 // The fields of one section, from what it holds now, in the language edited.
-function fieldsFor(type: string, p: Props, lang: Locale): Fields {
+function fieldsFor(type: string, p: Props, lang: Locale, uiAr = false): Fields {
   const t = templates[type];
   const f: Fields = {};
   const texts = Number(p.texts) || 0;
@@ -179,7 +179,7 @@ function fieldsFor(type: string, p: Props, lang: Locale): Fields {
     const long = String(p[lang + "_" + i] || "").length > 70 || ["rich", "article"].includes(type) || (!t && i === 1);
     f[lang + "_" + i] = {
       type: long ? "textarea" : "text",
-      label: (lang === "ar" ? "نص " : "Text ") + (i + 1) + (name ? " · " + name.slice(0, 34) : ""),
+      label: (uiAr ? "نص " : "Text ") + (i + 1) + (name ? " · " + name.slice(0, 34) : ""),
     } as any;
   }
   for (let i = 0; i < (Number(p.imgs) || 0); i++) {
@@ -261,7 +261,9 @@ export default function PuckStudio({
   const current = useRef<Data>(toData(page));
   const [version, bump] = useState(0);
   const isLayout = page.slug === "layout";
-  const ar = lang === "ar";
+  // The editor's own words follow the dashboard's language; the switch
+  // changes only the content being edited and the canvas.
+  const ar = activeLocale().startsWith("ar");
 
   const config = useMemo<Config>(() => {
     const types = [...new Set([...basic, ...Object.keys(templates), ...page.blocks.map((b) => b.type)])].filter(
@@ -277,8 +279,8 @@ export default function PuckStudio({
       components[type] = {
         label: (groupOf(type) === "basic" ? "" : prefix + " · ") + String(name).replace(/\s+/g, " ").slice(0, 48),
         defaultProps: seed,
-        resolveFields: (data: any) => fieldsFor(type, data.props, lang),
-        fields: fieldsFor(type, seed, lang),
+        resolveFields: (data: any) => fieldsFor(type, data.props, lang, ar),
+        fields: fieldsFor(type, seed, lang, ar),
         render: ({ puck, ...props }: any) => {
           const b = toBlock(type, props);
           const html = blockHtml(b, 0, { lang, layout, slug: page.slug, member: false, editing: true, selectable: false });
@@ -348,7 +350,7 @@ export default function PuckStudio({
     bump((v) => v + 1);
   };
   return (
-    <div className="pk-studio" dir="ltr">
+    <div className="pk-studio" dir="ltr" data-content={lang}>
       <Puck
         key={version}
         config={config}
@@ -363,8 +365,8 @@ export default function PuckStudio({
           store("publication");
         }}
         dictionary={dictionary as any}
-        headerTitle={(ar ? page.arTitle : page.title) || page.title}
-        headerPath={(ar ? "/ar/" : "/") + (page.slug === "home" ? "" : page.slug)}
+        headerTitle={(lang === "ar" ? page.arTitle : page.title) || page.title}
+        headerPath={(lang === "ar" ? "/ar/" : "/") + (page.slug === "home" ? "" : page.slug)}
         iframe={{ enabled: true, syncHostStyles: false, waitForStyles: true }}
         viewports={[
           { width: 390, height: "auto", label: ar ? "الهاتف" : "Phone", icon: "Smartphone" },
@@ -389,7 +391,7 @@ export default function PuckStudio({
                   </button>
                 ))}
               </div>
-              <a className="button" href={(ar ? "/ar/" : "/") + (page.slug === "home" ? "" : page.slug)} target="_blank" rel="noreferrer">
+              <a className="button" href={(lang === "ar" ? "/ar/" : "/") + (page.slug === "home" ? "" : page.slug)} target="_blank" rel="noreferrer">
                 <ExternalLink /> {tx("View")}
               </a>
               <button type="button" onClick={classic}>

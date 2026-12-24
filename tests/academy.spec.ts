@@ -443,7 +443,9 @@ test("Admin navigation, placement follow-up, scoped course edits and logout", as
   const result = await (await page.request.get("/api/academy")).json();
   const course = result.rows.find((x: any) => x.title === "Reading practice");
   expect(course.kind).toBe("course");
-  await page.getByTitle("Sign out").click();
+  // Sign out from the account menu at the top.
+  await page.getByTitle("Account").click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect((await page.request.get("/api/academy")).status()).toBe(401);
   await sign(page, "teacher");
@@ -2594,9 +2596,9 @@ test("Profile: details, completion, payment settings and password change", async
   // This device stays signed in; the new password works, the old one does not.
   expect((await t.request.get("/api/academy")).status()).toBe(200);
   // Sign out, and let its own redirect finish before opening the login page.
+  await t.getByTitle("Account").click().catch(() => {});
   await t
-    .getByTitle("Sign out")
-    .first()
+    .getByRole("menuitem", { name: "Sign out" })
     .click()
     .catch(() => {});
   await t.waitForURL((u) => !u.pathname.startsWith("/lms"), { timeout: 10000 }).catch(() => {});
@@ -4329,6 +4331,13 @@ test("Integrations: keys sealed and never shown, analytics on the website, payme
   await page.goto("/lms/admin");
   await openFromMenu(page, "Platform Settings", "Integrations");
   await expect(page.locator(".integrations input[type=password]").nth(3)).toHaveAttribute("placeholder", /6vW|T6vW/);
+  // Payment keys: XPay's secret key is checked, PayPal's mode too.
+  await act(page, { action: "saveIntegrations", public: {}, secrets: { XPAY_SECRET_KEY: "pk_live_wrong_key_123" } }, 400);
+  await act(page, { action: "saveIntegrations", public: { PAYPAL_ENV: "production" }, secrets: {} }, 400);
+  await act(page, { action: "saveIntegrations", public: { PAYPAL_ENV: "sandbox" }, secrets: { XPAY_SECRET_KEY: "sk_test_ABCDEFGH12345678" } });
+  const raw2 = await (await page.request.get("/api/academy")).text();
+  expect(raw2).not.toContain("sk_test_ABCDEFGH12345678");
+  await act(page, { action: "saveIntegrations", public: {}, secrets: { XPAY_SECRET_KEY: null } });
   // Removed: back to nothing, and no analytics.
   await act(page, { action: "saveIntegrations", public: {}, secrets: { OPENAI_API_KEY: null } });
   const after = JSON.parse(await (await page.request.get("/api/academy")).text()).rows.find((r: any) => r.kind === "integrations");

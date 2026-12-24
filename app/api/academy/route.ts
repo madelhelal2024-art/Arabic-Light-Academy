@@ -226,9 +226,10 @@ export async function POST(req: NextRequest) {
           canStore: canStoreSecrets(),
           inUse: Object.fromEntries([...SECRET_NAMES, ...PUBLIC_NAMES].map((k) => [k, fromPage(k) ? "page" : env(k) ? "env" : ""])),
           payments: {
-            xpay: env("XPAY_SECRET_KEY") && env("XPAY_WEBHOOK_SECRET"),
-            paypal: env("PAYPAL_CLIENT_ID") && env("PAYPAL_CLIENT_SECRET"),
-            paypalLive: process.env.PAYPAL_ENV === "live",
+            xpay: !!secret("XPAY_SECRET_KEY") && !!secret("XPAY_WEBHOOK_SECRET"),
+            xpayLive: /^sk_live_/.test(secret("XPAY_SECRET_KEY") || ""),
+            paypal: !!secret("PAYPAL_CLIENT_ID") && !!secret("PAYPAL_CLIENT_SECRET"),
+            paypalLive: secret("PAYPAL_ENV") === "live",
           },
         },
         { headers: { "Cache-Control": "private, no-store" } },
@@ -370,6 +371,7 @@ export async function POST(req: NextRequest) {
         const key = String(v ?? "").trim();
         if (!key) continue;
         check(key.length >= 10 && key.length <= 400 && !/\s/.test(key), "Check the key: paste it without spaces", 400);
+        check(k !== "XPAY_SECRET_KEY" || /^sk_(test|live)_/.test(key), "The XPay secret key starts with sk_test_ or sk_live_", 400);
         check(canStoreSecrets(), "The server has no encryption key for saving keys", 503);
         sealed[k] = { blob: seal(key), hint: key.slice(-4) };
       }

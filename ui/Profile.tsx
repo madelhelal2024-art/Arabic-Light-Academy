@@ -130,7 +130,7 @@ export function Profile({ rows, me, busy, send, go }: Props) {
         </div>
         <div className="row">
           {admin && (
-            <button onClick={() => go("Website Studio")}>
+            <button onClick={() => go("Site settings")}>
               <Globe /> {tx("Website settings")}
             </button>
           )}

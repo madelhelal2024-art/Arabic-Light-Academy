@@ -12,7 +12,7 @@ import type { Row } from "../lib/domain";
 type Status = {
   canStore: boolean;
   inUse: Record<string, "page" | "env" | "">;
-  payments: { xpay: boolean; paypal: boolean; paypalLive: boolean };
+  payments: { xpay: boolean; xpayLive: boolean; paypal: boolean; paypalLive: boolean };
 };
 
 export default function Integrations({ rows, update }: { rows: Row[]; update: (d: any) => void }) {
@@ -215,23 +215,46 @@ export default function Integrations({ rows, update }: { rows: Row[]; update: (d
         <h3>
           <CreditCard /> {tx("Payments")}
         </h3>
-        <ul className="int-status">
-          <li>
-            <b>XPay</b>
-            <span className={"tag " + (status?.payments.xpay ? "ok" : "")}>{status?.payments.xpay ? tx("Connected") : tx("Not set")}</span>
-          </li>
-          <li>
-            <b>PayPal</b>
-            <span className={"tag " + (status?.payments.paypal ? "ok" : "")}>
-              {status?.payments.paypal ? (status.payments.paypalLive ? tx("Connected · live") : tx("Connected · sandbox")) : tx("Not set")}
-            </span>
-          </li>
-          <li>
-            <b>Stripe</b>
-            <span className="tag">{tx("Not built yet")}</span>
-          </li>
-        </ul>
-        <small>{tx("Payment keys stay in Vercel's environment settings, where they are safest; ask before changing them.")}</small>
+        <div className="grid2">
+          <div className="stack pay-box">
+            <div className="row between">
+              <b>XPay</b>
+              <span className={"tag " + (status?.payments.xpay ? "ok" : "")}>
+                {status?.payments.xpay ? (status.payments.xpayLive ? tx("Connected · live") : tx("Connected · test")) : tx("Not set")}
+              </span>
+            </div>
+            {keyField("XPAY_SECRET_KEY", "XPay secret key (sk_…)")}
+            {keyField("XPAY_WEBHOOK_SECRET", "XPay webhook secret")}
+            <small dir="ltr">{tx("Webhook address in XPay:")} {typeof location !== "undefined" ? location.origin : ""}/api/store/xpay</small>
+          </div>
+          <div className="stack pay-box">
+            <div className="row between">
+              <b>PayPal</b>
+              <span className={"tag " + (status?.payments.paypal ? "ok" : "")}>
+                {status?.payments.paypal ? (status.payments.paypalLive ? tx("Connected · live") : tx("Connected · sandbox")) : tx("Not set")}
+              </span>
+            </div>
+            {field("PAYPAL_CLIENT_ID", "PayPal client ID", "A…")}
+            {keyField("PAYPAL_CLIENT_SECRET", "PayPal secret")}
+            <label>
+              <span className="row between">
+                <span>{tx("PayPal mode")}</span>
+                {badge("PAYPAL_ENV")}
+              </span>
+              <select value={pub.PAYPAL_ENV || ""} onChange={(e) => setPub({ ...pub, PAYPAL_ENV: e.target.value })}>
+                <option value="">{tx("As in the server settings")}</option>
+                <option value="sandbox">{tx("Sandbox (test payments)")}</option>
+                <option value="live">{tx("Live (real payments)")}</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <small>{tx("Save, then try a small payment in test mode before switching to live. Stripe is not built yet.")}</small>
+        <div className="row">
+          <button type="button" className="primary" disabled={busy} onClick={() => save()}>
+            <Save /> {tx("Save integrations")}
+          </button>
+        </div>
       </section>
 
       <section className="panel stack">

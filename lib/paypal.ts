@@ -1,3 +1,4 @@
+import { secret } from "./secrets.ts";
 // PayPal Checkout (Orders API v2): the server creates a PayPal order, the
 // buyer approves it on PayPal's page, and on return the server captures the
 // payment itself. Only a completed capture of the right amount, currency and
@@ -7,17 +8,17 @@
 // for real payments, PAYPAL_ENV=live (anything else uses PayPal's sandbox).
 
 const api = () =>
-  process.env.PAYPAL_ENV === "live"
+  secret("PAYPAL_ENV") === "live"
     ? "https://api-m.paypal.com"
     : "https://api-m.sandbox.paypal.com";
 
 export function paypalReady() {
-  return !!process.env.PAYPAL_CLIENT_ID && !!process.env.PAYPAL_CLIENT_SECRET;
+  return !!secret("PAYPAL_CLIENT_ID") && !!secret("PAYPAL_CLIENT_SECRET");
 }
 
 async function token() {
   const basic = Buffer.from(
-    process.env.PAYPAL_CLIENT_ID + ":" + process.env.PAYPAL_CLIENT_SECRET,
+    secret("PAYPAL_CLIENT_ID") + ":" + secret("PAYPAL_CLIENT_SECRET"),
   ).toString("base64");
   const res = await fetch(api() + "/v1/oauth2/token", {
     method: "POST",

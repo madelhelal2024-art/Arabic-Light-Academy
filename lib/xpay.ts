@@ -2,14 +2,15 @@
 // Session, the buyer pays on XPay's page, and a signed webhook confirms the
 // payment. The redirect back is never taken as proof of payment.
 import crypto from "node:crypto";
+import { secret } from "./secrets.ts";
 
 const API = "https://api.xpay.app";
 const TOLERANCE_SECONDS = 300;
 
 export function xpayReady() {
   return (
-    /^sk_(test|live)_/.test(process.env.XPAY_SECRET_KEY || "") &&
-    !!process.env.XPAY_WEBHOOK_SECRET
+    /^sk_(test|live)_/.test(secret("XPAY_SECRET_KEY") || "") &&
+    !!secret("XPAY_WEBHOOK_SECRET")
   );
 }
 // Amounts go to XPay in minor units: 149900 is 1,499.00.
@@ -25,7 +26,7 @@ export async function createCheckout(o: {
   const res = await fetch(API + "/checkout/sessions", {
     method: "POST",
     headers: {
-      Authorization: "Bearer " + process.env.XPAY_SECRET_KEY,
+      Authorization: "Bearer " + secret("XPAY_SECRET_KEY"),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({

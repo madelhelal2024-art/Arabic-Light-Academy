@@ -2737,6 +2737,8 @@ export function operate(s: State, u: User, p: any) {
         GA_ID: id("GA_ID", /^G-[A-Z0-9]{4,14}$/, "Check the Google Analytics ID (G-…)"),
         PIXEL_ID: id("PIXEL_ID", /^\d{8,20}$/, "Check the Meta Pixel ID (digits)"),
         ADSENSE_ID: id("ADSENSE_ID", /^ca-pub-\d{10,20}$/, "Check the AdSense ID (ca-pub-…)"),
+        PAYPAL_CLIENT_ID: id("PAYPAL_CLIENT_ID", /^[A-Za-z0-9_-]{20,120}$/, "Check the PayPal client ID"),
+        PAYPAL_ENV: id("PAYPAL_ENV", /^(sandbox|live)$/, "Choose PayPal's mode"),
       },
       secrets: { ...old.secrets },
     };
@@ -3851,7 +3853,7 @@ export function siteSettings(s: State): SiteSettings | undefined {
   return s.rows.find((r) => r.kind === "sitesettings" && r.status === "Published")?.settings;
 }
 
-export const SECRET_KEYS = ["RESEND_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"];
+export const SECRET_KEYS = ["RESEND_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "XPAY_SECRET_KEY", "XPAY_WEBHOOK_SECRET", "PAYPAL_CLIENT_SECRET"];
 
 // The Integrations record as the browser sees it: whether each key is set and
 // its last four characters, never the sealed key itself.
