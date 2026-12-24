@@ -13,7 +13,7 @@ import {
   X,
   Trash2,
 } from "lucide-react";
-import { tx } from "./i18n";
+import { activeLocale, tx } from "./i18n";
 import { api } from "./api";
 import { currencies, defaultShelves, type Row } from "../lib/domain";
 import { ageGroups, couponUses, priceOf } from "../lib/store";
@@ -1387,7 +1387,7 @@ function BookPreview({ book, rows, close }: { book: Row; rows: Row[]; close: () 
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   return (
     <div className="shade" onClick={close}>
-      <section className="dialog book-preview" role="dialog" aria-label={book.title} onClick={(e) => e.stopPropagation()}>
+      <section className={"dialog book-preview" + (book.format === "series" || lessons.length ? " wide" : "")} role="dialog" aria-label={book.title} onClick={(e) => e.stopPropagation()}>
         <header className="row between">
           <h2 dir="auto">{book.title}</h2>
           <button type="button" onClick={close} aria-label={tx("Close")}>
@@ -1399,15 +1399,7 @@ function BookPreview({ book, rows, close }: { book: Row; rows: Row[]; close: () 
         ) : book.file && book.format === "html" ? (
           <HtmlLesson file={book.file} />
         ) : book.format === "series" || lessons.length ? (
-          <div className="stack">
-            <p>{tx("A series: open any lesson as learners read it.")}</p>
-            {lessons.map((l) => (
-              <a key={l.id} className="button" href={"/library/read/" + l.id} target="_blank" rel="noreferrer" dir="auto">
-                {l.title}
-              </a>
-            ))}
-            {!lessons.length && <p className="empty">{tx("No lessons in this book yet.")}</p>}
-          </div>
+          <SeriesPreview book={book} lessons={lessons} />
         ) : book.url ? (
           <a className="button primary" href={book.url} target="_blank" rel="noreferrer">
             {tx("Open the book's link")}
@@ -1424,6 +1416,78 @@ function BookPreview({ book, rows, close }: { book: Row; rows: Row[]; close: () 
           <p className="empty">{tx("This book has no file yet. Edit it to add one.")}</p>
         )}
       </section>
+    </div>
+  );
+}
+
+// A series opened for the administration: its lessons by book on one side,
+// numbered, with their state; the chosen lesson shown beside them exactly as
+// learners read it.
+function SeriesPreview({ book, lessons }: { book: Row; lessons: Row[] }) {
+  const [open, setOpen] = useState(lessons.find((l) => l.status !== "Coming soon")?.id || "");
+  const shelves = (book.shelves || []).length ? book.shelves! : [{ en: "Lessons", ar: "الدروس" }];
+  const ar = activeLocale().startsWith("ar");
+  const read = (id: string) => (ar ? "/ar" : "") + "/library/read/" + id;
+  const current = lessons.find((l) => l.id === open);
+  if (!lessons.length) return <p className="empty">{tx("No lessons in this book yet.")}</p>;
+  return (
+    <div className="series-preview">
+      <nav className="series-list" aria-label={tx("Lessons")}>
+        {shelves.map((sh, n) => {
+          const list = lessons.filter((l) => (l.unitIndex ?? 0) === n);
+          if (!list.length) return null;
+          return (
+            <div key={n} className="series-shelf">
+              <h3>
+                {ar ? sh.ar : sh.en} <small>{list.length}</small>
+              </h3>
+              <ol>
+                {list.map((l, i) => {
+                  const soon = l.status === "Coming soon";
+                  return (
+                    <li key={l.id}>
+                      <button
+                        type="button"
+                        className={(l.id === open ? "on " : "") + (soon ? "soon" : "")}
+                        disabled={soon}
+                        aria-current={l.id === open ? "true" : undefined}
+                        onClick={() => setOpen(l.id)}
+                      >
+                        {l.cover ? <img src={"/api/files/" + l.cover} alt="" /> : <b className="num">{String(i + 1).padStart(2, "0")}</b>}
+                        <span>
+                          <strong dir="auto">{(ar && l.titleAr) || l.title}</strong>
+                          <small dir="auto">
+                            {tx("Lesson")} {i + 1}
+                            {l.body ? " · " + l.body : ""}
+                          </small>
+                        </span>
+                        <em className={"tag " + (soon ? "" : l.status === "Draft" ? "Draft" : l.preview ? "ok" : "Published")}>
+                          {tx(soon ? "Coming soon" : l.status === "Draft" ? "Draft" : l.preview ? "Free" : "Published")}
+                        </em>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          );
+        })}
+      </nav>
+      <div className="series-view">
+        {current ? (
+          <>
+            <div className="row between">
+              <b dir="auto">{(ar && current.titleAr) || current.title}</b>
+              <a className="button" href={read(current.id)} target="_blank" rel="noreferrer">
+                {tx("Open in a new tab")}
+              </a>
+            </div>
+            <iframe key={current.id + ar} title={current.title} src={read(current.id)} />
+          </>
+        ) : (
+          <p className="empty">{tx("Choose a lesson to read it here.")}</p>
+        )}
+      </div>
     </div>
   );
 }

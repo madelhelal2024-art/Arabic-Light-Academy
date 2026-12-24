@@ -192,8 +192,9 @@ test("Role isolation, schedule, assignments, payments and private books", async 
       },
     },
   });
-  const id = (await file.json()).fileId;
-  expect(id).toBeTruthy();
+  const fileBody = await file.json();
+  const id = fileBody.fileId;
+  expect(id, JSON.stringify(fileBody)).toBeTruthy();
   const book = await create(page, "book", {
     title: "PDF",
     file: id,
@@ -289,37 +290,39 @@ test("Mobile page creation, SEO, Arabic and draft conflict", async ({
   await page.locator("[name=title]").fill("Learning letters");
   await page.locator("[name=slug]").fill("learn-letters");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  // The article editor: each language has its own title, summary and text.
+  // The article editor: Arabic first, English in its own panel.
   const editor = page.locator(".post-editor");
-  const write = async (heading: string, para: string) => {
-    const area = editor.locator(".rich-area");
+  const write = async (heading: string, para: string, at = 0) => {
+    const area = editor.locator(".rich-area").nth(at);
     await area.click();
     await page.keyboard.type(heading);
-    await editor.getByLabel("Paragraph format").selectOption("h2");
+    await editor.getByLabel("Paragraph format").nth(at).selectOption("h2");
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
-    await editor.getByLabel("Paragraph format").selectOption("p");
+    await editor.getByLabel("Paragraph format").nth(at).selectOption("p");
     await page.keyboard.type(para + " ");
     await page.keyboard.press("Control+b");
     await page.keyboard.type("bold");
     await page.keyboard.press("Control+b");
   };
-  await editor.getByRole("tab", { name: /English/ }).click();
-  await editor.getByLabel(/Article title/).fill("Learning letters");
-  await editor.getByLabel(/Summary for search/).fill("Lesson on letters");
-  await write("Letters step by step", "Start with the sounds.");
-  await editor.getByLabel("Author", { exact: true }).fill("Academy editor");
-  await editor.getByLabel(/Category/).fill("Arabic practice");
-  await editor.getByRole("tab", { name: /العربية/ }).click();
-  await editor.getByLabel(/Article title/).fill("تعلّم الحروف");
+  await editor.getByPlaceholder("Write the article title…").fill("تعلّم الحروف");
   await write("تعلّم الحروف", "ابدأ بالأصوات.");
+  await editor.getByRole("button", { name: /English content/ }).click();
+  await editor.getByLabel("English title").fill("Learning letters");
+  await editor.getByLabel("English excerpt").fill("Lesson on letters");
+  await write("Letters step by step", "Start with the sounds.", 1);
+  await editor.getByLabel("Author", { exact: true }).fill("Academy editor");
+  await editor.getByLabel("Category in English").fill("Arabic practice");
+  await editor.getByLabel("Tags").fill("letters");
+  await editor.getByLabel("Tags").press("Enter");
   await editor.getByRole("button", { name: "Preview" }).click();
   await expect(
     page.getByRole("dialog").frameLocator("iframe").locator("main h2").first(),
   ).toContainText("تعلّم الحروف");
   await page.getByRole("dialog").getByTitle("Close").click();
   await page.screenshot({ path: "test-results/phone-editor.png" });
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await editor.getByRole("combobox", { name: "Status", exact: true }).selectOption("Published");
+  await editor.getByRole("button", { name: "Save the article" }).click();
   await expect(page.getByRole("status")).toHaveText("Published to preview");
   const post = (
     await (await page.request.get("/api/academy")).json()
@@ -339,6 +342,7 @@ test("Mobile page creation, SEO, Arabic and draft conflict", async ({
   );
   await page.goto("/ar/learn-letters");
   await expect(page.locator("main h2").first()).toContainText("تعلّم الحروف");
+  await expect(page.locator(".article-tags")).toContainText("#letters");
   await expect(
     page.locator(
       'main .added.rich :is(strong, b, [style*="bold"], [style*="700"])',
@@ -1253,7 +1257,8 @@ test("Administrators draft a blog article with the assistant and publish it", as
   await writer
     .getByRole("button", { name: "Open in the editor as a draft" })
     .click();
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.locator(".post-editor").getByRole("combobox", { name: "Status", exact: true }).selectOption("Published");
+  await page.getByRole("button", { name: "Save the article" }).click();
   await expect
     .poll(async () => (await page.request.get("/ar/sample-article")).status())
     .toBe(200);
@@ -4081,4 +4086,99 @@ test("Live teaching: courses by teacher, meeting links, a class's page and atten
   await page.goto("/lms/admin#Attendance");
   await expect(page.getByText("Attendance by course")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("Blog articles: in review, scheduled until their time, archived", async ({ page }) => {
+  await sign(page, "admin");
+  const rows = async () => (await (await page.request.get("/api/academy")).json()).rows;
+  const page0 = {
+    slug: "scheduled-article", post: true, title: "Scheduled article", arTitle: "مقال مجدول",
+    description: "", arDescription: "", canonical: "", share: "", noindex: false, nofollow: false, sitemap: true,
+    blocks: [{ key: "body", type: "rich", en: ["", "<p>Text</p>"], ar: ["", "<p>نص</p>"], images: [], alts: [], links: [], style: {} }],
+    menu: [], rates: [12, 11, 10], tags: ["tajweed"], featured: true, pinned: true,
+  };
+  await act(page, { action: "draft", page: { ...page0, review: true }, base: "" });
+  let row = (await rows()).find((r: any) => r.slug === "scheduled-article");
+  expect(row.status).toBe("In review");
+  // Scheduled for tomorrow: not on the site, nor in the blog list, yet.
+  const tomorrow = new Date(Date.now() + 864e5).toISOString();
+  await act(page, { action: "publication", page: { ...page0, publishAt: tomorrow }, base: row.id });
+  expect((await page.request.get("/scheduled-article")).status()).toBe(404);
+  expect(await (await page.request.get("/blog")).text()).not.toContain("Scheduled article");
+  // Its time has come: it shows, pinned and featured.
+  row = (await rows()).find((r: any) => r.slug === "scheduled-article" && r.kind === "publication");
+  await act(page, { action: "publication", page: { ...page0, publishAt: new Date(Date.now() - 6e4).toISOString() }, base: row.id });
+  expect((await page.request.get("/scheduled-article")).status()).toBe(200);
+  const blog = await (await page.request.get("/blog")).text();
+  expect(blog).toContain("Scheduled article");
+  expect(blog).toContain("blog-card featured");
+  // A video must be YouTube or Vimeo.
+  row = (await rows()).find((r: any) => r.slug === "scheduled-article" && r.kind === "publication");
+  await act(page, { action: "draft", page: { ...page0, video: "https://example.com/x.mp4" }, base: row.id }, 400);
+  // Archived: off the site, kept in the studio.
+  await act(page, { action: "remove", page: page0, base: row.id });
+  expect((await page.request.get("/scheduled-article")).status()).toBe(404);
+  expect((await rows()).some((r: any) => r.slug === "scheduled-article" && r.kind === "removed")).toBe(true);
+});
+
+test("Website identity: one set of colours and fonts for every page", async ({ page }) => {
+  await sign(page, "admin");
+  const brand = { primary: "#1f6f78", secondary: "#2a9d8f", text: "#263238", soft: "#e8f4f3", dark: "#1d3b40", arFont: "Tahoma", enFont: "Georgia", radius: "round" };
+  await act(page, { action: "saveBrand", brand: { ...brand, primary: "teal" } }, 400);
+  await act(page, { action: "saveBrand", brand });
+  for (const path of ["/", "/ar/about", "/blog"]) {
+    const html = await (await page.request.get(path)).text();
+    expect(html).toContain('<style id="brand">html:not([data-theme=dark]){--accent:#1f6f78');
+  }
+  expect(await (await page.request.get("/ar")).text()).toContain('font-family:"Tahoma"');
+  // The dashboard page shows the saved identity.
+  await page.goto("/lms/admin#Design%20%26%20appearance");
+  await page.reload();
+  await expect(page.getByLabel("Main colour (HEX)")).toHaveValue("#1f6f78");
+  await expect(page.locator(".brand-preview iframe")).toBeVisible();
+  // Back to the approved identity: nothing is added to the pages.
+  await act(page, { action: "saveBrand", brand, reset: true });
+  expect(await (await page.request.get("/")).text()).not.toContain('id="brand"');
+});
+
+test("Teacher file: side card, tabs, hourly pay only", async ({ page }) => {
+  await sign(page, "admin");
+  const data = await (await page.request.get("/api/academy")).json();
+  const t = data.users.find((u: any) => u.email === "teacher@academy.test");
+  await page.goto("/lms/admin#person/" + t.id);
+  const file = page.locator(".tfile");
+  await expect(file.locator(".tcard-head h2")).toBeVisible();
+  await expect(file.getByRole("tab")).toHaveCount(4);
+  await file.getByRole("tab", { name: "Hours and pay" }).click();
+  await file.getByLabel(/Hourly rate/).fill("150");
+  await file.getByLabel(/Hourly rate/).press("Enter");
+  await expect(file.locator(".trate b")).toContainText("150 EGP");
+  await expect(file).not.toContainText(/commission/i);
+  await file.getByRole("tab", { name: "Courses" }).click();
+  await expect(file.locator("table, .empty").first()).toBeVisible();
+  await file.getByRole("tab", { name: "Account checks" }).click();
+  await expect(file.locator(".tchecks li")).toHaveCount(6);
+});
+
+test("Library admin: a series opens with its lessons beside the reader", async ({ page }) => {
+  await sign(page, "admin");
+  await act(page, { action: "saveBook", title: "Preview series", bookSeries: "Qur'anic Arabic", part: "Juz 'Amma", series: true, amount: "30", status: "Published" });
+  let info = await (await page.request.get("/api/academy")).json();
+  const v = info.rows.find((r: any) => r.kind === "book" && r.title === "Preview series");
+  const up = await page.request.post("/api/academy", {
+    headers: { Origin: base, "X-Academy": "1" },
+    multipart: { file: { name: "l.html", mimeType: "text/html", buffer: Buffer.from("<!doctype html><title>L</title><h1>Lesson body</h1>") } },
+  });
+  const file = (await up.json()).fileId;
+  await act(page, { action: "saveReadLesson", book: v.id, shelf: 0, title: "Surah An-Nas", body: "Words", position: 1, status: "Published", file });
+  await act(page, { action: "saveReadLesson", book: v.id, shelf: 1, title: "Surah An-Nas", body: "Exercises", position: 1, status: "Published", file });
+  await page.goto("/lms/admin#Books");
+  await page.reload();
+  await page.locator("tr, article").filter({ hasText: "Preview series" }).first().getByRole("button", { name: "View", exact: true }).click();
+  const dialog = page.locator(".book-preview");
+  await expect(dialog.locator(".series-shelf")).toHaveCount(2);
+  await expect(dialog.locator(".series-shelf button").first()).toContainText("Lesson 1");
+  await expect(dialog.locator(".series-view iframe")).toBeVisible();
+  await dialog.locator(".series-shelf button").nth(1).click();
+  await expect(dialog.locator(".series-shelf button").nth(1)).toHaveAttribute("aria-current", "true");
 });

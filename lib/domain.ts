@@ -32,6 +32,8 @@ export type Row = {
   ref?: string;
   // The website's announcement bar: its messages and colour.
   bar?: { items: { en: string; ar: string; href: string }[]; tone: string; speed: number };
+  // The website's one identity: colours, fonts and corners.
+  brand?: Brand;
   // A catalogue entry's number of lessons.
   lessonCount?: number;
   // A quiz built from a question bank keeps the bank it came from.
@@ -2706,6 +2708,34 @@ export function operate(s: State, u: User, p: any) {
     placeAt(learner.id, ref, Math.trunc(Number(p.page)));
     return;
   }
+  if (p.action === "saveBrand") {
+    // The website's identity, applied to every page at once.
+    check(admin);
+    const hex = (v: unknown, name: string) => {
+      const x = String(v || "").trim().toLowerCase();
+      check(/^#[0-9a-f]{6}$/.test(x), "Choose a colour for " + name, 400);
+      return x;
+    };
+    const b = p.brand || {};
+    const brand: Brand = {
+      primary: hex(b.primary, "the main colour"),
+      secondary: hex(b.secondary, "the second colour"),
+      text: hex(b.text, "the text"),
+      soft: hex(b.soft, "the soft background"),
+      dark: hex(b.dark, "the footer"),
+      arFont: choice(b.arFont || "Arial", BRAND_FONTS),
+      enFont: choice(b.enFont || "Arial", BRAND_FONTS),
+      radius: choice(b.radius || "soft", ["sharp", "soft", "round"]),
+    };
+    const row = s.rows.find((r) => r.kind === "sitebrand");
+    if (p.reset) {
+      if (row) patch(row, { status: "Draft" });
+      return;
+    }
+    if (row) patch(row, { status: "Published", brand });
+    else add("sitebrand", "Website identity", "Published", { brand });
+    return;
+  }
   if (p.action === "saveSitebar") {
     // The scrolling announcement bar under the website's header.
     check(admin);
@@ -3688,3 +3718,28 @@ function conflicts(s: State, event: Row, except?: string) {
   ))
     studentConflict(s, event, r.student!);
 }
+
+// The website's identity. Fonts are ones every device already has, so pages
+// load nothing extra.
+export type Brand = {
+  primary: string;
+  secondary: string;
+  text: string;
+  soft: string;
+  dark: string;
+  arFont: string;
+  enFont: string;
+  radius: string;
+};
+export const BRAND_FONTS = ["Arial", "Tahoma", "Segoe UI", "Verdana", "Trebuchet MS", "Georgia", "Times New Roman"];
+// The approved identity (the design's own colours).
+export const BRAND_DEFAULT: Brand = {
+  primary: "#a84d20",
+  secondary: "#b86231",
+  text: "#303245",
+  soft: "#f9eee7",
+  dark: "#373846",
+  arFont: "Arial",
+  enFont: "Arial",
+  radius: "soft",
+};

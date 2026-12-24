@@ -2,6 +2,7 @@ import model from "./v18.json";
 import dictionary from "./ar.json";
 import { formatArticle } from "./rich.ts";
 import { THEME_BOOT } from "./theme.ts";
+import { embedUrl } from "./embed.ts";
 import {
   check,
   safeUrl,
@@ -11,6 +12,8 @@ import {
   richText as richCleaner,
   type State,
   type User,
+  BRAND_FONTS,
+  type Brand,
 } from "./domain";
 export type Locale = "en" | "ar";
 export type Style = {
@@ -68,6 +71,21 @@ export type Page = {
   noindex: boolean;
   nofollow: boolean;
   sitemap: boolean;
+  // Blog articles: tags, featured and pinned, comments allowed, a video at
+  // the top, the picture's description, search title and focus keyword,
+  // waiting for review, and the time a scheduled article goes live.
+  tags?: string[];
+  featured?: boolean;
+  pinned?: boolean;
+  comments?: boolean;
+  video?: string;
+  shareAlt?: string;
+  arShareAlt?: string;
+  metaTitle?: string;
+  arMetaTitle?: string;
+  keyword?: string;
+  review?: boolean;
+  publishAt?: string;
   blocks: Block[];
   menu: MenuItem[];
   rates: number[];
@@ -355,9 +373,15 @@ export function initialPage(slug: string, post = false): Page {
     rates: [12, 11, 10],
   };
 }
+// A published page that readers may see: a scheduled article only from its
+// time on.
+export function live(p?: Page, now = Date.now()) {
+  return !!p && (!p.publishAt || Date.parse(p.publishAt) <= now);
+}
 export function published(s: State, slug: string): Page | undefined {
+  const pub = s.rows.find((r) => r.kind === "publication" && r.slug === slug)?.page;
   return (
-    s.rows.find((r) => r.kind === "publication" && r.slug === slug)?.page ||
+    (live(pub) ? pub : undefined) ||
     (Object.hasOwn(builtins, slug) ? initialPage(slug) : undefined)
   );
 }
@@ -402,7 +426,7 @@ export function validatePage(p: Page) {
   slugify(p.slug);
   str(p.title, 120, true);
   str(p.arTitle, 120);
-  str(p.description, 400);
+  str(p.description, 500);
   str(p.byline, 90);
   str(p.category, 60);
   str(p.arCategory, 60);
@@ -412,7 +436,23 @@ export function validatePage(p: Page) {
     "Choose a new post path",
     400,
   );
-  str(p.arDescription, 400);
+  str(p.arDescription, 500);
+  // Article settings.
+  check(
+    p.tags == null ||
+      (Array.isArray(p.tags) && p.tags.length <= 15 && p.tags.every((t) => typeof t === "string" && t.trim().length > 0 && t.length <= 40)),
+    "Use up to 15 tags",
+    400,
+  );
+  for (const k of ["featured", "pinned", "comments", "review"] as const)
+    check(p[k] == null || typeof p[k] === "boolean", "Invalid setting", 400);
+  if (p.video) check(!!embedUrl(p.video), "Use a YouTube or Vimeo link for the video", 400);
+  str(p.shareAlt, 200);
+  str(p.arShareAlt, 200);
+  str(p.metaTitle, 70);
+  str(p.arMetaTitle, 70);
+  str(p.keyword, 60);
+  if (p.publishAt) check(Number.isFinite(Date.parse(p.publishAt)), "Check the publishing time", 400);
   if (p.canonical) {
     safeUrl(p.canonical, false);
     check(!/[?#]/.test(p.canonical), "Invalid canonical URL", 400);
@@ -573,7 +613,7 @@ export function savePage(s: State, u: User, p: any) {
   let row = record(
     kind,
     page.title,
-    kind === "draft" ? "Draft" : "Published",
+    kind === "draft" ? (page.review ? "In review" : "Draft") : "Published",
     u.id,
     { page, slug },
   );
@@ -844,8 +884,10 @@ export function render(
       (page.title === base.title || /^Library · /.test(page.title)) &&
       (!rtl || !page.arTitle || page.arTitle === base.arTitle || /^المكتبة · /.test(page.arTitle)),
     brand = rtl ? "أكاديمية نور العربية" : "Arabic Light Academy",
-    docTitle =
-      named && searchTitles[page.slug]
+    seoTitle = esc((rtl ? page.arMetaTitle : page.metaTitle) || ""),
+    docTitle = seoTitle
+      ? seoTitle
+      : named && searchTitles[page.slug]
         ? esc(searchTitles[page.slug][rtl ? 1 : 0])
         : title === "Arabic Light Academy" || title === brand
           ? title
@@ -877,6 +919,12 @@ export function render(
         },
         datePublished: dates?.published,
         dateModified: dates?.updated,
+        keywords: page.tags?.length ? page.tags.join(", ") : undefined,
+        publisher: {
+          "@type": "Organization",
+          name: "Arabic Light Academy",
+          url: "https://www.arabiclightacademy.org",
+        },
       }).replace(/</g, "\\u003c")
     : "";
   const intro = page.post
@@ -909,8 +957,21 @@ export function render(
         ? '<img class="article-cover" src="' +
           image(picture) +
           '" alt="' +
-          title +
+          (esc((rtl && page.arShareAlt) || page.shareAlt || "") || title) +
           '"/>'
+        : "") +
+      // The featured video, under the picture.
+      (page.video && embedUrl(page.video)
+        ? '<div class="article-video"><iframe src="' +
+          esc(embedUrl(page.video)!) +
+          '" title="' +
+          title +
+          '" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>'
+        : "") +
+      (page.tags?.length
+        ? '<p class="article-tags">' +
+          page.tags.map((t) => "<span>#" + esc(t) + "</span>").join(" ") +
+          "</p>"
         : "") +
       "</div>"
     : "";
@@ -1000,5 +1061,32 @@ export function announcementBar(s: State, lang: Locale) {
     '</div></div></div><button type="button" class="tk-close" aria-label="' +
     (lang === "ar" ? "إغلاق الإعلانات" : "Close announcements") +
     '">×</button></div>'
+  );
+}
+
+// The identity's style for every page, after the design's own sheets. Nothing
+// is added while the approved identity is in use.
+export function brandStyle(s: State, lang: Locale) {
+  const row = s.rows.find((r) => r.kind === "sitebrand" && r.status === "Published");
+  return row?.brand ? brandCss(row.brand, lang) : "";
+}
+export function brandCss(b: Brand, lang: Locale) {
+  const hex = (v: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v : "#000000");
+  const font = (v: string) => (BRAND_FONTS.includes(v) ? '"' + v + '"' : "Arial");
+  const r = ({ sharp: "6px", soft: "20px", round: "28px" } as Record<string, string>)[b.radius] || "20px";
+  const btn = ({ sharp: "4px", soft: "9px", round: "999px" } as Record<string, string>)[b.radius] || "9px";
+  // Light pages only: the dark theme keeps its own readable colours.
+  const L = "html:not([data-theme=dark]) ";
+  return (
+    '<style id="brand">html:not([data-theme=dark]){--accent:' + hex(b.primary) + ";--copper:" + hex(b.secondary) +
+    ";--ink:" + hex(b.text) + ";--cream:" + hex(b.soft) + ";--r:" + r + "}" +
+    L + "body{font-family:" + font(lang === "ar" ? b.arFont : b.enFont) + ",Arial,sans-serif}" +
+    L + "footer," + L + ".top," + L + ".banner{background:" + hex(b.dark) + "!important}" +
+    L + "footer h3{color:color-mix(in srgb," + hex(b.secondary) + " 45%,#fff)}" +
+    L + ".btn{border-radius:" + btn + "}" +
+    L + ".btn:not(.secondary){background:linear-gradient(180deg,var(--copper),var(--accent));box-shadow:0 2px 6px color-mix(in srgb,var(--accent) 12%,transparent)}" +
+    L + ".btn:not(.secondary):hover{background:color-mix(in srgb,var(--accent) 82%,#000)}" +
+    L + ".btn.secondary{color:var(--accent);border-color:var(--copper);background:#fff}" +
+    L + ".links a[aria-current=page]{background:color-mix(in srgb,var(--copper) 22%,#fff)}</style>"
   );
 }

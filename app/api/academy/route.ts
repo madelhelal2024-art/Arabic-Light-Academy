@@ -302,17 +302,22 @@ export async function POST(req: NextRequest) {
       imported = { id, size: bytes.length, name };
     }
     const mails: (() => Promise<unknown>)[] = [];
+    // An upload's form is read once, and its file stored once, so a save that
+    // meets someone else's change can be tried again without the file.
+    const upload = fileMode ? await req.formData() : null;
+    let storedId = "";
     // Every save checks one global revision, so two people saving at the same
     // moment make the later save fail. Changes that are safe to repeat are
     // applied again to fresh data, up to eight times, before the error is
-    // shown. Uploads and new accounts have outside effects and are not repeated.
+    // shown. New accounts have outside effects and are not repeated; an
+    // upload is repeated with the file it already stored.
     for (let attempt = 1; ; attempt++) {
       await personal(snapshot, u);
       try {
         if (fileMode) {
           check(u.role !== "student");
           ensureAllowed(s, u, "resource");
-          const form = await req.formData();
+          const form = upload!;
           let f = form.get("file");
           const level = form.get("level");
           check(
@@ -382,7 +387,11 @@ export async function POST(req: NextRequest) {
                 ? str(level, 90)
                 : undefined,
           });
-          await storeFile(r.id, bytes, allowed);
+          if (storedId) r = { ...r, id: storedId };
+          else {
+            await storeFile(r.id, bytes, allowed);
+            storedId = r.id;
+          }
           fileId = r.id;
           s.rows.unshift(r);
         } else if (imported) {
@@ -563,7 +572,7 @@ export async function POST(req: NextRequest) {
           e instanceof Failure &&
           e.status === 409 &&
           e.message.startsWith("Concurrent change");
-        if (!conflict || attempt === 8 || fileMode || p.action === "account" || p.action === "bigUpload")
+        if (!conflict || attempt === 8 || p.action === "account" || p.action === "bigUpload")
           throw e;
         mails.length = 0;
         // A random, growing pause, so retries do not collide again.

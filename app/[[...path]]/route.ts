@@ -2,10 +2,12 @@ import {
   builtins,
   render,
   published,
+  live,
   pageLangs,
   esc,
   programsMenu,
   announcementBar,
+  brandStyle,
 } from "../../lib/site";
 import { load, identify, stopwatch } from "../../lib/server";
 import { xpayReady } from "../../lib/xpay";
@@ -112,7 +114,7 @@ export async function GET(
       .map(([n, p]) => line("/" + n, p!.title, p!.description || p!.blocks[0]?.en.find((x) => x.length > 45) || ""));
     const courses = courseList(state).map((c) => line("/courses/" + c.id, c.title, c.summary || ""));
     const posts = state.rows
-      .filter((r) => r.kind === "publication" && r.page?.post && r.status === "Published" && !r.page.noindex)
+      .filter((r) => r.kind === "publication" && r.page?.post && r.status === "Published" && live(r.page) && !r.page.noindex)
       .slice(0, 30)
       .map((r) => line("/" + r.slug, r.page.title || r.page.arTitle, r.page.description || ""));
     return new Response(
@@ -302,12 +304,16 @@ export async function GET(
       }
     : undefined;
   if (slug === "blog") {
-    const posts = state.rows.filter(
-      (r) =>
-        r.kind === "publication" &&
-        r.page.post &&
-        pageLangs(r.page).includes(lang),
-    );
+    // Scheduled articles wait for their time; pinned ones come first.
+    const posts = state.rows
+      .filter(
+        (r) =>
+          r.kind === "publication" &&
+          r.page.post &&
+          live(r.page) &&
+          pageLangs(r.page).includes(lang),
+      )
+      .sort((a, b) => Number(!!b.page.pinned) - Number(!!a.page.pinned));
     const category = (p: typeof page) =>
       ar ? p?.arCategory || p?.category : p?.category;
     const labels = Array.from(
@@ -331,7 +337,9 @@ export async function GET(
             const author = p.byline || "Arabic Light Academy";
             const heading = (ar && p.arTitle) || p.title;
             return (
-              '<article class="card blog-card" data-category="' +
+              '<article class="card blog-card' +
+              (p.featured ? " featured" : "") +
+              '" data-category="' +
               esc(category(p)) +
               '"><a href="' +
               base +
@@ -344,6 +352,7 @@ export async function GET(
                   '"/>'
                 : "") +
               "<small>" +
+              (p.featured ? '<b class="badge">' + (ar ? "مقال مميز" : "Featured") + "</b> " : "") +
               esc(category(p)) +
               "</small><h2>" +
               esc(heading) +
@@ -478,7 +487,7 @@ export async function GET(
       // The announcement bar sits right under the header.
       .replace("</header>", () => "</header>" + announcementBar(state, lang))
       // Canonical, hreflang, sharing cards, icons and the JSON-LD graph.
-      .replace("</head>", (_m: string, _at: number, whole: string) => seo(page!, whole) + "</head>")
+      .replace("</head>", (_m: string, _at: number, whole: string) => seo(page!, whole) + brandStyle(state, lang) + "</head>")
       .replace(
         "</body>",
         ["bookstore", "courses", "signup"].includes(slug)

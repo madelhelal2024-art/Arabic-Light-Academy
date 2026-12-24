@@ -156,18 +156,29 @@ export default function Builder({ rows, update, posts }: Props) {
     edit({ ...p, blocks });
     select(j);
   }
-  async function save(action: string) {
-    if (!p || busy) return;
+  // An article editor may pass the page with its status settings applied.
+  async function save(action: string, next?: Page) {
+    const page = next || p;
+    if (!page || busy) return;
     try {
       working(true);
       msg("");
-      validatePage(p);
-      const data = await api({ action, page: p, base });
+      validatePage(page);
+      const data = await api({ action, page, base });
+      if (next) set(next);
       update(data);
-      version(data.rows.find((r: Row) => r.slug === p.slug)?.id || "");
+      version(data.rows.find((r: Row) => r.slug === page.slug)?.id || "");
       dirty(false);
       msg(
-        tx(action === "publication" ? "Published to preview" : "Draft saved"),
+        tx(
+          action === "publication"
+            ? page.publishAt && Date.parse(page.publishAt) > Date.now()
+              ? "Scheduled"
+              : "Published to preview"
+            : page.review
+              ? "Sent for review"
+              : "Draft saved",
+        ),
       );
       if (action === "remove") {
         set(null);
@@ -367,6 +378,15 @@ export default function Builder({ rows, update, posts }: Props) {
         published={docs.some(
           (x) => x.slug === p.slug && x.kind === "publication",
         )}
+        status={(() => {
+          const row = latest(p.slug);
+          if (!row) return "Draft";
+          if (row.kind === "publication")
+            return row.page?.publishAt && Date.parse(row.page.publishAt) > Date.now() ? "Scheduled" : "Published";
+          if (row.kind === "removed") return "Archived";
+          return row.page?.review ? "In review" : "Draft";
+        })()}
+        categories={[...new Set(docs.filter((x) => x.page?.post).flatMap((x) => [x.page.arCategory, x.page.category]).filter(Boolean) as string[])]}
         edit={edit}
         save={save}
         back={back}

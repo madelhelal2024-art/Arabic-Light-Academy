@@ -59,6 +59,20 @@ export default function PersonFile({
   const lastSeen = !visits[0] ? tx("Never") : visits[0] === today ? tx("Today") : day(visits[0]);
   const phone = (profile?.phone || "").replace(/[^\d+]/g, "");
   const role = person.role;
+  if (role === "teacher")
+    return (
+      <TeacherLayout
+        person={person}
+        rows={rows}
+        busy={busy}
+        send={send}
+        show={show}
+        message={message}
+        phone={phone}
+        lastSeen={lastSeen}
+        recent={recent}
+      />
+    );
   return (
     <div className="stack person-file">
       <section className="panel person-head">
@@ -119,10 +133,9 @@ export default function PersonFile({
       {role === "parent" && (
         <ParentFile person={person} users={users} rows={rows} recent={recent} lastSeen={lastSeen} visits={visits} />
       )}
-      {role === "teacher" && <TeacherFile person={person} rows={rows} busy={busy} send={send} />}
-      {(role === "student" || role === "teacher") && (
+      {role === "student" && (
         <section className="panel">
-          <h2>{role === "teacher" ? tx("Courses and assignment") : tx("Courses and enrolment")}</h2>
+          <h2>{tx("Courses and enrolment")}</h2>
           <Member key={person.id} person={person} admin rows={rows} show={show} busy={busy} send={send} compact />
         </section>
       )}
@@ -392,11 +405,13 @@ function TeacherFile({
   rows,
   busy,
   send,
+  tiles = true,
 }: {
   person: Person;
   rows: Row[];
   busy: boolean;
   send: (data: any) => Promise<boolean | unknown>;
+  tiles?: boolean;
 }) {
   const thisMonth = cairoMonth(Date.now());
   const [month, setMonth] = useState(thisMonth);
@@ -456,14 +471,14 @@ function TeacherFile({
   };
   return (
     <>
-      <Tiles
+      {tiles && <Tiles
         items={[
           ["Courses", courses.length, BookOpen],
           ["Learners", learners, Users],
           ["Hours with attendance · this month", month === thisMonth && draft ? Math.round((allMinutes / 60) * 10) / 10 : "…", Clock3],
           ["Hourly rate", savedRate ? money(savedRate, PAY_CURRENCY) : tx("Not set"), Wallet],
         ]}
-      />
+      />}
       <section className="panel stack">
         <div className="row between">
           <h2>{tx("Teaching hours and pay")}</h2>
@@ -641,5 +656,252 @@ export function MyPayslips({ rows, me }: { rows: Row[]; me: Person }) {
         </div>
       ))}
     </section>
+  );
+}
+
+// A teacher's file: a side card (who they are, how to reach them, their pay
+// at a glance) and tabs for the overview, courses, hours and pay, and the
+// account's checks. Pay is by the hour only.
+function TeacherLayout({
+  person,
+  rows,
+  busy,
+  send,
+  show,
+  message,
+  phone,
+  lastSeen,
+  recent,
+}: {
+  person: Person;
+  rows: Row[];
+  busy: boolean;
+  send: (data: any) => Promise<boolean | unknown>;
+  show: (r: Row) => void;
+  message?: () => void;
+  phone: string;
+  lastSeen: string;
+  recent: number;
+}) {
+  const [tab, setTab] = useState<"overview" | "courses" | "pay" | "checks">("overview");
+  const profile = rows.find((r) => r.kind === "profile" && r.ref === person.id);
+  const rate = rows.find((r) => r.kind === "payrate" && r.ref === person.id)?.amount || 0;
+  const courses = rows.filter((r) => r.kind === "course" && (r.teacher === person.id || r.team?.includes(person.id)));
+  const ids = new Set(courses.map((c) => c.id));
+  const learners = new Set(rows.filter((r) => r.kind === "enrollment" && r.status === "Active" && ids.has(r.course!)).map((r) => r.student)).size;
+  const reviews = rows.filter((r) => r.kind === "review" && ids.has(r.course!) && r.rating && r.status !== "Rejected");
+  const rating = reviews.length ? reviews.reduce((n, r) => n + (r.rating || 0), 0) / reviews.length : 0;
+  const slips = rows.filter((r) => r.kind === "payslip" && r.teacher === person.id);
+  const paid = slips.filter((r) => r.status !== "Draft").reduce((n, r) => n + (r.amount || 0), 0);
+  const month = slips.find((r) => r.month === cairoMonth(Date.now()));
+  const first = [profile?.created, ...courses.map((c) => c.created)].filter(Boolean).sort()[0];
+  const checks: [string, boolean, string, string][] = [
+    ["Account", person.enabled, "Active", "Disabled"],
+    ["Email address", !!person.email, "Added", "Missing"],
+    ["Phone number", !!phone, "Added", "Missing"],
+    ["Profile photo", !!profile?.photo, "Added", "Missing"],
+    ["About the teacher", !!profile?.details, "Added", "Missing"],
+    ["Hourly rate", rate > 0, "Set", "Not set"],
+  ];
+  const tabs: [typeof tab, string, any][] = [
+    ["overview", "Overview", Users],
+    ["courses", "Courses", BookOpen],
+    ["pay", "Hours and pay", Wallet],
+    ["checks", "Account checks", CheckCircle],
+  ];
+  return (
+    <div className="tfile">
+      <aside className="stack tfile-side">
+        <section className="panel tcard">
+          <div className="tcard-head">
+            {profile?.photo ? (
+              <img src={"/api/files/" + profile.photo} alt="" />
+            ) : (
+              <span>{person.name.slice(0, 2)}</span>
+            )}
+            <h2 dir="auto">{person.name}</h2>
+            <a href={"mailto:" + person.email} dir="ltr">
+              <Mail /> {person.email}
+            </a>
+          </div>
+          <div className="tcard-badges">
+            <span className={"tag " + (person.enabled ? "ok" : "off")}>{person.enabled ? tx("Active") : tx("Disabled")}</span>
+            <span className="tag">{tx("teacher")}</span>
+            {rate > 0 && <span className="tag ok">{tx("Rate set")}</span>}
+          </div>
+          <ul className="tcard-info">
+            <li>
+              <Phone /> <span>{tx("Phone")}</span>
+              <b dir="ltr">{profile?.phone || tx("Not set")}</b>
+            </li>
+            <li>
+              <MapPin /> <span>{tx("City")}</span>
+              <b dir="auto">{profile?.city || tx("Not set")}</b>
+            </li>
+            <li>
+              <CalendarCheck /> <span>{tx("With us since")}</span>
+              <b>{day(first)}</b>
+            </li>
+            <li>
+              <Eye /> <span>{tx("Last seen")}</span>
+              <b>{lastSeen}</b>
+            </li>
+          </ul>
+          <div className="tcard-actions">
+            {message && (
+              <button className="primary" onClick={message}>
+                <Mail /> {tx("Send message")}
+              </button>
+            )}
+            {phone && (
+              <a className="button" href={"https://wa.me/" + phone.replace(/^\+/, "")} target="_blank" rel="noreferrer">
+                <MessageCircle /> WhatsApp
+              </a>
+            )}
+            <button disabled={busy} onClick={() => send({ action: "toggle", id: person.id })}>
+              {person.enabled ? tx("Disable") : tx("Enable")}
+            </button>
+            <button onClick={() => print()}>
+              <Printer /> {tx("Print")}
+            </button>
+          </div>
+        </section>
+        <section className="panel tmoney">
+          <h3>
+            <Wallet /> {tx("Pay at a glance")}
+          </h3>
+          <div className="tmoney-grid">
+            <div>
+              <small>{tx("This month")}</small>
+              <b dir="ltr">{money(month?.amount || 0, PAY_CURRENCY)}</b>
+              <small>{month ? tx(month.status) : tx("No statement yet")}</small>
+            </div>
+            <div>
+              <small>{tx("Total paid")}</small>
+              <b dir="ltr">{money(paid, PAY_CURRENCY)}</b>
+              <small>
+                {slips.filter((r) => r.status !== "Draft").length} {tx("statements")}
+              </small>
+            </div>
+          </div>
+          <div className="row between trate">
+            <span>
+              <Clock3 /> {tx("Hourly rate")}
+            </span>
+            <b dir="ltr">{rate ? money(rate, PAY_CURRENCY) : tx("Not set")}</b>
+          </div>
+          <small>{tx("Per teaching hour, counted from attendance.")}</small>
+        </section>
+      </aside>
+      <div className="stack tfile-main">
+        <div className="tfile-tabs" role="tablist">
+          {tabs.map(([k, label, Icon]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+              <Icon /> {tx(label)}
+            </button>
+          ))}
+        </div>
+        {tab === "overview" && (
+          <>
+            <section className="panel stack">
+              <h3>{tx("Basic details")}</h3>
+              <dl className="tfacts">
+                <div>
+                  <dt>{tx("Name")}</dt>
+                  <dd dir="auto">{person.name}</dd>
+                </div>
+                <div>
+                  <dt>{tx("Email")}</dt>
+                  <dd dir="ltr">{person.email}</dd>
+                </div>
+                <div>
+                  <dt>{tx("Phone")}</dt>
+                  <dd dir="ltr">{profile?.phone || tx("Not set")}</dd>
+                </div>
+                <div>
+                  <dt>{tx("City")}</dt>
+                  <dd dir="auto">{profile?.city || tx("Not set")}</dd>
+                </div>
+              </dl>
+              {profile?.details && <p className="person-bio" dir="auto">{profile.details}</p>}
+            </section>
+            <section className="panel stack">
+              <h3>{tx("Statistics")}</h3>
+              <Tiles
+                items={[
+                  ["Courses", courses.length, BookOpen],
+                  ["Learners", learners, Users],
+                  ["Rating", reviews.length ? rating.toFixed(1) + " / 5" : "—", GraduationCap],
+                  ["Visits in 30 days", recent, Eye],
+                ]}
+              />
+            </section>
+          </>
+        )}
+        {tab === "courses" && (
+          <section className="panel stack">
+            <h3>
+              {tx("Courses")} ({courses.length})
+            </h3>
+            {!courses.length ? (
+              <p className="empty">{tx("No courses yet")}</p>
+            ) : (
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{tx("Course")}</th>
+                      <th>{tx("Learners")}</th>
+                      <th>{tx("Rating")}</th>
+                      <th>{tx("Status")}</th>
+                      <th>{tx("Created")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {courses.map((c) => {
+                      const rs = reviews.filter((r) => r.course === c.id);
+                      return (
+                        <tr key={c.id}>
+                          <td>
+                            <button type="button" className="link" dir="auto" onClick={() => show(c)}>
+                              {c.title}
+                            </button>
+                          </td>
+                          <td>{rows.filter((r) => r.kind === "enrollment" && r.status === "Active" && r.course === c.id).length}</td>
+                          <td>{rs.length ? (rs.reduce((n, r) => n + (r.rating || 0), 0) / rs.length).toFixed(1) : "—"}</td>
+                          <td>
+                            <span className={"tag " + c.status}>{tx(c.status)}</span>
+                          </td>
+                          <td>{day(c.created)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <details>
+              <summary>{tx("Assign courses")}</summary>
+              <Member key={person.id} person={person} admin rows={rows} show={show} busy={busy} send={send} compact />
+            </details>
+          </section>
+        )}
+        {tab === "pay" && <TeacherFile person={person} rows={rows} busy={busy} send={send} tiles={false} />}
+        {tab === "checks" && (
+          <section className="panel stack">
+            <h3>{tx("Account checks")}</h3>
+            <ul className="tchecks">
+              {checks.map(([label, ok, yes, no]) => (
+                <li key={label} className={ok ? "ok" : "warn"}>
+                  <span>{tx(label)}</span>
+                  <b className={"tag " + (ok ? "ok" : "")}>{tx(ok ? yes : no)}</b>
+                </li>
+              ))}
+            </ul>
+            <small>{tx("Missing details can be added by the teacher from their profile.")}</small>
+          </section>
+        )}
+      </div>
+    </div>
   );
 }

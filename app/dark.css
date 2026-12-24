@@ -412,4 +412,64 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .level-nums span{background:#1c171f}
 :where(html[data-theme="dark"]) .level-nums small{color:#a4a8b2}
 :where(html[data-theme="dark"]) .sidebar nav .nav-group:not(.open) > button[aria-expanded].active,:where(html[data-theme="dark"]) .sidebar nav .nav-group:not(.open) > button[aria-expanded].active svg{color:#d59472}
+:where(html[data-theme="dark"]) .post-hero > i{background:#1e212722;border:1px solid #33333344}
+:where(html[data-theme="dark"]) .post-hero .chips span{background:#1e212722;border:1px solid #33333333}
+:where(html[data-theme="dark"]) .post-hero > button{background:#1e21271f;border-color:#33333355}
+:where(html[data-theme="dark"]) .post-editor h3 svg{color:#d99670}
+:where(html[data-theme="dark"]) .post-editor .req{color:#df938b}
+:where(html[data-theme="dark"]) .post-editor .counter{color:#a4a8b2}
+:where(html[data-theme="dark"]) .slug-field{border:1px solid #403942;background:#1c171f}
+:where(html[data-theme="dark"]) .slug-field b{color:#b6b8c3;border-inline-end:1px solid #403942}
+:where(html[data-theme="dark"]) .post-side .toggles{border-top:1px solid #333641}
+:where(html[data-theme="dark"]) .post-side .toggle{border-bottom:1px solid #383140}
+:where(html[data-theme="dark"]) .post-side .toggle small{color:#a4a8b2}
+:where(html[data-theme="dark"]) .post-side .toggle input[role="switch"]{background:#25282f}
+:where(html[data-theme="dark"]) .post-side .toggle input[role="switch"]::after{background:#1e2127}
+:where(html[data-theme="dark"]) .tag-list .tag button{color:#d58078}
+:where(html[data-theme="dark"]) .serp{border:1px solid #333641;background:#1e2127}
+:where(html[data-theme="dark"]) .serp small{color:#71d590}
+:where(html[data-theme="dark"]) .serp b{color:#685cea}
+:where(html[data-theme="dark"]) .serp p{color:#c5c8cb}
+:where(html[data-theme="dark"]) .seo-panel .readiness li.ok,:where(html[data-theme="dark"]) .seo-panel .readiness li.ok span{color:#64e2bf}
+:where(html[data-theme="dark"]) .seo-panel .readiness li:not(.ok) span{color:#d58078}
+:where(html[data-theme="dark"]) .brand-studio h3 svg{color:#d99670}
+:where(html[data-theme="dark"]) .brand-colour{border-bottom:1px solid #383140}
+:where(html[data-theme="dark"]) .brand-colour input[type=color]{border:1px solid #403942}
+:where(html[data-theme="dark"]) .brand-colour small{color:#a4a8b2}
+:where(html[data-theme="dark"]) .contrast li{background:#1c171f}
+:where(html[data-theme="dark"]) .contrast li.ok{background:#14291e}
+:where(html[data-theme="dark"]) .contrast li.ok small{color:#64e2bf}
+:where(html[data-theme="dark"]) .contrast li.fair{background:#282113}
+:where(html[data-theme="dark"]) .contrast li.fair small{color:#f6bc51}
+:where(html[data-theme="dark"]) .contrast li.bad{background:#281513}
+:where(html[data-theme="dark"]) .contrast li.bad small{color:#d58078}
+:where(html[data-theme="dark"]) .font-sample{border:1px dashed #403942;color:#cecfd8}
+:where(html[data-theme="dark"]) .corner i{background:#271c13}
+:where(html[data-theme="dark"]) .corner.on{color:#d99670;background:#271c13}
+:where(html[data-theme="dark"]) .brand-preview iframe{border:1px solid #403942;background:#1e2127}
+:where(html[data-theme="dark"]) .brand-studio .banner a.brand-view{background:#1e21271f;border-color:#33333366}
+:where(html[data-theme="dark"]) .tcard-head{background:radial-gradient(circle at 85% 90%, #1e21271c 0 60px, transparent 61px), radial-gradient(circle at 10% 10%, #1e212714 0 70px, transparent 71px), linear-gradient(140deg, #9a4a1f, #b8652f)}
+:where(html[data-theme="dark"]) .tcard-head > span,:where(html[data-theme="dark"]) .tcard-head > img{border:3px solid #33333366;background:#1e212726}
+:where(html[data-theme="dark"]) .tcard-badges{border-bottom:1px solid #393240}
+:where(html[data-theme="dark"]) .tcard-info li{border-bottom:1px solid #383040}
+:where(html[data-theme="dark"]) .tcard-info svg{color:#d99670}
+:where(html[data-theme="dark"]) .tcard-info span{color:#b4b6be}
+:where(html[data-theme="dark"]) .tcard-actions{background:#18141d}
+:where(html[data-theme="dark"]) .tmoney h3 svg,:where(html[data-theme="dark"]) .trate svg{color:#d99670}
+:where(html[data-theme="dark"]) .tmoney-grid > div{border:1px solid #3b3241;background:#1e2127}
+:where(html[data-theme="dark"]) .tmoney-grid small,:where(html[data-theme="dark"]) .tmoney > small{color:#adafb7}
+:where(html[data-theme="dark"]) .trate{border-top:1px dashed #3e3742}
+:where(html[data-theme="dark"]) .trate b{border:1px solid #3e3742}
+:where(html[data-theme="dark"]) .tfile-tabs{background:#1e2127;border:1px solid #3b3241}
+:where(html[data-theme="dark"]) .tfile-tabs button{color:#b4b6be}
+:where(html[data-theme="dark"]) .tfacts dd{color:#b8bbc4}
+:where(html[data-theme="dark"]) .tchecks li{border:1px solid #3b3241}
+:where(html[data-theme="dark"]) .tchecks li.warn .tag{background:#282113;color:#f6bc51}
+:where(html[data-theme="dark"]) .series-shelf h3{color:#d99670}
+:where(html[data-theme="dark"]) .series-shelf h3 small{background:#271c13}
+:where(html[data-theme="dark"]) .series-shelf button{background:#1e2127}
+:where(html[data-theme="dark"]) .series-shelf button img,:where(html[data-theme="dark"]) .series-shelf button .num{background:#281d13;color:#d99670}
+:where(html[data-theme="dark"]) .series-shelf button small{color:#adafb7}
+:where(html[data-theme="dark"]) .series-shelf button.on{background:#271c13}
+:where(html[data-theme="dark"]) .series-view iframe{border:1px solid #3c3542;background:#1e2127}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */
