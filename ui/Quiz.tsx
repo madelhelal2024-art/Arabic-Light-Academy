@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { markDirty } from "./unsaved";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Maximize2, Minimize2 } from "lucide-react";
 import type { Question, Row } from "../lib/domain";
 import { useT } from "./i18n";
 import RichText, { RichView } from "./RichText";
@@ -422,10 +422,13 @@ export function QuizAuthor({
                     key={j}
                     role="radio"
                     aria-checked={q.correct === j}
+                    aria-label={t(label)}
+                    title={t(label)}
                     className={(q.correct === j ? "on " : "") + (j === 0 ? "yes" : "no")}
                     onClick={() => update(i, { correct: j })}
                   >
-                    {j === 0 ? "✓" : "✗"} {t(label)}
+                    <span aria-hidden="true">{j === 0 ? "✓" : "✗"}</span>
+                    <span className="sr-only">{t(label)}</span>
                   </button>
                 ))}
                 <small>{t("Choose the correct answer.")}</small>
@@ -729,6 +732,30 @@ export function QuizResponse({
     [questions.length, shuffle, seed],
   );
   const [at, go] = useState(0);
+  // Full screen: the exam alone on the screen, larger, while it is taken.
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const fullButton = (
+    <button
+      type="button"
+      className="exam-full"
+      title={t(full ? "Exit full screen" : "Full screen")}
+      aria-label={t(full ? "Exit full screen" : "Full screen")}
+      aria-pressed={full}
+      onClick={async (e) => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await ((e.currentTarget.closest("form") || e.currentTarget.closest(".exam-run")) as HTMLElement | null)?.requestFullscreen();
+        } catch {}
+      }}
+    >
+      {full ? <Minimize2 /> : <Maximize2 />} <span>{t(full ? "Exit full screen" : "Full screen")}</span>
+    </button>
+  );
   // One question per page keeps every answer in the form; the others hide.
   const paged = !!exam || (onePerPage && shown.length > 1);
   return (
@@ -741,13 +768,19 @@ export function QuizResponse({
           <span className="exam-step" aria-live="polite">
             {t("Question")} {at + 1} {t("of")} {shown.length}
           </span>
+          {fullButton}
         </div>
       ) : (
-        paged && (
-          <p className="tag" aria-live="polite">
-            {t("Question")} {at + 1} / {shown.length}
-          </p>
-        )
+        <div className="row between quiz-top">
+          {paged ? (
+            <p className="tag" aria-live="polite">
+              {t("Question")} {at + 1} / {shown.length}
+            </p>
+          ) : (
+            <span />
+          )}
+          {fullButton}
+        </div>
       )}
       {shown.map((i, place) => {
         const q = questions[i],
@@ -798,7 +831,7 @@ export function QuizResponse({
             )}
             {q.image && <img className="question-image" src={q.image} alt="" />}
             {q.audio && <audio controls preload="none" src={q.audio} />}
-            {(type === "single" || type === "truefalse") &&
+            {type === "single" &&
               options.map((n) => (
                 <label key={n} className="option">
                   <input
@@ -810,6 +843,17 @@ export function QuizResponse({
                   <span dir="auto">{q.options[n]}</span>
                 </label>
               ))}
+            {/* True or false: a tick and a cross, in their stored order. */}
+            {type === "truefalse" && (
+              <div className="tf-answer">
+                {[0, 1].map((n) => (
+                  <label key={n} className={"option tf " + (n === 0 ? "yes" : "no")} title={t(n === 0 ? "True" : "False")}>
+                    <input type="radio" required={!paged} name={"answer" + i} value={n} aria-label={t(n === 0 ? "True" : "False")} />
+                    <span aria-hidden="true">{n === 0 ? "✓" : "✗"}</span>
+                  </label>
+                ))}
+              </div>
+            )}
             {type === "multiple" && (
               <>
                 <small>{t("Choose every correct answer.")}</small>

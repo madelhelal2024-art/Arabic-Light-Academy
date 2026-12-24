@@ -1460,6 +1460,9 @@ export default function Portal({
       ...list.filter((r) => r.archived),
     ];
   if (kind === "notice") list = list.filter((r) => r.ref === me.id);
+  // A learner's Quizzes page holds the general exams; a lesson's quiz is
+  // taken inside the level's curriculum.
+  if (kind === "quiz" && student && page === "Quizzes") list = list.filter((r) => !r.ref);
   if (kind === "session") list.sort((a, b) => a.start!.localeCompare(b.start!));
   const show = (m: string, x?: Row) => {
     dialog(m);

@@ -99,7 +99,8 @@ type View =
   | { v: "export" }
   | { v: "paper"; id: string | null }
   | { v: "factory"; id: string }
-  | { v: "quiz"; id: string; picked: string[] };
+  | { v: "quiz"; id: string; picked: string[] }
+  | { v: "general" };
 
 export default function QuestionBank({
   rows,
@@ -177,6 +178,8 @@ export default function QuestionBank({
         done={() => back(bank.id)}
       />
     );
+  if (view.v === "general")
+    return <GeneralExams banks={banks} rows={rows} busy={busy} send={send} done={() => back()} />;
   if (view.v === "bank" && bank)
     return <BankPage bank={bank} busy={busy} save={save} go={go} />;
   // ——— All banks ———
@@ -246,6 +249,9 @@ function ListPage({
           </button>
           <button type="button" onClick={() => go({ v: "paper", id: null })}>
             <Printer /> {tx("Exam generator")}
+          </button>
+          <button type="button" className="secondary" onClick={() => go({ v: "general" })}>
+            <Award /> {tx("General exams")}
           </button>
           <button
             type="button"
@@ -763,7 +769,7 @@ function BankPage({
                   )}
                   {q.type === "truefalse" && (
                     <small>
-                      {tx("Answer")}: {tx(q.correct === 0 ? "True" : "False")}
+                      {tx("Answer")}: <b className={q.correct === 0 ? "tf-yes" : "tf-no"} title={tx(q.correct === 0 ? "True" : "False")}>{q.correct === 0 ? "✓" : "✗"}</b>
                     </small>
                   )}
                   {q.tags.length > 0 && (
@@ -1967,7 +1973,7 @@ function Factory({
                 )}
                 {q.type === "truefalse" && (
                   <small>
-                    {tx("Answer")}: {tx(q.correct === 0 ? "True" : "False")}
+                    {tx("Answer")}: <b className={q.correct === 0 ? "tf-yes" : "tf-no"} title={tx(q.correct === 0 ? "True" : "False")}>{q.correct === 0 ? "✓" : "✗"}</b>
                   </small>
                 )}
                 {(q.type === "short" || q.type === "fill") && (
@@ -2160,4 +2166,252 @@ function previewOf(q: EditableQuestion): Question {
     return { ...base, items: (q.pairs || []).map((p) => p.left || "…"), options: (q.pairs || []).map((p) => p.right || "…").reverse() };
   if (type === "ordering") return { ...base, options: [...(q.items || [])].reverse() };
   return { ...base, options: [] };
+}
+
+// General exams: one exam over several units of a level, its questions
+// drawn from the units' banks (all of a bank, or a random number). It is
+// not tied to a lesson: learners find it under Quizzes, while the unit
+// quizzes stay inside the level's curriculum.
+function GeneralExams({
+  banks,
+  rows,
+  busy,
+  send,
+  done,
+}: {
+  banks: Row[];
+  rows: Row[];
+  busy: boolean;
+  send: (p: any) => Promise<boolean>;
+  done: () => void;
+}) {
+  const courses = rows.filter((r) => r.kind === "course" && r.status === "Published");
+  const exams = rows
+    .filter((r) => r.kind === "quiz" && !r.ref)
+    .sort((a, b) => b.created.localeCompare(a.created));
+  const [making, setMaking] = useState(false);
+  const [course, setCourse] = useState("");
+  const [title, setTitle] = useState("");
+  const [mode, setMode] = useState("Unit test");
+  const [minutes, setMinutes] = useState("");
+  const [pass, setPass] = useState("");
+  const [attempts, setAttempts] = useState("1");
+  const [reveal, setReveal] = useState(false);
+  const [query, setQuery] = useState("");
+  // Per bank: how many of its questions (0 = not in the exam).
+  const [take, setTake] = useState<Record<string, number>>({});
+  const c = courses.find((x) => x.id === course);
+  const listed = banks
+    .filter((b) => (b.bankItems || []).length)
+    .filter((b) => !query.trim() || (b.title + " " + (b.level || "") + " " + (b.program || "")).toLowerCase().includes(query.trim().toLowerCase()))
+    // The level's own banks first.
+    .sort((a, b) => Number(!!c && b.level === c.level) - Number(!!c && a.level === c.level) || a.title.localeCompare(b.title));
+  const chosen = Object.entries(take).filter(([, n]) => n > 0);
+  const total = chosen.reduce((n, [, k]) => n + k, 0);
+  const courseTitle = (id?: string) => courses.find((x) => x.id === id)?.title || rows.find((x) => x.id === id)?.title || "—";
+  const build = () => {
+    const out: BankItem[] = [];
+    for (const [id, n] of chosen) {
+      const items = [...(banks.find((b) => b.id === id)?.bankItems || [])];
+      // A random selection when fewer than all are asked for.
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      out.push(...items.slice(0, n));
+    }
+    return out;
+  };
+  return (
+    <div className="stack question-bank general-exams">
+      <div className="panel row between bank-head">
+        <div>
+          <h2>
+            <Award /> {tx("General exams")}
+          </h2>
+          <small>{tx("An exam over several units of a level, from the banks. Unit quizzes stay inside the curriculum.")}</small>
+        </div>
+        <div className="row">
+          <button type="button" onClick={done}>
+            <ArrowRight /> {tx("Back to the banks")}
+          </button>
+          {!making && (
+            <button type="button" className="primary" onClick={() => setMaking(true)}>
+              <Plus /> {tx("New general exam")}
+            </button>
+          )}
+        </div>
+      </div>
+      {making && (
+        <form
+          className="panel stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const questions = build();
+            const ok = await send({
+              action: "create",
+              kind: "quiz",
+              course,
+              title: title.trim(),
+              body: tx("Answer the questions, then submit."),
+              mode,
+              minutes,
+              pass,
+              maxAttempts: attempts,
+              reveal,
+              shuffle: true,
+              questions: questions.map(quizPayload),
+            });
+            if (ok) {
+              setMaking(false);
+              setTake({});
+              setTitle("");
+            }
+          }}
+        >
+          <div className="columns">
+            <label>
+              {tx("Level")}
+              <select required value={course} onChange={(e) => setCourse(e.target.value)}>
+                <option value="">{tx("Choose a published course")}</option>
+                {courses.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {tx("Exam title")}
+              <input required maxLength={160} dir="auto" value={title} placeholder={tx("e.g. Units 1–4 exam")} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <label>
+              {tx("Exam type")}
+              <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                {["Unit test", "Midterm", "Final exam", "Placement test", "Quiz"].map((m) => (
+                  <option key={m} value={m}>
+                    {tx(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {tx("Time limit in minutes")} {tx("(optional)")}
+              <input type="number" min={0} max={600} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+            </label>
+            <label>
+              {tx("Pass mark %")} {tx("(optional)")}
+              <input type="number" min={0} max={100} value={pass} onChange={(e) => setPass(e.target.value)} />
+            </label>
+            <label>
+              {tx("Attempts allowed")}
+              <input type="number" min={1} max={50} value={attempts} onChange={(e) => setAttempts(e.target.value)} />
+            </label>
+          </div>
+          <label className="check">
+            <input type="checkbox" style={{ width: "auto" }} checked={reveal} onChange={(e) => setReveal(e.target.checked)} /> {tx("Show correct answers after submission")}
+          </label>
+          <h3>{tx("Units (banks) in the exam")}</h3>
+          <label className="search">
+            <Search />
+            <input placeholder={tx("Search banks")} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <div className="ge-banks">
+            {listed.map((b) => {
+              const n = (b.bankItems || []).length;
+              const k = take[b.id] || 0;
+              return (
+                <div key={b.id} className={"ge-bank" + (k ? " on" : "")}>
+                  <label className="check">
+                    <input type="checkbox" style={{ width: "auto" }} checked={k > 0} onChange={(e) => setTake({ ...take, [b.id]: e.target.checked ? n : 0 })} />
+                    <span>
+                      <b dir="auto">{b.title}</b>
+                      <small>
+                        {[b.program && tx(b.program), b.level].filter(Boolean).join(" · ")} · {n} {tx("questions")}
+                      </small>
+                    </span>
+                  </label>
+                  {k > 0 && (
+                    <label className="ge-count">
+                      {tx("Questions")}
+                      <input type="number" min={1} max={n} value={k} onChange={(e) => setTake({ ...take, [b.id]: Math.max(1, Math.min(n, Math.trunc(+e.target.value) || 1)) })} />
+                      <small>/ {n}</small>
+                    </label>
+                  )}
+                </div>
+              );
+            })}
+            {!listed.length && <p className="empty">{tx("No banks with questions yet")}</p>}
+          </div>
+          <p>
+            <b>{total}</b> {tx("questions")} {tx("from")} <b>{chosen.length}</b> {tx("units")}
+            {total > 50 && <span role="alert"> · {tx("A quiz holds up to 50 questions. Select fewer.")}</span>}
+          </p>
+          <div className="row">
+            <button className="primary" disabled={busy || !course || !title.trim() || !total || total > 50}>
+              <Plus /> {tx("Create the exam")}
+            </button>
+            <button type="button" onClick={() => setMaking(false)}>
+              {tx("Cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+      <div className="stat-row">
+        {(
+          [
+            ["General exams", exams.length, Award],
+            ["Levels", new Set(exams.map((x) => x.course)).size, Layers],
+            ["Total questions", exams.reduce((n, x) => n + (x.questions?.length || 0), 0), CircleHelp],
+          ] as [string, number, any][]
+        ).map(([label, n, Icon]) => (
+          <div className="stat" key={label}>
+            <i>
+              <Icon />
+            </i>
+            <span>
+              <b>{n}</b>
+              <small>{tx(label)}</small>
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="panel">
+        <table>
+          <thead>
+            <tr>
+              <th>{tx("Exam")}</th>
+              <th>{tx("Level")}</th>
+              <th>{tx("Exam type")}</th>
+              <th>{tx("Questions")}</th>
+              <th>{tx("Time limit in minutes")}</th>
+              <th>{tx("Created")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {exams.map((x) => (
+              <tr key={x.id}>
+                <td dir="auto">
+                  <b>{x.title}</b>
+                </td>
+                <td dir="auto">{courseTitle(x.course)}</td>
+                <td>{tx(x.mode || "Quiz")}</td>
+                <td>{x.questions?.length || 0}</td>
+                <td>{x.minutes || "—"}</td>
+                <td>{x.created.slice(0, 10)}</td>
+              </tr>
+            ))}
+            {!exams.length && (
+              <tr>
+                <td colSpan={6} className="empty">
+                  {tx("No general exams yet")}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <small className="muted">{tx("Edit, results and attempts: Assessment → Quizzes.")}</small>
+      </div>
+    </div>
+  );
 }

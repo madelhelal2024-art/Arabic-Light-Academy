@@ -823,7 +823,8 @@ function answerText(q: any, a: any) {
   const pick = (i: any) =>
     typeof i === "number" && i >= 0 ? (q.options?.[i] ?? "—") : "—";
   if (a == null || a === "" || (Array.isArray(a) && !a.length)) return "";
-  if (type === "single" || type === "truefalse") return pick(a);
+  if (type === "truefalse") return a === 0 ? "✓" : a === 1 ? "✗" : "—";
+  if (type === "single") return pick(a);
   if (type === "multiple") return (a as number[]).map(pick).join("، ");
   if (type === "fill") return (a as string[]).join(" / ");
   if (type === "wordbank") return (a as number[]).map(pick).join(" / ");

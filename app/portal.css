@@ -5817,3 +5817,59 @@ button.wk-ev { font: inherit; text-align: start; cursor: pointer; border-top: 0;
 button.wk-ev:hover { transform: translateY(-1px); box-shadow: 0 6px 16px #0002; z-index: 2; }
 .wk-ev em { font-style: normal; font-size: 11px; color: var(--c); font-weight: 700; }
 .wk-ev.live { box-shadow: 0 0 0 2px #34d399; }
+/* General exams */
+.ge-banks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; max-height: 420px; overflow: auto; }
+.ge-bank { border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; transition: border-color .15s, background .15s; }
+.ge-bank.on { border-color: #a65324; background: #fff8f2; }
+.ge-bank .check span { display: grid; }
+.ge-bank small { color: #6b7280; }
+.ge-count { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; }
+.ge-count input { width: 80px !important; }
+/* Answer choices with life: a badge per choice, a lift on hover, a press,
+   a pop and a check when chosen; they come in one after another. */
+.question fieldset, .exam-q { counter-reset: opt; }
+.question .option, .exam-q .option {
+  position: relative; counter-increment: opt; transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s, border-color .18s, background .18s;
+  animation: opt-in .45s cubic-bezier(.2,.8,.2,1) both;
+}
+.question .option:nth-of-type(2), .exam-q .option:nth-of-type(2) { animation-delay: .06s; }
+.question .option:nth-of-type(3), .exam-q .option:nth-of-type(3) { animation-delay: .12s; }
+.question .option:nth-of-type(4), .exam-q .option:nth-of-type(4) { animation-delay: .18s; }
+.question .option:nth-of-type(n+5), .exam-q .option:nth-of-type(n+5) { animation-delay: .24s; }
+.question .option::before, .exam-q .option::before {
+  content: counter(opt, upper-alpha); order: -1; flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  background: #f3efeb; color: #7a5b45; font-weight: 800; font-size: 14px; transition: background .18s, color .18s, transform .25s;
+}
+[dir=rtl] .question .option::before, [dir=rtl] .exam-q .option::before { content: counter(opt, arabic-indic); }
+.question .option input, .exam-q .option input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; inset-inline-start: 14px; }
+.question .option:hover, .exam-q .option:hover { transform: translateY(-2px); box-shadow: 0 8px 18px #a6532418; border-color: #d7b9a2; }
+.question .option:active, .exam-q .option:active { transform: scale(.98); }
+.question .option:has(input:focus-visible), .exam-q .option:has(input:focus-visible) { outline: 3px solid #a6532455; outline-offset: 2px; }
+.question .option:has(input:checked), .exam-q .option:has(input:checked) {
+  border-color: #a8552a; background: #fbf1e9; box-shadow: 0 8px 20px #a6532426; animation: opt-pop .35s cubic-bezier(.2,.8,.2,1);
+}
+.question .option:has(input:checked)::before, .exam-q .option:has(input:checked)::before { content: "✓"; background: #a8552a; color: #fff; transform: rotate(360deg); }
+@keyframes opt-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes opt-pop { 0% { transform: scale(.97); } 60% { transform: scale(1.02); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .question .option, .exam-q .option, .question .option::before, .exam-q .option::before { animation: none !important; transition: none; }
+}
+/* Full screen during an exam */
+.exam-full { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e3d6cb; background: #fff; color: #7a3a16; border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, transform .15s; }
+.exam-full:hover { background: #fbf1e9; transform: translateY(-1px); }
+.exam-full svg { width: 16px; height: 16px; }
+.quiz-top { align-items: center; }
+form:fullscreen, .exam-run:fullscreen { background: #fff; overflow: auto; padding: clamp(16px, 4vw, 56px); font-size: 1.15rem; }
+form:fullscreen > *, .exam-run:fullscreen > * { max-width: 1000px; margin-inline: auto; }
+form:fullscreen .option, .exam-run:fullscreen .option { padding: 16px 18px; font-size: 1.15rem; }
+html[data-theme="dark"] form:fullscreen, html[data-theme="dark"] .exam-run:fullscreen { background: #1e2127; }
+/* True or false: a tick and a cross */
+.tf-answer { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 420px; }
+.question .option.tf, .exam-q .option.tf { justify-content: center; padding: 18px; font-size: 34px; font-weight: 800; line-height: 1; }
+.question .option.tf::before, .exam-q .option.tf::before { display: none; }
+.option.tf.yes { color: #15803d; }
+.option.tf.no { color: #b91c1c; }
+.question .option.tf.yes:has(input:checked), .exam-q .option.tf.yes:has(input:checked) { background: #ecfdf3; border-color: #16a34a; box-shadow: 0 8px 20px #16a34a2a; }
+.question .option.tf.no:has(input:checked), .exam-q .option.tf.no:has(input:checked) { background: #fef2f2; border-color: #dc2626; box-shadow: 0 8px 20px #dc26262a; }
+.tf-pick button { font-size: 22px; min-width: 64px; }
+.tf-yes { color: #15803d; font-size: 1.1em; } .tf-no { color: #b91c1c; font-size: 1.1em; }

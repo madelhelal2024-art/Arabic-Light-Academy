@@ -600,4 +600,19 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .lc{background:#1e21271c;border:1px solid #33333338}
 :where(html[data-theme="dark"]) .login-dots i{background:#1e212755}
 :where(html[data-theme="dark"]) .login .primary::after{background:linear-gradient(110deg, transparent 30%, #1e212740 50%, transparent 70%)}
+:where(html[data-theme="dark"]) .ge-bank{border:1px solid #333843}
+:where(html[data-theme="dark"]) .ge-bank.on{background:#221910}
+:where(html[data-theme="dark"]) .ge-bank small{color:#b2b6bf}
+:where(html[data-theme="dark"]) .question .option::before,:where(html[data-theme="dark"]) .exam-q .option::before{background:#261e17;color:#c9c1bb}
+:where(html[data-theme="dark"]) .question .option:hover,:where(html[data-theme="dark"]) .exam-q .option:hover{border-color:#614734}
+:where(html[data-theme="dark"]) .question .option:has(input:checked),:where(html[data-theme="dark"]) .exam-q .option:has(input:checked){background:#271c13}
+:where(html[data-theme="dark"]) .exam-full{border:1px solid #553f2e;background:#1e2127;color:#dd936a}
+:where(html[data-theme="dark"]) .exam-full:hover{background:#271c13}
+:where(html[data-theme="dark"]) form:fullscreen,:where(html[data-theme="dark"]) .exam-run:fullscreen{background:#1e2127}
+:where(html[data-theme="dark"]) .option.tf.yes{color:#68df94}
+:where(html[data-theme="dark"]) .option.tf.no{color:#e27272}
+:where(html[data-theme="dark"]) .question .option.tf.yes:has(input:checked),:where(html[data-theme="dark"]) .exam-q .option.tf.yes:has(input:checked){background:#12251a}
+:where(html[data-theme="dark"]) .question .option.tf.no:has(input:checked),:where(html[data-theme="dark"]) .exam-q .option.tf.no:has(input:checked){background:#221111}
+:where(html[data-theme="dark"]) .tf-yes{color:#68df94}
+:where(html[data-theme="dark"]) .tf-no{color:#e27272}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */
