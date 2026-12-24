@@ -78,7 +78,9 @@ export function readBook(html: string): Ebook | null {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 // start: the page shown first (the studio's preview opens the page being edited).
-export function ebookHtml(input: Ebook, start = 0): string {
+// nonce: the studio page's own, for its live preview: a preview drawn in place
+// keeps that page's Content-Security-Policy, which runs no script without it.
+export function ebookHtml(input: Ebook, start = 0, nonce = ""): string {
   const book = cleanBook(input);
   // Safe inside a script element: no "<" can end it.
   const json = JSON.stringify(book).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
@@ -130,7 +132,7 @@ nav span{color:var(--muted)}
 <main><section class="page" id="page" aria-live="polite"></section></main>
 <nav><button id="prev" type="button"></button><span id="count"></span><button id="next" type="button"></button></nav>
 <script type="application/json" id="ebook-data">${json}</script>
-<script>
+<script${/^[A-Za-z0-9+/=]+$/.test(nonce) ? ' nonce="' + nonce + '"' : ""}>
 (function(){
 var B=JSON.parse(document.getElementById("ebook-data").textContent);
 var AR=B.dir==="rtl";

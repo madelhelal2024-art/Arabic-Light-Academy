@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X, Save, FileText, ListChecks, CheckCheck, Link2, ArrowDownUp, TextCursorInput, Table } from "lucide-react";
 import { tx } from "./i18n";
+import { pageNonce } from "./nonce";
 import { api } from "./api";
 import { ebookHtml, PAGE_TYPES, type Ebook, type EbookPage, type PageType } from "../lib/ebook";
 
@@ -55,7 +56,10 @@ export default function EbookStudio({ start, onSaved, onClose }: { start: Ebook;
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const page = book.pages[at];
-  const html = useMemo(() => ebookHtml(book, at), [book, at]);
+  // The page's script nonce (scripts expose it as a property), so the live
+  // preview's player may run under the page's Content-Security-Policy.
+  const nonce = useMemo(pageNonce, []);
+  const html = useMemo(() => ebookHtml(book, at, nonce), [book, at, nonce]);
   const size = new Blob([html]).size;
   const setPage = (patch: Partial<EbookPage>) =>
     setBook((b) => ({ ...b, pages: b.pages.map((p, i) => (i === at ? { ...p, ...patch } : p)) }));

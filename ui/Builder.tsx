@@ -43,6 +43,7 @@ import {
 } from "../lib/site";
 import type { Row } from "../lib/domain";
 import { api } from "./api";
+import { withNonce } from "./nonce";
 type Props = { rows: Row[]; update: (data: any) => void; posts: boolean };
 export default function Builder({ rows, update, posts }: Props) {
   const [p, set] = useState<Page | null>(null),
@@ -784,7 +785,7 @@ export default function Builder({ rows, update, posts }: Props) {
               iframe.current?.contentWindow?.postMessage({ focus: index }, "*")
             }
             sandbox="allow-scripts"
-            srcDoc={render(p, layout, lang, false, true)}
+            srcDoc={withNonce(render(p, layout, lang, false, true))}
             style={{
               width,
               height: (canvas.current?.clientHeight || 760) / zoom - 24,
