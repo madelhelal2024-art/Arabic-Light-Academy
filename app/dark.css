@@ -505,4 +505,14 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .profile-hero .row > button{background:#1e2127;color:#dc936b;border-color:#333333cc}
 :where(html[data-theme="dark"]) .profile-hero .row > button svg{color:#d99670}
 :where(html[data-theme="dark"]) .profile-hero .row > button:hover{background:#271c13}
+:where(html[data-theme="dark"]) .rep-tabs{background:#1e2127;border:1px solid #3b3241}
+:where(html[data-theme="dark"]) .rep-tabs button{color:#b4b6be}
+:where(html[data-theme="dark"]) .rep-tiles > div{background:#1e2127;border:1px solid #3b3241}
+:where(html[data-theme="dark"]) .rep-tiles small{color:#adafb7}
+:where(html[data-theme="dark"]) .rep-tiles b{color:#cecfd8}
+:where(html[data-theme="dark"]) .rep-tiles > div.warn{border-color:#5a4330;background:#241c11}
+:where(html[data-theme="dark"]) .rep-tiles > div.warn b{color:#d58078}
+:where(html[data-theme="dark"]) .rep-bars{border-bottom:1px solid #3d3642}
+:where(html[data-theme="dark"]) .rep-bar small{color:#adafb7}
+:where(html[data-theme="dark"]) .rep-export{border:1px solid #3b3241}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

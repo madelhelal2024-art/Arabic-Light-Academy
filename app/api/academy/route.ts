@@ -50,6 +50,7 @@ import {
   PAY_CURRENCY,
 } from "../../../lib/domain";
 import { SECRET_NAMES, PUBLIC_NAMES, canStoreSecrets, fromPage, seal, secret } from "../../../lib/secrets";
+import { reports } from "../../../lib/reports";
 import { NextRequest, after } from "next/server";
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -270,6 +271,10 @@ export async function POST(req: NextRequest) {
         return bad("The service could not be reached.");
       }
     }
+    if (p.action === "reports")
+      return Response.json(reports(s, u, { from: p.from, to: p.to }), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
     if (p.action === "adminStats")
       return Response.json(adminStats(s, u), {
         headers: { "Cache-Control": "private, no-store" },

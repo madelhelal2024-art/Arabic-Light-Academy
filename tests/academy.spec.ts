@@ -748,12 +748,9 @@ test("Every sidebar destination on desktop and mobile", async ({ browser }) => {
           links.map((l) => l.childNodes[0].textContent!.trim()),
         );
       expect(names.length).toBeGreaterThan(0);
-      for (const item of names) {
-        await p
-          .locator("aside nav .sub")
-          .filter({ hasText: item })
-          .first()
-          .click();
+      for (const [at, item] of names.entries()) {
+        // By position: some names contain others ("Reports overview").
+        await p.locator("aside nav .sub").nth(at).click();
         await expect(p.locator("main h1")).toHaveText(item);
         const wide = await p.evaluate(
           () => document.documentElement.scrollWidth - innerWidth,
@@ -4343,4 +4340,24 @@ test("Integrations: keys sealed and never shown, analytics on the website, payme
   const after = JSON.parse(await (await page.request.get("/api/academy")).text()).rows.find((r: any) => r.kind === "integrations");
   expect(after.integrations.secrets.OPENAI_API_KEY).toBeUndefined();
   expect(await (await page.request.get("/")).text()).not.toContain("googletagmanager");
+});
+
+test("Reports & analytics: period, tabs, CSV and PDF exports", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await sign(page, "admin");
+  await openFromMenu(page, "Reports & Analytics", "Reports overview");
+  const rep = page.locator(".reports");
+  await expect(rep.locator(".rep-tiles > div")).toHaveCount(12);
+  await rep.getByRole("button", { name: "90 days" }).click();
+  await rep.getByRole("tab", { name: "Teacher reports" }).click();
+  await expect(rep.locator("table").first()).toBeVisible();
+  await rep.getByRole("tab", { name: "Student reports" }).click();
+  const [csv] = await Promise.all([page.waitForEvent("download"), rep.getByRole("button", { name: "CSV" }).first().click()]);
+  expect(csv.suggestedFilename()).toMatch(/\.csv$/);
+  await rep.getByRole("tab", { name: "Export centre" }).click();
+  const [pdf] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), rep.locator(".rep-export").first().getByRole("button", { name: "PDF" }).click()]);
+  expect(pdf.suggestedFilename()).toMatch(/^report-full-.*\.pdf$/);
+  // Others may not read them.
+  await act(page, { action: "reports" });
 });

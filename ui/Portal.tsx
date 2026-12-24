@@ -85,6 +85,16 @@ const Loading = () => (
   </div>
 );
 const later = <T,>(load: () => Promise<T>) => dynamic(load as any, { loading: Loading, ssr: false }) as T;
+const ReportsPage = later(() => import("./Reports").then((m) => m.default));
+// The Reports & Analytics pages, each opening its tab.
+const reportPages: Record<string, "overview" | "financial" | "learners" | "teachers" | "courses" | "export"> = {
+  "Reports overview": "overview",
+  "Financial reports": "financial",
+  "Student reports": "learners",
+  "Teacher reports": "teachers",
+  "Course analytics": "courses",
+  "Export centre": "export",
+};
 const Integrations = later(() => import("./Integrations").then((m) => m.default));
 const MenuEditor = later(() => import("./MenuEditor").then((m) => m.default));
 const SiteSettings = later(() => import("./SiteSettings").then((m) => m.default));
@@ -217,7 +227,11 @@ const nav: Record<Role, Section[]> = {
         "Affiliate links",
       ],
     ],
-    ["Reports & Analytics", BarChart3, ["Reports", "Audit log"]],
+    [
+      "Reports & Analytics",
+      BarChart3,
+      ["Reports overview", "Financial reports", "Student reports", "Teacher reports", "Course analytics", "Export centre", "Reports", "Audit log"],
+    ],
     ["Platform Settings", Settings, ["Roles & Permissions", "Integrations", "Settings"]],
   ],
   teacher: [
@@ -2897,6 +2911,8 @@ export default function Portal({
               />
             ) : page === "Dashboard" ? (
               dashboard
+            ) : admin && Object.hasOwn(reportPages, page) ? (
+              <ReportsPage initial={reportPages[page]} />
             ) : page === "Integrations" && admin ? (
               <Integrations rows={rows} update={update} />
             ) : page === "Menus & navigation" && admin ? (
