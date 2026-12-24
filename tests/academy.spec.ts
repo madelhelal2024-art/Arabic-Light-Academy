@@ -4492,6 +4492,68 @@ test("Built sections, phase two: content blocks and the academy's articles and s
   expect(await page.locator('.lx-countdown [data-u="s"]').innerText()).not.toBe(s1);
 });
 
+test("Announcements to the academy and to a course, and the community feed", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.email === "teacher@academy.test").id;
+  const learner = info.users.find((u: any) => u.email === "student@academy.test");
+  // An academy-wide announcement: formatted text, unsafe parts removed, a video.
+  await act(page, { action: "announce", audience: "all", title: "Welcome term", body: '<p><strong>Classes start</strong> soon<script>alert(1)</script><img src=x onerror=alert(2)></p>', video: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", pinned: true });
+  await act(page, { action: "announce", audience: "teachers", title: "Staff only", body: "<p>Meeting</p>" });
+  await act(page, { action: "announce", audience: "all", title: "Bad video", body: "<p>x</p>", video: "javascript:alert(1)" }, 400);
+  // A teacher writes to their own course only, never to the whole academy.
+  const made = await act(page, { action: "create", kind: "course", teacher: teacherId, title: "Notice class", program: "Arabic Language" });
+  const course = made.rows.find((r: any) => r.kind === "course" && r.title === "Notice class");
+  await act(page, { action: "status", id: course.id, status: "Published" });
+  await act(page, { action: "create", kind: "enrollment", course: course.id, student: learner.id });
+  const t = await (await browser.newContext({ baseURL: base })).newPage();
+  await sign(t, "teacher");
+  await act(t, { action: "announce", audience: "course", course: course.id, title: "Homework due", body: "<p>Page 4</p>" });
+  await act(t, { action: "announce", audience: "all", title: "Not allowed", body: "<p>x</p>" }, 403);
+
+  // The learner sees the academy's and the course's, not the staff one.
+  const st = await (await browser.newContext({ baseURL: base })).newPage();
+  await sign(st, "student");
+  const seen = await (await st.request.get("/api/academy")).json();
+  const titles = seen.rows.filter((r: any) => r.kind === "announcement").map((r: any) => r.title);
+  expect(titles).toEqual(expect.arrayContaining(["Welcome term", "Homework due"]));
+  expect(titles).not.toContain("Staff only");
+  const welcome = seen.rows.find((r: any) => r.title === "Welcome term");
+  expect(welcome.body).toContain("<strong>Classes start</strong>");
+  expect(welcome.body).not.toMatch(/script|onerror/);
+  await openFromMenu(st, "Communication", "Announcements");
+  const card = st.locator(".ann-card").filter({ hasText: "Welcome term" });
+  await expect(card).toHaveClass(/pinned/);
+  await expect(card.locator(".ann-video iframe")).toHaveAttribute("src", /youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
+  await expect(st.getByRole("button", { name: "New announcement" })).toHaveCount(0);
+
+  // The community: the learner posts, the teacher likes and comments.
+  await openFromMenu(st, "Communication", "Community feed");
+  await st.getByRole("textbox", { name: "Write a post" }).fill("My first recitation went well!");
+  await st.getByRole("button", { name: "Post", exact: true }).click();
+  const post = st.locator(".feed-post").filter({ hasText: "My first recitation went well!" });
+  await expect(post).toBeVisible();
+  const feed = await (await t.request.get("/api/academy")).json();
+  const row = feed.rows.find((r: any) => r.kind === "feedpost" && r.body === "My first recitation went well!");
+  expect(row).toBeTruthy();
+  await act(t, { action: "feedLike", id: row.id });
+  await act(t, { action: "feedComment", id: row.id, body: "Well done!" });
+  // Only its author or an administrator removes a post.
+  await act(t, { action: "feedRemove", id: row.id }, 403);
+  await st.reload();
+  await openFromMenu(st, "Communication", "Community feed");
+  await expect(post.locator(".feed-like").first()).toContainText("1");
+  await post.getByRole("button", { name: /Comments/ }).click();
+  await expect(post.locator(".feed-comment")).toContainText("Well done!");
+  // Administrators pin.
+  await act(page, { action: "feedPin", id: row.id });
+  await st.reload();
+  await openFromMenu(st, "Communication", "Community feed");
+  await expect(st.locator(".feed-post").first()).toHaveClass(/pinned/);
+  await act(st, { action: "feedRemove", id: row.id });
+});
+
 test("Site settings: contact, social links, search codes, footer, mode and maintenance", async ({ page, playwright }) => {
   await sign(page, "admin");
   const settings = {

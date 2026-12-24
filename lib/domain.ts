@@ -17,6 +17,7 @@ import {
 } from "./assessment.ts";
 export type { Question } from "./assessment.ts";
 import { cleanItems, type BankItem } from "./bank.ts";
+import { embedUrl } from "./embed.ts";
 import { fulfil, cleanBookStore, cleanCoupon } from "./store.ts";
 export type Row = {
   id: string;
@@ -91,6 +92,9 @@ export type Row = {
   details?: string;
   // Discussions, reviews and FAQ.
   replies?: Reply[];
+  // Announcements and community posts: pinned to the top; who liked a post.
+  pinned?: boolean;
+  likes?: string[];
   rating?: number;
   response?: string;
   respondedAt?: string;
@@ -495,8 +499,10 @@ export const controls = {
     evaluation: "Record academic evaluations",
     announcement: "Send course announcements",
     message: "Send direct messages",
+    feedpost: "Post in the community",
   },
   student: {
+    feedpost: "Post in the community",
     submission: "Submit assignments and quizzes",
     order: "Request book purchases",
     message: "Send direct messages",
@@ -914,6 +920,8 @@ export function historyScope(
 // What a parent sees is what each linked child sees, read-only, without the
 // child's private messages, notes, goals, support tickets or quiz questions.
 const privateToLearner = [
+  // The community is for learners and staff, not parents.
+  "feedpost",
   "message",
   "notice",
   "note",
@@ -938,6 +946,9 @@ function guardianView(s: State, u: User) {
   // The parent's own profile.
   for (const r of s.rows)
     if (r.kind === "profile" && r.ref === u.id) rows.set(r.id, r);
+  // Announcements to the whole academy or to parents.
+  for (const r of s.rows)
+    if (r.kind === "announcement" && !r.course && ["all", "parents"].includes(r.audience || "")) rows.set(r.id, r);
   for (const child of linked) {
     const seen = view(s, child);
     for (const r of seen.rows)
@@ -1026,6 +1037,11 @@ export function view(s: State, u: User) {
         return r.author === u.id || r.student === u.id;
       // A board page sent to a learner: theirs and the sender's.
       if (r.kind === "boardshare") return r.author === u.id || r.student === u.id;
+      // Announcements to the academy or a group of people (not a course).
+      if (r.kind === "announcement" && !r.course)
+        return r.author === u.id || r.audience === "all" || r.audience === u.role + "s";
+      // The community feed: every learner and member of staff.
+      if (r.kind === "feedpost") return r.status === "Published";
       if (!courses.includes(r.course!)) return false;
       if (r.kind === "quiz-key") return teacher;
       if (r.kind === "discussion") return true;
@@ -1123,7 +1139,9 @@ export function view(s: State, u: User) {
   // People who wrote in a course's discussions or reviews are named there.
   const named = new Set(peers);
   for (const r of rows)
-    if (r.kind === "discussion" || r.kind === "review") {
+    // So are the people who post or comment in the community, and senders
+    // of announcements.
+    if (r.kind === "discussion" || r.kind === "review" || r.kind === "feedpost" || r.kind === "announcement") {
       named.add(r.author);
       for (const x of r.replies || []) named.add(x.author);
     }
@@ -2740,6 +2758,102 @@ export function operate(s: State, u: User, p: any) {
     const note = str(p.body, 500);
     for (const id of ids)
       add("boardshare", title, "Sent", { student: id, teacher: u.id, file: file.id, course: course?.id, body: note });
+    return;
+  }
+  // ── Announcements: formatted text, a picture or video, to the academy, a
+  // group of people (administrators), or one course (its teachers).
+  if (p.action === "announce") {
+    check(admin || teacher, "Access denied", 403);
+    ensureAllowed(s, u, "announcement");
+    const audience = choice(p.audience || "course", ["course", "all", "students", "teachers", "parents"]);
+    let course: Row | undefined;
+    if (audience === "course") {
+      course = find(p.course, "course");
+      check(admin || active(s, u, course.id), "Access denied", 403);
+    } else check(admin, "Only administrators can announce to the whole academy", 403);
+    const html = richText.clean(p.body, 30000);
+    const video = str(p.video, 300);
+    if (video) check(!!embedUrl(video) || /^\/api\/files\/[A-Za-z0-9_-]{1,80}$/.test(video), "Use a YouTube or Vimeo link, or an uploaded video", 400);
+    check(html.text.trim().length > 0 || !!video, "Write the announcement", 400);
+    const fields = {
+      body: html.html,
+      course: course?.id,
+      audience: audience === "course" ? undefined : audience,
+      video: video || undefined,
+      pinned: !!p.pinned,
+    };
+    if (p.id) {
+      const r = find(p.id, "announcement");
+      check(admin || r.author === u.id, "Access denied", 403);
+      patch(r, { title: title(), ...fields });
+    } else add("announcement", title(), "Published", fields);
+    return;
+  }
+  if (p.action === "unannounce") {
+    const r = find(p.id, "announcement");
+    check(admin || r.author === u.id, "Access denied", 403);
+    s.rows.splice(s.rows.indexOf(r), 1);
+    return;
+  }
+  // ── The community feed: posts, likes and comments for learners and staff.
+  const feedPost = () => {
+    const r = find(p.id, "feedpost");
+    check(r.status === "Published", "This post was removed", 404);
+    return r;
+  };
+  if (p.action === "feedPost") {
+    ensureAllowed(s, u, "feedpost");
+    const today = new Date().toISOString().slice(0, 10);
+    check(
+      admin || s.rows.filter((r) => r.kind === "feedpost" && r.author === u.id && r.created.startsWith(today)).length < 20,
+      "You have reached today's limit of posts",
+      429,
+    );
+    const body = str(p.body, 3000);
+    const video = str(p.video, 300);
+    if (video) check(!!embedUrl(video), "Use a YouTube or Vimeo link", 400);
+    let file: string | undefined;
+    if (p.file) {
+      const f = find(p.file, "file");
+      check(f.author === u.id && /^image\//.test(f.mode || ""), "Invalid picture", 400);
+      file = f.id;
+    }
+    check(body.trim().length > 0 || !!file || !!video, "Write something to post", 400);
+    add("feedpost", body.slice(0, 80) || "Post", "Published", { body, file, video: video || undefined, likes: [], replies: [] });
+    return;
+  }
+  if (p.action === "feedLike") {
+    const r = feedPost();
+    const likes = r.likes || [];
+    patch(r, { likes: likes.includes(u.id) ? likes.filter((x) => x !== u.id) : [...likes, u.id] });
+    return;
+  }
+  if (p.action === "feedComment") {
+    ensureAllowed(s, u, "feedpost");
+    const r = feedPost();
+    const replies = r.replies || [];
+    check(replies.length < 300, "This post has too many comments", 409);
+    patch(r, { replies: [...replies, { id: crypto.randomUUID(), author: u.id, body: str(p.body, 1500, true), at: new Date().toISOString() }] });
+    if (r.author !== u.id) notify(r.author, "New comment on your post");
+    return;
+  }
+  if (p.action === "feedUncomment") {
+    const r = feedPost();
+    const c = (r.replies || []).find((x) => x.id === p.comment);
+    check(c && (admin || c.author === u.id), "Access denied", 403);
+    patch(r, { replies: r.replies!.filter((x) => x.id !== p.comment) });
+    return;
+  }
+  if (p.action === "feedRemove") {
+    const r = feedPost();
+    check(admin || r.author === u.id, "Access denied", 403);
+    s.rows.splice(s.rows.indexOf(r), 1);
+    return;
+  }
+  if (p.action === "feedPin") {
+    check(admin, "Access denied", 403);
+    const r = feedPost();
+    patch(r, { pinned: !r.pinned });
     return;
   }
   if (p.action === "unrecite") {

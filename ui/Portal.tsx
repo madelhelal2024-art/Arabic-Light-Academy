@@ -87,6 +87,8 @@ const Loading = () => (
 const later = <T,>(load: () => Promise<T>) => dynamic(load as any, { loading: Loading, ssr: false }) as T;
 const ReportsPage = later(() => import("./Reports").then((m) => m.default));
 const SharedBoards = later(() => import("./SharedBoards").then((m) => m.default));
+const AnnouncementsPage = later(() => import("./Announcements").then((m) => m.default));
+const FeedPage = later(() => import("./Feed").then((m) => m.default));
 // The Reports & Analytics pages, each opening its tab.
 const reportPages: Record<string, "overview" | "financial" | "learners" | "teachers" | "courses" | "export"> = {
   "Reports overview": "overview",
@@ -213,7 +215,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Community",
       MessagesSquare,
-      ["Discussions", "Lesson comments", "Reviews", "FAQ"],
+      ["Community feed", "Discussions", "Lesson comments", "Reviews", "FAQ"],
     ],
     [
       "Finance & Commerce",
@@ -265,6 +267,7 @@ const nav: Record<Role, Section[]> = {
       Mail,
       [
         "Announcements",
+        "Community feed",
         "Messages",
         "Discussions",
         "Reviews",
@@ -321,6 +324,7 @@ const nav: Record<Role, Section[]> = {
       MessageSquare,
       [
         "Announcements",
+        "Community feed",
         "Messages",
         "Discussions",
         "Reviews",
@@ -1399,8 +1403,8 @@ export default function Portal({
   );
   const canAdd =
     !parent &&
-    // Payments and class hours have their own page and form.
-    !["payment", "subscription"].includes(kind) &&
+    // Payments, class hours and announcements have their own page and form.
+    !["payment", "subscription", "announcement"].includes(kind) &&
     allowed(kind) &&
     !!descriptors[kind] &&
     (kind === "message" ||
@@ -2959,6 +2963,10 @@ export default function Portal({
                   <p className="empty">{tx("Account not found")}</p>
                 );
               })()
+            ) : page === "Announcements" ? (
+              <AnnouncementsPage rows={rows as any} users={users as any} me={me as any} busy={busy} send={send} />
+            ) : page === "Community feed" && me.role !== "parent" ? (
+              <FeedPage rows={rows as any} users={users as any} me={me as any} busy={busy} send={send} />
             ) : page === "Lesson board" && me.role === "student" ? (
               <SharedBoards rows={rows as any} users={users as any} />
             ) : page === "Lesson board" && (teacher || admin) ? (

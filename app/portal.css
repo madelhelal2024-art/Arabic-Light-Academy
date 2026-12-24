@@ -5588,3 +5588,56 @@ details.panel[open] > summary { margin-bottom: 12px; }
 .pk-thumbs button { position: absolute; top: 2px; inset-inline-end: 2px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: #000a; color: #fff; padding: 0; line-height: 1; }
 .pk-link-add { display: flex; gap: 6px; }
 .pk-link-add input, .pk-date { flex: 1; width: 100%; padding: 6px 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; }
+/* Announcements */
+.ann { display: grid; gap: 16px; }
+.ann-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.ann-bar label { display: grid; gap: 4px; min-width: 220px; }
+.ann-form { display: grid; gap: 12px; }
+.ann-form header { display: flex; justify-content: space-between; align-items: center; }
+.ann-form header h2 { margin: 0; }
+.ann-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.ann-list { display: grid; gap: 14px; }
+.ann-card { display: grid; gap: 10px; }
+.ann-card.pinned { border-inline-start: 4px solid #a65324; }
+.ann-card header { display: flex; justify-content: space-between; gap: 10px; }
+.ann-card h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 6px; }
+.ann-card small { color: #7b7f8c; }
+.ann-pin { width: 16px; height: 16px; color: #a65324; }
+.ann-tools { display: flex; gap: 4px; }
+.ann-video { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; max-width: 760px; }
+.ann-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ann-video-file { width: 100%; max-width: 760px; border-radius: 12px; }
+.rich-view img { max-width: 100%; height: auto; border-radius: 10px; }
+/* Community feed */
+.feed { display: grid; gap: 14px; max-width: 760px; margin-inline: auto; }
+.feed-new { display: grid; grid-template-columns: auto 1fr; gap: 12px; }
+.feed-new textarea { width: 100%; resize: vertical; border: 1px solid #e2dfe3; border-radius: 12px; padding: 10px 12px; font: inherit; }
+.feed-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.feed-tools .feed-video { flex: 1; min-width: 180px; height: 36px; border: 1px solid #e2dfe3; border-radius: 8px; padding: 0 10px; }
+.feed-attached { position: relative; display: inline-block; margin-top: 8px; }
+.feed-attached img { max-height: 160px; border-radius: 10px; }
+.feed-attached button { position: absolute; top: 4px; inset-inline-end: 4px; background: #000a; color: #fff; border-radius: 50%; width: 24px; height: 24px; }
+.feed-avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #fbf2ea; color: #a65324; font-weight: 800; flex: none; }
+.feed-avatar.small { width: 30px; height: 30px; font-size: 12px; }
+.feed-post { display: grid; gap: 10px; }
+.feed-post.pinned { border-inline-start: 4px solid #a65324; }
+.feed-post header { display: flex; align-items: center; gap: 10px; }
+.feed-post header > div { flex: 1; display: grid; }
+.feed-post header small { color: #7b7f8c; }
+.feed-actions { display: flex; gap: 4px; }
+.feed-actions .icon.on { color: #a65324; }
+.feed-text { margin: 0; white-space: pre-wrap; line-height: 1.8; }
+.feed-img { width: 100%; max-height: 520px; object-fit: contain; background: #faf8f5; border-radius: 12px; }
+.feed-post footer { display: flex; gap: 8px; border-top: 1px solid #efedf0; padding-top: 8px; }
+.feed-like { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 6px 10px; border-radius: 8px; cursor: pointer; font: inherit; color: #5b6170; }
+.feed-like:hover { background: #f5f3f6; }
+.feed-like svg { width: 18px; height: 18px; }
+.feed-like.on { color: #c0392b; }
+.feed-like.on svg { fill: currentColor; }
+.feed-comments { display: grid; gap: 10px; background: #faf9fb; border-radius: 12px; padding: 10px; }
+.feed-comment { display: flex; gap: 8px; align-items: flex-start; }
+.feed-comment > div { flex: 1; }
+.feed-comment p { margin: 2px 0 0; white-space: pre-wrap; }
+.feed-comment small { color: #7b7f8c; }
+.feed-reply { display: flex; gap: 8px; }
+.feed-reply input { flex: 1; height: 36px; border: 1px solid #e2dfe3; border-radius: 99px; padding: 0 14px; }
