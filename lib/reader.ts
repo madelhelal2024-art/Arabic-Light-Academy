@@ -440,6 +440,25 @@ export function readerPage(
     (open ? '<button type="button" class="btn secondary" data-full>' + (ar ? "ملء الشاشة" : "Full screen") + "</button>" : "") +
     (next ? '<a class="btn secondary" href="' + read(next.id) + '">' + (ar ? "التالي ←" : "Next →") + "</a>" : "") +
     "</div></div>";
+  // The same surah in the other books of the volume, one tap away.
+  const kinds =
+    (v.shelves || []).length > 1
+      ? '<nav class="rx-kinds" aria-label="' + (ar ? "كتب هذه السورة" : "Books of this surah") + '">' +
+        (v.shelves || [])
+          .map((x, k) => {
+            const same = lessonsOf(s, v.id, k).find((y) => (y.position ?? -1) === (l.position ?? -2));
+            const label = esc(ar ? x.ar : x.en);
+            if (k === n) return '<span class="here" aria-current="page">' + label + "</span>";
+            if (!same || same.status !== "Published") return '<span class="off">' + label + " <em>" + (ar ? "قريبًا" : "Soon") + "</em></span>";
+            return (
+              '<a href="' + read(same.id) + (book && same.pdf ? "/book" : "") + '"' +
+              (!book && can(same) && same.file ? ' data-file="' + img(same.file) + '" data-id="' + esc(same.id) + '"' : "") +
+              ">" + label + (can(same) ? "" : " 🔒") + "</a>"
+            );
+          })
+          .join("") +
+        "</nav>"
+      : "";
   const body = open
     ? (book
         ? // The printed pages, drawn one under another (PDF.js, served here).
@@ -486,7 +505,7 @@ export function readerPage(
       '<section class="rx" data-reader' + (user && open ? ' data-lesson="' + esc(l.id) + '"' : "") + ">" +
       '<div class="rx-edge" data-drawer-edge aria-hidden="true"></div>' +
       drawer +
-      '<main class="rx-main">' + tools + body + "</main></section>",
+      '<main class="rx-main">' + tools + kinds + body + "</main></section>",
   };
 }
 

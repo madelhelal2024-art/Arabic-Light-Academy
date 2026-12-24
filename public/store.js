@@ -43,12 +43,24 @@
     (Number(n) % 1 ? Number(n).toFixed(2) : Number(n)) + " " + c;
   count();
 
+  // The full screen button says what it does now.
+  document.querySelectorAll("[data-full]").forEach((b) => {
+    const label = b.textContent;
+    document.addEventListener("fullscreenchange", () => {
+      b.textContent = document.fullscreenElement ? t("Exit full screen", "خروج من ملء الشاشة") : label;
+    });
+  });
   // Reader: mark a lesson complete (or not), and read it full screen.
   document.addEventListener("click", async (e) => {
     const full = e.target.closest("[data-full]");
     if (full) {
-      const frame = $(".reader-frame");
-      if (frame && frame.requestFullscreen) frame.requestFullscreen();
+      // The whole reader goes full screen: the book with its index and the
+      // switch between the books; pressed again, it leaves full screen.
+      if (document.fullscreenElement) document.exitFullscreen();
+      else {
+        const box = $(".rx-main") || $(".reader-frame");
+        if (box && box.requestFullscreen) box.requestFullscreen();
+      }
       return;
     }
     const b = e.target.closest("[data-read-done]");
@@ -559,6 +571,33 @@
       }
       frame.contentWindow.postMessage({ type: "ala-host" }, "*");
     }
+  });
+  // In full screen, another book of the surah opens in place, so the
+  // reader stays full screen (a new page would leave it).
+  rx.querySelector(".rx-kinds")?.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-file]");
+    if (!a || !frame || !document.fullscreenElement) return;
+    e.preventDefault();
+    const here = rx.querySelector(".rx-kinds .here");
+    if (here) {
+      const link = document.createElement("a");
+      link.href = location.pathname;
+      link.dataset.file = frame.getAttribute("src");
+      link.dataset.id = rx.dataset.lesson || "";
+      link.textContent = here.textContent;
+      here.replaceWith(link);
+    }
+    const now = document.createElement("span");
+    now.className = "here";
+    now.setAttribute("aria-current", "page");
+    now.textContent = a.textContent;
+    const file = a.dataset.file,
+      id = a.dataset.id;
+    a.replaceWith(now);
+    if (id && rx.dataset.lesson) rx.dataset.lesson = id;
+    rx.querySelectorAll("[data-read-done]").forEach((b) => (b.hidden = true));
+    history.replaceState(null, "", a.getAttribute("href"));
+    frame.src = file;
   });
   // The lesson may have sent its contents before this page listened: ask.
   if (frame) {

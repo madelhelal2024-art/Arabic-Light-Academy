@@ -350,4 +350,8 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .rx-toc-list{background:#1e2127;border:1px solid #55412e}
 :where(html[data-theme="dark"]) .rx-toc-list button{color:#dadada}
 :where(html[data-theme="dark"]) .rx-toc-list button:hover{background:#271c13}
+:where(html[data-theme="dark"]) .rx-kinds{background:#1e2127;border:1px solid #4e3c2b}
+:where(html[data-theme="dark"]) .rx-kinds > *{color:#bfc5cd}
+:where(html[data-theme="dark"]) .rx-kinds a:hover{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) .rx-main:fullscreen{background:#261d14}
 /* Hand-written dark-theme rules for the website (appended to public/dark-site.css). */
