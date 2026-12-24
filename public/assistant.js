@@ -3,7 +3,8 @@
 (function () {
   if (document.getElementById("help-fab")) return;
   var ar = (document.documentElement.lang || "").indexOf("ar") === 0;
-  var WA = "201098171277";
+  // The number from the website's settings, else the academy's own.
+  var WA = (document.body && document.body.getAttribute("data-wa")) || "201098171277";
   var T = ar
     ? {
         open: "تحتاج مساعدة؟",

@@ -1534,3 +1534,10 @@ body { font-family: "ALA Honorific", Arial, Tahoma, sans-serif; }
 .article-tags span { background: #fbf2ea; color: #a65324; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 700; }
 .blog-card .badge { background: #a65324; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 11px; margin-inline-end: 6px; }
 .blog-card.featured { outline: 2px solid #a6532455; }
+/* Website settings: social links in the footer, maintenance page */
+footer .social-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+footer .social-links a { display: inline-block; margin: 0; padding: 6px 14px; border: 1px solid #ffffff40; border-radius: 999px; font-size: .85rem; }
+footer .social-links a:hover { background: #ffffff1a; text-decoration: none; }
+.maintenance { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 30px; }
+.maintenance img { max-width: 220px; height: auto; }
+.maintenance p { max-width: 52ch; }

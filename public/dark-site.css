@@ -307,4 +307,6 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .ala-track-outcome strong{color:#d99670}
 :where(html[data-theme="dark"]) .ala-pill{background:#271c13;color:#d99670}
 :where(html[data-theme="dark"]) .article-tags span{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) footer .social-links a{border:1px solid #33333340}
+:where(html[data-theme="dark"]) footer .social-links a:hover{background:#1e21271a}
 /* Hand-written dark-theme rules for the website (appended to public/dark-site.css). */

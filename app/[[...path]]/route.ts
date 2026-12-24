@@ -8,12 +8,16 @@ import {
   programsMenu,
   announcementBar,
   brandStyle,
+  settingsStyle,
+  socialRow,
+  themeDefault,
+  maintenancePage,
 } from "../../lib/site";
 import { load, identify, stopwatch } from "../../lib/server";
 import { xpayReady } from "../../lib/xpay";
 import { seoHead, sizeImages, siteOrigin } from "../../lib/seo";
 import { paypalReady } from "../../lib/paypal";
-import { type State, type User, entitled } from "../../lib/domain";
+import { type State, type User, entitled, siteSettings, SOCIAL_NETWORKS } from "../../lib/domain";
 import { shelfPage, readerPage, seriesPage } from "../../lib/reader";
 import {
   catalogue,
@@ -84,6 +88,14 @@ export async function GET(
   }
   const ar = lang === "ar",
     base = ar ? "/ar" : "";
+  const settings = siteSettings(state);
+  // Under maintenance, visitors see a short notice; the administration
+  // still sees the whole site.
+  if (settings?.maintenance && user?.role !== "admin" && !["robots.txt", "sitemap.xml", "llms.txt"].includes(slug))
+    return new Response(maintenancePage(settings, lang), {
+      status: 503,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "3600", "Cache-Control": "no-store" },
+    });
   // Crawlers: everything public; never the platform, accounts or checkout.
   // Preview and local builds are closed to all of them.
   if (slug === "robots.txt") {
@@ -420,6 +432,17 @@ export async function GET(
         type: p.post ? "article" : "website",
         canonical: p.canonical || undefined,
         indexable: !p.noindex,
+        site: settings
+          ? {
+              phone: settings.phone,
+              whatsapp: settings.whatsapp,
+              email: settings.email,
+              sameAs: SOCIAL_NETWORKS.map((n) => settings.social?.[n]).filter(Boolean) as string[],
+              google: settings.google,
+              bing: settings.bing,
+              image: settings.shareImage,
+            }
+          : undefined,
         crumbs: p.post
           ? [{ name: ar ? "المدونة" : "Blog", path: (ar ? "/ar" : "") + "/blog" }]
           : course
@@ -462,7 +485,7 @@ export async function GET(
   const withNonce = (html: string) =>
     nonce ? html.replace(/<script\b(?![^>]*\bnonce=)/g, '<script nonce="' + nonce + '"') : html;
   return new Response(
-    withNonce(sizeImages(render(page, layout, lang, member, false, extra + notice, dates)))
+    withNonce(themeDefault(sizeImages(render(page, layout, lang, member, false, extra + notice, dates)), settings))
       // The language switch opens this same address in the other language.
       // Light / dark switch beside the language switch.
       .replace(
@@ -487,7 +510,10 @@ export async function GET(
       // The announcement bar sits right under the header.
       .replace("</header>", () => "</header>" + announcementBar(state, lang))
       // Canonical, hreflang, sharing cards, icons and the JSON-LD graph.
-      .replace("</head>", (_m: string, _at: number, whole: string) => seo(page!, whole) + brandStyle(state, lang) + "</head>")
+      .replace("</head>", (_m: string, _at: number, whole: string) => seo(page!, whole) + brandStyle(state, lang) + settingsStyle(settings) + "</head>")
+      // The footer's social links and the help button's WhatsApp number.
+      .replace('<div class="copyright">', () => socialRow(settings, lang) + '<div class="copyright">')
+      .replace(/<body\b/, () => '<body data-wa="' + (settings?.whatsapp || "") + '"')
       .replace(
         "</body>",
         ["bookstore", "courses", "signup"].includes(slug)

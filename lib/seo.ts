@@ -21,6 +21,8 @@ export type SeoInput = {
   canonical?: string; // an address set by the editor, which wins
   extra?: object[]; // more schema.org nodes, e.g. a Course
   indexable: boolean;
+  // From the website's settings.
+  site?: { phone?: string; whatsapp?: string; email?: string; sameAs?: string[]; google?: string; bing?: string; image?: string };
 };
 
 const esc = (s: string) =>
@@ -37,7 +39,7 @@ const abs = (origin: string, u?: string) =>
 export function seoHead(p: SeoInput, html: string) {
   const self = p.paths[p.lang] || "/";
   const url = p.canonical ? abs(p.origin, p.canonical) : p.origin + self;
-  const image = abs(p.origin, p.image) || p.origin + "/og-default.png";
+  const image = abs(p.origin, p.image) || abs(p.origin, p.site?.image) || p.origin + "/og-default.png";
   const org = p.origin + "/#organization";
   const site = p.origin + "/#website";
   const pageId = url + "#webpage";
@@ -47,9 +49,9 @@ export function seoHead(p: SeoInput, html: string) {
   // Social profiles: only those the page itself links to.
   const sameAs = [
     ...new Set(
-      (html.match(/https:\/\/(?:www\.)?(?:facebook|instagram|youtube|tiktok|linkedin|x|twitter)\.com\/[^"'\s<>]+/g) || []).map(
+      [...(p.site?.sameAs || []), ...(html.match(/https:\/\/(?:www\.)?(?:facebook|instagram|youtube|tiktok|linkedin|x|twitter)\.com\/[^"'\s<>]+/g) || []).map(
         (u) => u.replace(/&amp;/g, "&"),
-      ),
+      )],
     ),
   ];
   const graph: object[] = [
@@ -64,7 +66,8 @@ export function seoHead(p: SeoInput, html: string) {
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "customer service",
-        telephone: "+" + WHATSAPP,
+        telephone: p.site?.phone || "+" + (p.site?.whatsapp || WHATSAPP),
+        ...(p.site?.email ? { email: p.site.email } : {}),
         availableLanguage: ["Arabic", "English"],
       },
     },
@@ -125,7 +128,7 @@ export function seoHead(p: SeoInput, html: string) {
     '<meta name="theme-color" content="#a65324">',
     // Ownership checks for Google Search Console and Bing Webmaster Tools,
     // set as environment variables (the code from each tool's "HTML tag").
-    ...verification(),
+    ...verification(p.site),
     '<link rel="icon" href="/favicon.ico" sizes="48x48">',
     '<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">',
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
@@ -152,13 +155,13 @@ export function sizeImages(html: string) {
   });
 }
 
-function verification() {
+function verification(site?: SeoInput["site"]) {
   const tag = (name: string, value?: string) =>
     value && /^[\w-]{10,100}$/.test(value.trim())
       ? ['<meta name="' + name + '" content="' + value.trim() + '">']
       : [];
   return [
-    ...tag("google-site-verification", process.env.GOOGLE_SITE_VERIFICATION),
-    ...tag("msvalidate.01", process.env.BING_SITE_VERIFICATION),
+    ...tag("google-site-verification", site?.google || process.env.GOOGLE_SITE_VERIFICATION),
+    ...tag("msvalidate.01", site?.bing || process.env.BING_SITE_VERIFICATION),
   ];
 }

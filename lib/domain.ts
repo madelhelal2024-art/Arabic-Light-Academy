@@ -34,6 +34,9 @@ export type Row = {
   bar?: { items: { en: string; ar: string; href: string }[]; tone: string; speed: number };
   // The website's one identity: colours, fonts and corners.
   brand?: Brand;
+  // The website's settings: contact, social links, search, header and
+  // footer, maintenance and extra style.
+  settings?: SiteSettings;
   // A catalogue entry's number of lessons.
   lessonCount?: number;
   // A quiz built from a question bank keeps the bank it came from.
@@ -2708,6 +2711,46 @@ export function operate(s: State, u: User, p: any) {
     placeAt(learner.id, ref, Math.trunc(Number(p.page)));
     return;
   }
+  if (p.action === "saveSiteSettings") {
+    check(admin);
+    const v = p.settings || {};
+    const link = (x: unknown) => {
+      const u = str(x, 300).trim();
+      if (!u) return "";
+      check(/^https:\/\/[^\s"'<>]+$/.test(u), "Use a full https:// link", 400);
+      return u;
+    };
+    const token = (x: unknown) => {
+      const t = str(x, 100).trim();
+      check(!t || /^[\w-]{10,100}$/.test(t), "Check the verification code", 400);
+      return t;
+    };
+    const settings: SiteSettings = {
+      whatsapp: str(v.whatsapp, 20).replace(/[^\d]/g, ""),
+      phone: str(v.phone, 30).trim(),
+      email: str(v.email, 120).trim(),
+      address: str(v.address, 200).trim(),
+      arAddress: str(v.arAddress, 200).trim(),
+      social: Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n, link(v.social?.[n])]).filter(([, u]) => u)),
+      google: token(v.google),
+      bing: token(v.bing),
+      shareImage: str(v.shareImage, 300).trim(),
+      sticky: v.sticky !== false,
+      footer: choice(v.footer || "standard", ["standard", "simple"]),
+      mode: choice(v.mode || "device", ["device", "light", "dark"]),
+      maintenance: !!v.maintenance,
+      maintenanceText: str(v.maintenanceText, 400),
+      arMaintenanceText: str(v.arMaintenanceText, 400),
+      css: str(v.css, 20000).replace(/</g, ""),
+    };
+    check(!settings.whatsapp || settings.whatsapp.length >= 8, "Check the WhatsApp number (with the country code)", 400);
+    check(!settings.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.email), "Check the email address", 400);
+    if (settings.shareImage) safeUrl(settings.shareImage);
+    const row = s.rows.find((r) => r.kind === "sitesettings");
+    if (row) patch(row, { status: "Published", settings });
+    else add("sitesettings", "Website settings", "Published", { settings });
+    return;
+  }
   if (p.action === "saveBrand") {
     // The website's identity, applied to every page at once.
     check(admin);
@@ -3743,3 +3786,26 @@ export const BRAND_DEFAULT: Brand = {
   enFont: "Arial",
   radius: "soft",
 };
+
+export const SOCIAL_NETWORKS = ["facebook", "instagram", "youtube", "x", "tiktok", "linkedin", "telegram"];
+export type SiteSettings = {
+  whatsapp: string;
+  phone: string;
+  email: string;
+  address: string;
+  arAddress: string;
+  social: Record<string, string>;
+  google: string;
+  bing: string;
+  shareImage: string;
+  sticky: boolean;
+  footer: string;
+  mode: string;
+  maintenance: boolean;
+  maintenanceText: string;
+  arMaintenanceText: string;
+  css: string;
+};
+export function siteSettings(s: State): SiteSettings | undefined {
+  return s.rows.find((r) => r.kind === "sitesettings" && r.status === "Published")?.settings;
+}

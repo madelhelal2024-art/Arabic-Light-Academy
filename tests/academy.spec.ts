@@ -4229,3 +4229,66 @@ test("Visual editor (Puck): edit one text, the rest of the page is kept, then pu
   expect(await (await page.request.get("/visual-qa")).text()).toContain("About the academy (edited)");
   void field;
 });
+
+test("Site settings: contact, social links, search codes, footer, mode and maintenance", async ({ page, playwright }) => {
+  await sign(page, "admin");
+  const settings = {
+    whatsapp: "201000000001", phone: "+20 100 000 0001", email: "hello@academy.test", address: "", arAddress: "",
+    social: { facebook: "https://www.facebook.com/academy.qa", youtube: "https://www.youtube.com/@academyqa" },
+    google: "GoogleCode_1234567890", bing: "", shareImage: "", sticky: false, footer: "simple", mode: "dark",
+    maintenance: false, maintenanceText: "", arMaintenanceText: "", css: ".qa-extra{color:red}",
+  };
+  await act(page, { action: "saveSiteSettings", settings: { ...settings, social: { facebook: "javascript:alert(1)" } } }, 400);
+  await act(page, { action: "saveSiteSettings", settings });
+  const html = await (await page.request.get("/")).text();
+  expect(html).toContain('data-wa="201000000001"');
+  expect(html).toContain('href="https://www.facebook.com/academy.qa"');
+  expect(html).toContain('<meta name="google-site-verification" content="GoogleCode_1234567890">');
+  expect(html).toContain('"telephone":"+20 100 000 0001"');
+  expect(html).toContain('"https://www.youtube.com/@academyqa"');
+  expect(html).toContain(".header{position:relative!important}");
+  expect(html).toContain(".qa-extra{color:red}");
+  expect(html).toContain("t='dark'");
+  // The settings page shows what is saved.
+  await page.goto("/lms/admin#Site%20settings");
+  await page.reload();
+  await expect(page.getByLabel("WhatsApp number")).toHaveValue("201000000001");
+  // Maintenance: visitors get the notice, the administration the site.
+  await act(page, { action: "saveSiteSettings", settings: { ...settings, maintenance: true, maintenanceText: "Back at noon." } });
+  const visitor = await playwright.request.newContext({ baseURL: base });
+  const shut = await visitor.get("/about");
+  expect(shut.status()).toBe(503);
+  expect(await shut.text()).toContain("Back at noon.");
+  expect((await page.request.get("/about")).status()).toBe(200);
+  // Sign-in stays open, so the administration can come in.
+  expect((await visitor.get("/login")).status()).toBe(200);
+  await act(page, { action: "saveSiteSettings", settings: { ...settings, maintenance: false, mode: "device", css: "", sticky: true, footer: "standard" } });
+  expect((await visitor.get("/about")).status()).toBe(200);
+  await visitor.dispose();
+});
+
+test("Menus & navigation: rename, add and publish the main menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await sign(page, "admin");
+  await page.goto("/lms/admin#Menus%20%26%20navigation");
+  await page.reload();
+  const editor = page.locator(".menu-editor");
+  const items = editor.locator(".menu-items li");
+  await expect(items.first()).toBeVisible();
+  const before = await items.count();
+  expect(before).toBeGreaterThan(3);
+  await items.nth(1).getByLabel("Name in English").fill("Our programs");
+  await editor.getByRole("button", { name: "Add a link" }).click();
+  await expect(items).toHaveCount(before + 1);
+  const added = items.nth(before);
+  await added.getByLabel("Name in Arabic").fill("الأسئلة");
+  await added.getByLabel("Name in English").fill("Questions");
+  await added.getByLabel("Goes to").selectOption({ label: /\(\/placement\)/ } as any).catch(() => {});
+  await added.getByRole("button", { name: "Move up" }).click();
+  await editor.getByRole("button", { name: "Publish the menu" }).click();
+  await expect(editor.getByRole("status")).toContainText("published");
+  const html = await (await page.request.get("/")).text();
+  expect(html).toContain("Our programs");
+  expect(html).toContain(">Questions</a>");
+  expect(await (await page.request.get("/ar")).text()).toContain(">الأسئلة</a>");
+});

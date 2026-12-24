@@ -85,6 +85,8 @@ const Loading = () => (
   </div>
 );
 const later = <T,>(load: () => Promise<T>) => dynamic(load as any, { loading: Loading, ssr: false }) as T;
+const MenuEditor = later(() => import("./MenuEditor").then((m) => m.default));
+const SiteSettings = later(() => import("./SiteSettings").then((m) => m.default));
 const BrandStudio = later(() => import("./BrandStudio").then((m) => m.default));
 const CourseBuilder = later(() => import("./CourseBuilder").then((m) => m.default));
 const Outline = later(() => import("./CourseBuilder").then((m) => m.Outline));
@@ -144,7 +146,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Site Builder",
       PanelsTopLeft,
-      ["Website Studio", "Design & appearance", "Announcement bar", "Blog posts", "Placement requests", "Contact inbox"],
+      ["Website Studio", "Design & appearance", "Menus & navigation", "Site settings", "Blog posts", "Announcement bar", "Placement requests", "Contact inbox"],
     ],
     [
       "Learning Content",
@@ -2898,6 +2900,10 @@ export default function Portal({
               />
             ) : page === "Dashboard" ? (
               dashboard
+            ) : page === "Menus & navigation" && admin ? (
+              <MenuEditor rows={rows} update={update} />
+            ) : page === "Site settings" && admin ? (
+              <SiteSettings rows={rows} update={update} go={go} />
             ) : page === "Design & appearance" && admin ? (
               <BrandStudio rows={rows} update={update} />
             ) : page === "Announcement bar" && admin ? (

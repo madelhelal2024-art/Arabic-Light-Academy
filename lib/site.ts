@@ -14,6 +14,7 @@ import {
   type User,
   BRAND_FONTS,
   type Brand,
+  type SiteSettings,
 } from "./domain";
 export type Locale = "en" | "ar";
 export type Style = {
@@ -1099,5 +1100,62 @@ export function brandCss(b: Brand, lang: Locale) {
     L + ".btn:not(.secondary):hover{background:color-mix(in srgb,var(--accent) 82%,#000)}" +
     L + ".btn.secondary{color:var(--accent);border-color:var(--copper);background:#fff}" +
     L + ".links a[aria-current=page]{background:color-mix(in srgb,var(--copper) 22%,#fff)}</style>"
+  );
+}
+
+// The website's settings on every page: header and footer style, extra
+// style, the visitors' default mode, and the social links in the footer.
+const socialNames: Record<string, string> = {
+  facebook: "Facebook",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  x: "X",
+  tiktok: "TikTok",
+  linkedin: "LinkedIn",
+  telegram: "Telegram",
+};
+export function settingsStyle(st?: SiteSettings) {
+  if (!st) return "";
+  const rules = [
+    st.sticky === false ? ".header{position:relative!important}" : "",
+    st.footer === "simple" ? "footer .footer-grid>div:not(:first-child){display:none}footer .footer-grid{grid-template-columns:1fr}" : "",
+    st.css ? st.css.replace(/</g, "") : "",
+  ].join("");
+  return rules ? '<style id="site-settings">' + rules + "</style>" : "";
+}
+export function socialRow(st: SiteSettings | undefined, lang: Locale) {
+  const list = Object.entries(st?.social || {}).filter(([n, u]) => socialNames[n] && /^https:\/\//.test(u));
+  if (!list.length) return "";
+  return (
+    '<nav class="social-links" aria-label="' +
+    (lang === "ar" ? "حساباتنا على مواقع التواصل" : "Our social media") +
+    '">' +
+    list
+      .map(([n, u]) => '<a href="' + esc(u) + '" target="_blank" rel="noopener me">' + esc(socialNames[n]) + "</a>")
+      .join("") +
+    "</nav>"
+  );
+}
+// The visitors' default mode when they have not chosen one.
+export function themeDefault(html: string, st?: SiteSettings) {
+  if (!st || st.mode === "device" || !st.mode) return html;
+  return html.replace(
+    "t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'",
+    "t='" + (st.mode === "dark" ? "dark" : "light") + "'",
+  );
+}
+// The page visitors see while the site is under maintenance.
+export function maintenancePage(st: SiteSettings, lang: Locale) {
+  const ar = lang === "ar";
+  const text = (ar ? st.arMaintenanceText : st.maintenanceText) || (ar ? "نعمل على تحسين الموقع وسنعود قريبًا." : "We are improving the website and will be back soon.");
+  return (
+    '<!doctype html><html lang="' + lang + '" dir="' + (ar ? "rtl" : "ltr") +
+    '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>' +
+    (ar ? "أكاديمية نور العربية" : "Arabic Light Academy") +
+    '</title><link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"></head><body><main class="maintenance"><img src="/v18/logo.png" alt="' +
+    (ar ? "أكاديمية نور العربية" : "Arabic Light Academy") +
+    '" width="226" height="50"/><h1>' + (ar ? "الموقع تحت الصيانة" : "Under maintenance") + "</h1><p>" + esc(text) + "</p>" +
+    (st.whatsapp ? '<a class="btn" href="https://wa.me/' + esc(st.whatsapp) + '">' + (ar ? "تواصل معنا على واتساب" : "Message us on WhatsApp") + "</a>" : "") +
+    '<p><a href="/login">' + (ar ? "دخول المنصة" : "Platform sign-in") + "</a></p></main></body></html>"
   );
 }
