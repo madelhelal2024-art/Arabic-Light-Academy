@@ -5881,3 +5881,14 @@ html[data-theme="dark"] form:fullscreen, html[data-theme="dark"] .exam-run:fulls
 .embed-card .embed-slot.doc iframe { height: max(600px, 82vh); }
 .embed-slot .embed-shield { top: 0; }
 .embed-slot.audio .embed-shield { height: 56px; width: 56px; }
+/* Sign-in: clear text on the picture */
+.lc { background: #1b120a59; border-color: #ffffff4d; color: #fff; text-shadow: 0 1px 3px #0008; }
+.lc small { opacity: 1; color: #fdf1e6; font-size: 12.5px; }
+.login-copy span { color: #fff; opacity: .95; text-shadow: 0 1px 4px #0009; }
+.login-rotate h2 { font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-weight: 800; font-size: clamp(28px, 2.6vw, 50px); line-height: 1.3; text-shadow: 0 2px 12px #000a; }
+.login-photo { background: linear-gradient(0deg, #1b120af5, #1b120a80 45%, #1b120a40), url(/v18/1.webp) center/cover; }
+.login form p, .login form small, .login .signup-link { color: #4b5563; }
+.login label { color: #1f2937; font-weight: 600; }
+.login .lc span { letter-spacing: normal; font-size: 15px; }
+.login .lc small { color: #fdf1e6 !important; letter-spacing: normal; font-size: 12.5px; font-weight: 500; display: block !important; justify-content: start !important; }
+.login .lc span small { margin-top: 2px; }

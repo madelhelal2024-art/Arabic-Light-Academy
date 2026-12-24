@@ -616,4 +616,7 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .tf-yes{color:#68df94}
 :where(html[data-theme="dark"]) .tf-no{color:#e27272}
 :where(html[data-theme="dark"]) .embed-card .embed-slot.audio iframe{background:#1e2127}
+:where(html[data-theme="dark"]) .lc{border-color:#3333334d}
+:where(html[data-theme="dark"]) .login form p,:where(html[data-theme="dark"]) .login form small,:where(html[data-theme="dark"]) .login .signup-link{color:#bfc5cd}
+:where(html[data-theme="dark"]) .login label{color:#d5d9de}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */
