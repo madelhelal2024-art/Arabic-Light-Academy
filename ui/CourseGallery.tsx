@@ -104,7 +104,7 @@ export function CourseCard({
             </span>
           ) : null}
         </div>
-        {(open || edit) && (
+        {(open || edit || study) && (
           <div className="row actions">
             {open && (
               <button type="button" onClick={open}>
@@ -113,7 +113,7 @@ export function CourseCard({
             )}
             {study && lessons > 0 && (
               <button type="button" onClick={study}>
-                <GraduationCap /> {tx("Student view")}
+                <GraduationCap /> {tx(open ? "Student view" : "Open the course")}
               </button>
             )}
             {edit && (
@@ -143,7 +143,7 @@ export default function CourseGallery({
   create?: () => void;
   rows: Row[];
   canEdit: (c: Row) => boolean;
-  open: (c: Row) => void;
+  open?: (c: Row) => void;
   edit: (c: Row) => void;
 }) {
   const [query, search] = useState("");
@@ -320,7 +320,7 @@ export default function CourseGallery({
                   units={c.units?.length || 0}
                   students={counts.students.get(c.id)?.size || 0}
                   minutes={lessons.reduce((n, l) => n + (l.minutes || 0), 0)}
-                  open={() => open(c)}
+                  open={open ? () => open(c) : undefined}
                   edit={canEdit(c) ? () => edit(c) : undefined}
                   study={study ? () => study(c) : undefined}
                 />

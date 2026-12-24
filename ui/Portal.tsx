@@ -265,7 +265,8 @@ const nav: Record<Role, Section[]> = {
     [
       "Courses & Content",
       BookOpen,
-      ["Courses", "Curriculum", "Resources", "Lesson board"],
+      // A teacher opens a course as the learner sees it (no separate curriculum page).
+      ["Courses", "Resources", "Lesson board"],
     ],
     [
       "Live Sessions",
@@ -3346,11 +3347,7 @@ export default function Portal({
                 create={admin ? () => go("Create a new course") : undefined}
                 rows={rows}
                 canEdit={canBuild}
-                open={(r) =>
-                  admin
-                    ? viewCourse({ mode: "details", id: r.id })
-                    : show("details", r)
-                }
+                open={admin ? (r) => viewCourse({ mode: "details", id: r.id }) : undefined}
                 edit={(r) => {
                   err("");
                   build(r);
