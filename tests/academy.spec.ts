@@ -4071,6 +4071,60 @@ test("Lesson board: a PDF becomes board pages to write on; pictures are the acad
   await expect(page.locator(".bd-bgimg")).toHaveCount(0);
 });
 
+test("Lesson board: the teacher sends a page to a group, less one learner; learners see it in their dashboard", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const { randomBytes } = await import("node:crypto");
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.email === "teacher@academy.test").id;
+  const learner = info.users.find((u: any) => u.email === "student@academy.test");
+  const otherPw = randomBytes(24).toString("hex");
+  const other = (
+    await act(page, { action: "account", name: "Left-out learner", email: "left-out@example.test", password: otherPw, role: "student" })
+  ).users.find((x: any) => x.email === "left-out@example.test");
+  const made = await act(page, { action: "create", kind: "course", teacher: teacherId, title: "Send class", program: "Arabic Language" });
+  const course = made.rows.find((r: any) => r.kind === "course" && r.title === "Send class");
+  await act(page, { action: "status", id: course.id, status: "Published" });
+  for (const id of [learner.id, other.id]) await act(page, { action: "create", kind: "enrollment", course: course.id, student: id });
+
+  const ctx = await browser.newContext({ baseURL: base });
+  const t = await ctx.newPage();
+  await sign(t, "teacher");
+  await t.goto("/board");
+  await t.locator(".bd-lang").click();
+  await expect(t.locator(".bd-mpage, .bd-mushaf").first()).toBeVisible({ timeout: 20000 });
+  await t.getByRole("tab", { name: "الطالب" }).click();
+  const send = t.locator(".bd-send");
+  await send.getByRole("combobox", { name: "المجموعة" }).selectOption(course.id);
+  await expect(send.locator(".bd-checks label")).toHaveCount(2);
+  // Leave one learner out.
+  await send.locator(".bd-checks label").filter({ hasText: "Left-out learner" }).locator("input").uncheck();
+  await send.getByRole("textbox", { name: "عنوان (اختياري)" }).fill("Homework page");
+  await send.getByRole("button", { name: /إرسال الصفحة الحالية \(1\)/ }).click();
+  await expect(send.getByRole("status")).toContainText("أُرسلت إلى 1 من", { timeout: 30000 });
+
+  // The learner it was sent to sees it, and can open its picture.
+  const st = await (await browser.newContext({ baseURL: base })).newPage();
+  await sign(st, "student");
+  await openFromMenu(st, "My learning", "Lesson board");
+  const card = st.locator(".sb-card").filter({ hasText: "Homework page" });
+  await expect(card).toBeVisible();
+  const src = (await card.locator("img").getAttribute("src"))!;
+  expect((await st.request.get(src)).status()).toBe(200);
+  await card.click();
+  await expect(st.locator(".sb-view img")).toBeVisible();
+
+  // The one left out has nothing, and cannot open the picture.
+  const lo = await (await browser.newContext({ baseURL: base })).newPage();
+  await act(lo, { action: "login", email: "left-out@example.test", password: otherPw });
+  const theirs = await (await lo.request.get("/api/academy")).json();
+  expect(theirs.rows.some((r: any) => r.kind === "boardshare")).toBe(false);
+  expect((await lo.request.get(src)).status()).toBeGreaterThanOrEqual(400);
+  // Only learners the teacher teaches can be sent to.
+  const admin = info.users.find((u: any) => u.email === "admin@academy.test");
+  await act(t, { action: "boardSend", file: src.split("/").pop(), students: [admin.id], title: "x" }, 400);
+});
+
 test("Lesson board: the printed Madani mushaf, two facing pages with tappable words", async ({ page }) => {
   test.setTimeout(90_000);
   await sign(page, "teacher");

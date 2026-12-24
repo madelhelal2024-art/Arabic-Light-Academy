@@ -268,3 +268,13 @@
 .bd-side form.bd-row input { flex: 1; min-width: 0; }
 .bd-side .bd-file input { display: none !important; }
 .bd-sheet:has(> .bd-bgimg) { background: #fff; }
+/* Sending the board to learners */
+.bd-send { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.bd-checks { display: grid; gap: 4px; max-height: 220px; overflow: auto; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.bd-checks label { display: flex !important; align-items: center; gap: 8px; color: var(--ink) !important; font-size: 13px; }
+.bd-send-btn { height: 38px; border: 0; border-radius: 8px; background: #a65324; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.bd-send-btn:disabled { opacity: .5; cursor: default; }
+.bd-side .bd-checks input[type=checkbox] { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #a65324; }
+.bd-side .bd-checks label { flex-direction: row; justify-content: flex-start; }
+.bd-side .bd-send-btn { background: #a65324; color: #fff; border: 0; font-weight: 700; }
+.bd-side .bd-send-btn:hover:not(:disabled) { background: #8e4519; }

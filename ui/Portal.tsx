@@ -86,6 +86,7 @@ const Loading = () => (
 );
 const later = <T,>(load: () => Promise<T>) => dynamic(load as any, { loading: Loading, ssr: false }) as T;
 const ReportsPage = later(() => import("./Reports").then((m) => m.default));
+const SharedBoards = later(() => import("./SharedBoards").then((m) => m.default));
 // The Reports & Analytics pages, each opening its tab.
 const reportPages: Record<string, "overview" | "financial" | "learners" | "teachers" | "courses" | "export"> = {
   "Reports overview": "overview",
@@ -293,6 +294,7 @@ const nav: Record<Role, Section[]> = {
       [
         "Curriculum",
         "Class schedule",
+        "Lesson board",
         "Recordings",
         "Attendance",
         "Resources",
@@ -2957,6 +2959,8 @@ export default function Portal({
                   <p className="empty">{tx("Account not found")}</p>
                 );
               })()
+            ) : page === "Lesson board" && me.role === "student" ? (
+              <SharedBoards rows={rows as any} users={users as any} />
             ) : page === "Lesson board" && (teacher || admin) ? (
               <LessonBoard lang={lang} user={me.id} embedded />
             ) : page === "Reports" || page === "Progress" ? (

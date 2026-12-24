@@ -75,7 +75,8 @@ type Surface = {
 };
 type Learner = { id: string; name: string };
 type RecError = { id: string; ref: string; type: string; page?: number; note: string; at: string };
-type Record_ = { learners: Learner[]; errors: RecError[]; place: { ref: string; page?: number; at: string } | null };
+type Group = { id: string; title: string; students: string[] };
+type Record_ = { learners: Learner[]; groups?: Group[]; errors: RecError[]; place: { ref: string; page?: number; at: string } | null };
 // Recitation error types (PRD Q3), stored in English, shown in either language.
 const ERRORS: [string, string, string, string][] = [
   ["Memorization", "حفظ", "Memorization", "#b91c1c"],
@@ -212,6 +213,15 @@ const words: Record<string, [string, string]> = {
   uploading: ["جارٍ الرفع…", "Uploading…"],
   uploadFailed: ["تعذّر الرفع. أعد المحاولة.", "The upload failed. Try again."],
   pdfFirst: ["أُضيفت أول ٤٠ صفحة من الملف.", "The file's first 40 pages were added."],
+  sendTitle: ["إرسال السبورة للطلاب", "Send the board to learners"],
+  group: ["المجموعة", "Group"],
+  allMine: ["كل طلابي", "All my learners"],
+  sendLabel: ["عنوان (اختياري)", "Title (optional)"],
+  sendNow: ["إرسال الصفحة الحالية", "Send this page"],
+  sending: ["جارٍ الإرسال…", "Sending…"],
+  sent: ["أُرسلت إلى {n} من الطلاب.", "Sent to {n} learners."],
+  sendHint: ["أزل العلامة عن أي طالب لا تريد الإرسال إليه. تظهر الصفحة للطالب في «السبورة» بلوحته.", "Untick anyone who should not get it. Learners find it under Board in their dashboard."],
+  noLearners: ["لا يوجد طلاب مسجّلون في مقرراتك بعد.", "No learners are enrolled in your courses yet."],
   english: ["الإنجليزية", "English"],
   french: ["الفرنسية", "French"],
   german: ["الألمانية", "German"],
@@ -336,6 +346,12 @@ export default function Board({
   // page winning, so a dropped connection or another device loses nothing.
   const [student, setStudent] = useState<string | null>(null);
   const [learners, setLearners] = useState<Learner[]>([]);
+  // Sending the board to learners: a group (or all), less anyone left out.
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [sendGroup, setSendGroup] = useState("");
+  const [leftOut, setLeftOut] = useState<string[]>([]);
+  const [sendTitle, setSendTitle] = useState("");
+  const [sendState, setSendState] = useState("");
   const [record, setRecord] = useState<Record_ | null>(null);
   const [sync, setSync] = useState<"local" | "saving" | "saved" | "offline">("local");
   const dirty = useRef<Set<string>>(new Set());
@@ -353,6 +369,7 @@ export default function Board({
     api({ action: "boardRecord", student: "" })
       .then((r: Record_) => {
         setLearners(r.learners);
+        setGroups(r.groups || []);
         setStudent(r.learners.some((x) => x.id === last) ? last : "");
       })
       .catch(() => setStudent(last));
@@ -738,6 +755,45 @@ export default function Board({
 
   // Download the page as a picture: the browser draws the same page that is
   // on screen (text, marks, writing and drawing), at twice its size.
+  // The board as a picture (the same as the download).
+  const capture = async (): Promise<Blob> => {
+    const el = sheetBox.current!;
+    el.classList.add("exporting");
+    try {
+      const { toBlob } = await import("html-to-image");
+      const opts = {
+        width: WIDTH,
+        height,
+        pixelRatio: 1.5,
+        cacheBust: false,
+        style: { transform: "none", boxShadow: "none", borderRadius: "0" },
+        filter: (n: HTMLElement) => !n.classList?.contains("bd-catch") && !n.classList?.contains("bd-note-grip"),
+      };
+      await toBlob(el, opts);
+      const blob = await toBlob(el, opts);
+      if (!blob) throw new Error("empty");
+      return toJpeg(await createImageBitmap(blob), 2400);
+    } finally {
+      el.classList.remove("exporting");
+    }
+  };
+  const sendTo = groups.find((g) => g.id === sendGroup)?.students || learners.map((x) => x.id);
+  const chosen = sendTo.filter((id) => !leftOut.includes(id));
+  const sendBoard = async () => {
+    if (!chosen.length) return;
+    setSendState(t("sending"));
+    try {
+      const url = await uploadPicture(await capture(), "board.jpg");
+      const label =
+        sendTitle.trim() ||
+        (mode === "quran" ? (sura ? "سورة " + sura.name + " · " : "") + t("page") + " " + shown.join("–") : mode === "letters" ? t("letters") + " · " + LETTERS[letter - 1].ch : t("blank") + " " + blank);
+      await api({ action: "boardSend", file: url.split("/").pop(), students: chosen, course: sendGroup || undefined, title: label });
+      setSendState(t("sent").replace("{n}", String(chosen.length)));
+      setSendTitle("");
+    } catch (e: any) {
+      setSendState(e?.message || t("uploadFailed"));
+    }
+  };
   const download = async () => {
     const el = sheetBox.current;
     if (!el || saving) return;
@@ -1325,6 +1381,49 @@ export default function Board({
                 ))}
               </select>
             </label>
+            )}
+            {sideTab === "student" && (
+              <section className="bd-send" aria-label={t("sendTitle")}>
+                <h2>{t("sendTitle")}</h2>
+                {!learners.length ? (
+                  <p className="bd-small">{t("noLearners")}</p>
+                ) : (
+                  <>
+                    <label>
+                      {t("group")}
+                      <select value={sendGroup} onChange={(e) => { setSendGroup(e.target.value); setLeftOut([]); }}>
+                        <option value="">{t("allMine")}</option>
+                        {groups.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.title} ({g.students.length})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="bd-checks">
+                      {sendTo.map((id) => (
+                        <label key={id}>
+                          <input
+                            type="checkbox"
+                            checked={!leftOut.includes(id)}
+                            onChange={(e) => setLeftOut((l) => (e.target.checked ? l.filter((x) => x !== id) : [...l, id]))}
+                          />
+                          {learners.find((x) => x.id === id)?.name || id}
+                        </label>
+                      ))}
+                    </div>
+                    <label>
+                      {t("sendLabel")}
+                      <input value={sendTitle} maxLength={120} onChange={(e) => setSendTitle(e.target.value)} />
+                    </label>
+                    <button type="button" className="bd-send-btn" disabled={!chosen.length || sendState === t("sending")} onClick={sendBoard}>
+                      {t("sendNow")} ({chosen.length})
+                    </button>
+                    {sendState && <p className="bd-small" role="status">{sendState}</p>}
+                    <p className="bd-small">{t("sendHint")}</p>
+                  </>
+                )}
+              </section>
             )}
             {mode === "quran" && sideTab === "main" && (
               <>

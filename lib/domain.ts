@@ -755,7 +755,28 @@ export function adminStats(s: State, u: User) {
 export function boardRecord(s: State, u: User, student: string) {
   check(u.role === "admin" || u.role === "teacher", "Access denied", 403);
   const learners = boardLearners(s, u).map((x) => ({ id: x.id, name: x.name }));
-  if (!student) return { learners, errors: [], place: null };
+  // The teacher's groups: each published course with its active learners.
+  const mineIds = new Set(learners.map((x) => x.id));
+  const groups = s.rows
+    .filter(
+      (r) =>
+        r.kind === "course" &&
+        r.status === "Published" &&
+        (u.role === "admin" || r.teacher === u.id || !!r.team?.includes(u.id)),
+    )
+    .map((c) => ({
+      id: c.id,
+      title: c.title,
+      students: [
+        ...new Set(
+          s.rows
+            .filter((r) => r.kind === "enrollment" && r.status === "Active" && r.course === c.id && mineIds.has(r.student!))
+            .map((r) => r.student!),
+        ),
+      ],
+    }))
+    .filter((g) => g.students.length);
+  if (!student) return { learners, groups, errors: [], place: null };
   check(boardTeaches(s, u, student), "Access denied", 403);
   const mine = (r: Row) => r.student === student && (u.role === "admin" || r.author === u.id);
   const errors = s.rows
@@ -766,6 +787,7 @@ export function boardRecord(s: State, u: User, student: string) {
     .sort((a, b) => b.updated.localeCompare(a.updated))[0];
   return {
     learners,
+    groups,
     errors,
     place: place ? { ref: place.ref!, page: place.position, at: place.updated } : null,
   };
@@ -1002,6 +1024,8 @@ export function view(s: State, u: User) {
       // recorded them and by the learner (and, through view, admins).
       if (r.kind === "recitation" || r.kind === "reciteplace")
         return r.author === u.id || r.student === u.id;
+      // A board page sent to a learner: theirs and the sender's.
+      if (r.kind === "boardshare") return r.author === u.id || r.student === u.id;
       if (!courses.includes(r.course!)) return false;
       if (r.kind === "quiz-key") return teacher;
       if (r.kind === "discussion") return true;
@@ -2699,6 +2723,23 @@ export function operate(s: State, u: User, p: any) {
     });
     // An error on a verse means the learner reached it: that is their place.
     placeAt(learner.id, m![1] + ":" + m![2], page);
+    return;
+  }
+  if (p.action === "boardSend") {
+    // The board as a picture, sent to the learners the teacher chose (a
+    // group, less anyone left out). Each learner gets their own copy.
+    check(admin || teacher, "Access denied", 403);
+    const file = find(p.file, "file");
+    check(file.author === u.id && /^image\/(png|jpeg)$/.test(file.mode || ""), "Invalid picture", 400);
+    check(Array.isArray(p.students) && p.students.length >= 1 && p.students.length <= 300, "Choose at least one learner", 400);
+    const ids = [...new Set(p.students.map((x: unknown) => String(x)))] as string[];
+    for (const id of ids) check(boardTeaches(s, u, account(id, "student").id), "Access denied", 403);
+    const course = p.course ? find(p.course, "course") : undefined;
+    if (course) check(admin || course.teacher === u.id || !!course.team?.includes(u.id), "Access denied", 403);
+    const title = str(p.title, 120) || "Board";
+    const note = str(p.body, 500);
+    for (const id of ids)
+      add("boardshare", title, "Sent", { student: id, teacher: u.id, file: file.id, course: course?.id, body: note });
     return;
   }
   if (p.action === "unrecite") {
