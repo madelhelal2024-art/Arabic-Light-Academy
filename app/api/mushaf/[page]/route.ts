@@ -8,7 +8,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ page: st
     return Response.json({ error: "Invalid page" }, { status: 400 });
   try {
     await limit("mushaf:" + (req.headers.get("x-real-ip") || "local"), 300);
-    return Response.json(await madaniPage(page), {
+    return Response.json(await madaniPage(page, new URL(req.url).searchParams.get("tajweed") === "1"), {
       headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" },
     });
   } catch (e: any) {

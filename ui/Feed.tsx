@@ -2,7 +2,7 @@
 // The community feed: learners, teachers and administrators share posts,
 // like them and comment. Pinned posts come first; administrators can pin
 // and remove anything, everyone their own.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Heart, MessageCircle, Pin, Trash2, ImagePlus, Send, Users } from "lucide-react";
 import { tx } from "./i18n";
 import { api } from "./api";
@@ -10,6 +10,8 @@ import { VideoView } from "./Announcements";
 import RichText, { RichView, textOf } from "./RichText";
 import { embedUrl } from "../lib/embed";
 import type { Row } from "../lib/domain";
+import { programs } from "../lib/domain";
+import { BookOpen, BookMarked, Moon, Landmark, ArrowRight, Layers } from "lucide-react";
 
 type Person = { id: string; name: string; role: string };
 type Props = { rows: Row[]; users: Person[]; me: Person; busy: boolean; send: (p: any) => Promise<boolean> };
@@ -25,28 +27,102 @@ const initials = (n: string) => n.trim().split(/\s+/).map((w) => w[0]).slice(0, 
 export default function Feed({ rows, users, me, busy, send }: Props) {
   const admin = me.role === "admin";
   const staff = admin || me.role === "teacher";
+  const all = useMemo(() => rows.filter((r) => r.kind === "feedpost"), [rows]);
+  // The community chosen (one per program; "General" holds posts made
+  // before the communities existed), kept on this device.
+  const [space, setSpace] = useState("");
+  const [level, setLevel] = useState("");
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("ala-community") || "";
+      if ([...programs, "General"].includes(v)) setSpace(v);
+    } catch {}
+  }, []);
+  const enter = (v: string) => {
+    setSpace(v);
+    setLevel("");
+    try {
+      localStorage.setItem("ala-community", v);
+    } catch {}
+  };
+  const spaceOf = (r: Row) => (r.program && programs.includes(r.program) ? r.program : "General");
+  const spaces = [...programs, ...(all.some((r) => spaceOf(r) === "General") ? ["General"] : [])];
+  const levels = [...new Set(all.filter((r) => spaceOf(r) === space && r.level).map((r) => r.level!))].sort();
   const posts = useMemo(
-    () => rows.filter((r) => r.kind === "feedpost").sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.created.localeCompare(a.created)),
-    [rows],
+    () =>
+      all
+        .filter((r) => spaceOf(r) === space && (!level.trim() || (r.level || "").toLowerCase().includes(level.trim().toLowerCase())))
+        .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.created.localeCompare(a.created)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all, space, level],
   );
   const person = (id?: string) => users.find((x) => x.id === id);
   const [text, setText] = useState("");
+  const [postLevel, setPostLevel] = useState("");
   const [video, setVideo] = useState("");
   const [file, setFile] = useState("");
   const [upload, setUpload] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [comment, setComment] = useState<Record<string, string>>({});
   const post = async () => {
-    if (await send({ action: "feedPost", body: text, video, file: file || undefined })) {
+    if (await send({ action: "feedPost", body: text, video, file: file || undefined, program: space === "General" ? programs[0] : space, level: postLevel || level })) {
+      setPostLevel("");
       setText("");
       setVideo("");
       setFile("");
     }
   };
   const roleLabel = (r?: string) => (r === "admin" ? tx("Administration") : r === "teacher" ? tx("Teacher") : tx("Learner"));
+  const icons: Record<string, any> = { "Arabic Language": BookOpen, "Qur’anic Arabic": BookMarked, "Qur’an & Tajweed": Moon, "Islamic Studies": Landmark, General: Layers };
+  // First, the communities to choose from.
+  if (!space)
+    return (
+      <section className="feed">
+        <div className="panel feed-spaces-head">
+          <h2>{tx("Academy community")}</h2>
+          <p className="muted">{tx("Choose the community you want to enter. Each has its own posts; write your level on a post so classmates find it.")}</p>
+        </div>
+        <div className="feed-spaces">
+          {spaces.map((v) => {
+            const Icon = icons[v] || Users;
+            const mine = all.filter((r) => spaceOf(r) === v);
+            const last = mine.map((r) => r.created).sort().pop();
+            return (
+              <button type="button" key={v} className="feed-space" onClick={() => enter(v)}>
+                <i>
+                  <Icon />
+                </i>
+                <b>{tx(v)}</b>
+                <small>
+                  {mine.length} {tx("posts")}
+                  {last ? " · " + tx("last") + " " + ago(last) : ""}
+                </small>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
   return (
     <section className="feed">
+      <div className="panel feed-bar">
+        <button type="button" onClick={() => enter("")}>
+          <ArrowRight className="flip-ltr" /> {tx("All communities")}
+        </button>
+        <h2>{tx(space)}</h2>
+        <label className="row feed-level">
+          {tx("Level")}
+          <input list="feed-levels" value={level} placeholder={tx("All levels")} onChange={(e) => setLevel(e.target.value)} />
+          <datalist id="feed-levels">
+            {levels.map((v) => (
+              <option key={v} value={v} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+      {/* "General" keeps earlier posts; new ones go to a program's community. */}
       <form
+        hidden={space === "General"}
         className="panel feed-new"
         onSubmit={(e) => {
           e.preventDefault();
@@ -55,7 +131,8 @@ export default function Feed({ rows, users, me, busy, send }: Props) {
       >
         <span className="feed-avatar">{initials(me.name)}</span>
         <div>
-          <RichText value={text} onChange={(v) => setText(v)} rows={4} max={3000} label={tx("Write a post")} placeholder={tx("Share something with the community…")} />
+          <RichText value={text} onChange={(v) => setText(v)} rows={4} max={3000} start="h2" label={tx("Write a post")} placeholder={tx("Share something with the community…")} />
+          <input className="feed-post-level" list="feed-levels" maxLength={60} value={postLevel || level} placeholder={tx("Your level (e.g. Level 1)")} aria-label={tx("Your level")} onChange={(e) => setPostLevel(e.target.value)} />
           {file && (
             <div className="feed-attached">
               <img src={"/api/files/" + file} alt="" />
@@ -124,6 +201,7 @@ export default function Feed({ rows, users, me, busy, send }: Props) {
                   <b>{by?.name || tx("Member")}</b>
                   <small>
                     {roleLabel(by?.role)} · {ago(r.created)}
+                    {r.level ? <span className="feed-tag">{r.level}</span> : null}
                     {r.pinned ? " · " + tx("Pinned") : ""}
                   </small>
                 </div>

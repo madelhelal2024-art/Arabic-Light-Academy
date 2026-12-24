@@ -34,14 +34,15 @@ async function uploadPicture(blob: Blob, name: string): Promise<string> {
 }
 import { useRecite } from "./Recite";
 import Madani, { loadPageFont } from "./Madani";
+import { RULES } from "./tajweedRules";
 import type { MPage, MWord } from "../../lib/mushaf";
 
 const Ink = dynamic(() => import("./Ink"), { ssr: false });
 
 type Lang = "ar" | "en";
 type Mode = "quran" | "letters" | "blank";
-type Tool = "point" | "highlight" | "hide" | "error" | "pen" | "marker" | "text" | "eraser";
-type Background = "plain" | "lines" | "grid";
+type Tool = "point" | "rule" | "highlight" | "hide" | "error" | "pen" | "marker" | "text" | "eraser";
+type Background = "plain" | "lines" | "guide" | "grid";
 // Typed text is HTML over the page (not drawn on the canvas), so Arabic
 // letters join and their vowel marks stay in place at every zoom.
 // x, y: where the text starts (its right edge for Arabic, left for English).
@@ -70,6 +71,8 @@ type Surface = {
   // A picture under the drawing (an uploaded image or a page of a PDF):
   // only the academy's own files are drawn.
   img?: string;
+  // Where the picture sits on the page (page units); none: it fills the page.
+  imgBox?: { x: number; y: number; w: number; h: number };
   // When it last changed (ms): the newer copy wins between device and server.
   t?: number;
 };
@@ -113,6 +116,7 @@ const words: Record<string, [string, string]> = {
   letters: ["الحروف", "Letters"],
   blank: ["سبورة", "Board"],
   point: ["تحديد", "Select"],
+  rule: ["شرح التجويد", "Tajweed rules"],
   highlight: ["تمييز كلمة", "Highlight word"],
   hide: ["إخفاء للتسميع", "Hide to recite"],
   pen: ["قلم", "Pen"],
@@ -145,6 +149,7 @@ const words: Record<string, [string, string]> = {
   madd: ["المدود", "Long vowels"],
   plain: ["بيضاء", "Plain"],
   lines: ["أسطر", "Lines"],
+  guide: ["كراسة الخط", "Handwriting"],
   grid: ["شبكة", "Grid"],
   addPage: ["صفحة جديدة", "New page"],
   back: ["لوحة التحكم", "Dashboard"],
@@ -253,6 +258,21 @@ export default function Board({
   const t = (k: keyof typeof words) => words[k][lang === "ar" ? 0 : 1];
   const [mode, setMode] = useState<Mode>("quran");
   const [tool, setTool] = useState<Tool>("point");
+  // The tajweed rules of the word tapped with the rules tool.
+  const [ruleCard, setRuleCard] = useState<{ word: string; rules: string[] } | null>(null);
+  // How much of the width the mushaf takes beside the tafsir (%), kept.
+  const [splitAt, setSplitAt] = useState(55);
+  useEffect(() => {
+    const n = Number(localStorage.getItem("ala-board-split"));
+    if (n >= 25 && n <= 75) setSplitAt(n);
+  }, []);
+  const setSplit = (v: number) => {
+    const n = Math.max(25, Math.min(75, v));
+    setSplitAt(n);
+    try {
+      localStorage.setItem("ala-board-split", String(Math.round(n)));
+    } catch {}
+  };
   const [color, setColor] = useState(COLORS[1]);
   const [size, setSize] = useState(SIZES[1]);
   const [font, setFont] = useState("arial");
@@ -340,17 +360,20 @@ export default function Board({
   const stage = useRef<HTMLDivElement>(null);
   // Letters: the card, or the page for tracing the letter (A2).
   const [letterView, setLetterView] = useState<"card" | "trace">("card");
-  const printed = layout === "madani" && !madaniFailed;
+  // The Madani and the colour tajweed mushaf share the printed page; the
+  // running tajweed text is only a fallback when its page cannot load.
+  const colored = layout === "tajweed";
+  const printed = (layout === "madani" || colored) && !madaniFailed;
   // Facing pages: the odd page on the right, as in a printed mushaf.
   // With the tafsir beside it, the printed mushaf shows one page, not two.
   const splitOn = mode === "quran" && !!(tafsirPick || trPick) && explainOpen;
   const single = printed && splitOn;
   const spread = printed && !single ? (page % 2 ? page : page - 1) : page;
   const shown = printed && !single ? [spread, spread + 1].filter((n) => n <= 604) : [page];
-  const tajweedOn = layout === "tajweed" && !tajweedFailed;
+  const tajweedOn = colored && madaniFailed && !tajweedFailed;
   const key =
     mode === "quran"
-      ? (single ? "qs" : printed ? "qm" : tajweedOn ? "qt" : "q") + spread
+      ? (single ? "qs" : printed ? (colored ? "qc" : "qm") : tajweedOn ? "qt" : "q") + spread
       : mode === "letters"
         ? (letterView === "trace" ? "t" : "l") + letter
         : "b" + blank;
@@ -521,7 +544,7 @@ export default function Board({
   // Only the latest request draws: a slower answer for pages the teacher has
   // already left must not replace the pages now asked for.
   const latestLoad = useRef(0);
-  const loadPage = useCallback((list: number[], withLayout: boolean) => {
+  const loadPage = useCallback((list: number[], withLayout: boolean, tajweedFont = false) => {
     const ticket = ++latestLoad.current;
     setVerses(null);
     setMadani(null);
@@ -540,11 +563,11 @@ export default function Board({
       ? Promise.all(
           list.map((n) =>
             Promise.all([
-              fetch("/api/mushaf/" + n).then((r) => {
+              fetch("/api/mushaf/" + n + (tajweedFont ? "?tajweed=1" : "")).then((r) => {
                 if (!r.ok) throw new Error();
                 return r.json() as Promise<MPage>;
               }),
-              loadPageFont(n),
+              loadPageFont(n, tajweedFont),
             ]).then(([d]) => d),
           ),
         ).catch(() => null)
@@ -559,11 +582,12 @@ export default function Board({
       .catch(() => ticket === latestLoad.current && setFailed(true));
   }, []);
   useEffect(() => {
-    if (mode === "quran") loadPage(shown, printed);
+    if (mode === "quran") loadPage(shown, printed, colored);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, spread, printed, single, loadPage]);
+  }, [mode, spread, printed, single, colored, loadPage]);
   useEffect(() => {
-    if (mode !== "quran" || layout !== "tajweed") return;
+    // The running tajweed text: only when the colour page cannot load.
+    if (mode !== "quran" || layout !== "tajweed" || !madaniFailed) return;
     let live = true;
     setTajweed(null);
     fetch("/api/mushaf/tajweed/" + page)
@@ -576,7 +600,7 @@ export default function Board({
     return () => {
       live = false;
     };
-  }, [mode, layout, page]);
+  }, [mode, layout, page, madaniFailed]);
   // The verse the tafsir and translation are for: the one chosen, the one
   // reciting, or the first on the page.
   useEffect(() => {
@@ -631,6 +655,13 @@ export default function Board({
   // below 1000px the side panel becomes a drawer, below 700px the tools
   // sit in one scrolling row.
   const root = useRef<HTMLDivElement>(null);
+  // Whether the board fills the screen (its own button, or presenting).
+  const [isFull, setIsFull] = useState(false);
+  useEffect(() => {
+    const on = () => setIsFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
   const [width, setWidth] = useState(1200);
   const narrow = width < 1000,
     compact = width < 700;
@@ -962,8 +993,13 @@ export default function Board({
 
   // A printed word can cover two of Tanzil's words (بعد ما): it is marked
   // as one, on both.
-  const markWord = (k: string | string[], el?: HTMLElement) => {
+  const markWord = (k: string | string[], el?: HTMLElement, rules?: string[]) => {
     const keys = Array.isArray(k) ? k : [k];
+    // Tajweed rules: the word's rules in a card.
+    if (tool === "rule") {
+      setRuleCard({ word: (el?.dataset.text || "").trim(), rules: rules || [] });
+      return;
+    }
     if (tool === "error") return openError(keys[0], el);
     // With the pointer, a word plays its verse (and shows its tafsir).
     if (tool === "point" && keys[0]) {
@@ -1085,7 +1121,7 @@ export default function Board({
         title={errs.length ? errs.map((x) => errorLabel(x.type)).join("، ") : undefined}
         role="img"
         aria-label={text}
-        onClick={(e) => markWord(keys, e.currentTarget)}
+        onClick={(e) => markWord(keys, e.currentTarget, w.r)}
         {...pressable(
           () => markWord(keys, document.querySelector(`[data-word="${k}"]`) as HTMLElement),
           tool === "error" ? undefined : !!mark,
@@ -1244,7 +1280,7 @@ export default function Board({
         </nav>
         {mode === "blank" && (
           <div className="bd-row bd-bgs" role="radiogroup" aria-label={t("layout")}>
-            {(["plain", "lines", "grid"] as Background[]).map((b) => (
+            {(["plain", "lines", "guide", "grid"] as Background[]).map((b) => (
               <button key={b} type="button" role="radio" aria-checked={bg === b} className={bg === b ? "on" : ""} title={t(b)} onClick={() => change((x) => ({ ...x, bg: b }))}>
                 {t(b)}
               </button>
@@ -1253,6 +1289,7 @@ export default function Board({
         )}
         <div className="bd-tools" role="toolbar">
           {toolButton("point", "☝")}
+          {toolButton("rule", "ⓘ", mode === "quran" && colored)}
           {toolButton("highlight", "▮", mode === "quran")}
           {toolButton("hide", "▭", mode === "quran")}
           {toolButton("error", "✗", mode === "quran")}
@@ -1358,8 +1395,22 @@ export default function Board({
             />
             %
           </label>
-          <button type="button" className="bd-tool bd-fit" onClick={() => fit(true)} title={lang === "ar" ? "ملاءمة الشاشة" : "Fit to screen"} aria-label={lang === "ar" ? "ملاءمة الشاشة" : "Fit to screen"}>
-            <span aria-hidden="true">⤢</span>
+          {/* Full screen: the board fills the screen (Esc leaves), its page fitted. */}
+          <button
+            type="button"
+            className={"bd-tool bd-fit" + (isFull ? " on" : "")}
+            aria-pressed={isFull}
+            onClick={async () => {
+              try {
+                if (document.fullscreenElement) await document.exitFullscreen();
+                else await root.current?.requestFullscreen?.();
+              } catch {}
+              setTimeout(() => fit(true), 250);
+            }}
+            title={lang === "ar" ? (isFull ? "الخروج من ملء الشاشة" : "ملء الشاشة") : isFull ? "Exit full screen" : "Full screen"}
+            aria-label={lang === "ar" ? (isFull ? "الخروج من ملء الشاشة" : "ملء الشاشة") : isFull ? "Exit full screen" : "Full screen"}
+          >
+            <span aria-hidden="true">{isFull ? "⤡" : "⤢"}</span>
           </button>
           <button type="button" className="bd-tool" onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))} title={t("zoomIn")} aria-label={t("zoomIn")}>
             <span aria-hidden="true">+</span>
@@ -1724,7 +1775,7 @@ export default function Board({
             {mode === "blank" && sideTab !== "student" && (
               <>
                 <div className="bd-row" role="radiogroup">
-                  {(["plain", "lines", "grid"] as Background[]).map((b) => (
+                  {(["plain", "lines", "guide", "grid"] as Background[]).map((b) => (
                     <button key={b} type="button" role="radio" aria-checked={bg === b} className={bg === b ? "on" : ""}
                       onClick={() => change((s) => ({ ...s, bg: b }))}>
                       {t(b)}
@@ -1822,7 +1873,7 @@ export default function Board({
           role={embedded ? "region" : undefined}
         >
           <div className={"bd-split" + (splitOn ? " on" : "")}>
-          <div className="bd-split-main">
+          <div className="bd-split-main" style={splitOn ? ({ flexBasis: splitAt + "%" } as React.CSSProperties) : undefined}>
           {mode === "quran" && (
             <div className="bd-pager" dir="rtl">
               <button type="button" onClick={() => turn((p) => Math.max(1, (printed && !single ? spread : p) - (printed && !single ? 2 : 1)))} disabled={spread <= 1} aria-label={t("prev")}>
@@ -1853,18 +1904,25 @@ export default function Board({
               style={{ width: WIDTH, height, transform: `scale(${zoom})` }}
             >
               {mode === "blank" && ownFile(current.img) && (
-                <img className="bd-bgimg" src={ownFile(current.img)} alt="" draggable={false} />
+                <PlacedImage
+                  src={ownFile(current.img)!}
+                  box={current.imgBox}
+                  page={{ w: WIDTH, h: height }}
+                  active={tool === "point"}
+                  label={lang === "ar" ? "اسحب الصورة لتحريكها، واسحب الزاوية لتكبيرها" : "Drag to move; drag the corner to resize"}
+                  save={(b) => change((x) => ({ ...x, imgBox: b }))}
+                />
               )}
               <div ref={sheet} className="bd-content">
                 {mode === "quran" &&
                   (failed ? (
                     <div className="bd-empty" role="alert">
-                      {t("failed")} <button type="button" onClick={() => loadPage(shown, printed)}>{t("retry")}</button>
+                      {t("failed")} <button type="button" onClick={() => loadPage(shown, printed, colored)}>{t("retry")}</button>
                     </div>
                   ) : !verses ? (
                     <div className="bd-empty" role="status">{t("loading")}</div>
                   ) : printed && madani ? (
-                    <Madani pages={madani} suras={suras} basmala={basmalaOf} word={printedWord} end={printedEnd} />
+                    <Madani pages={madani} suras={suras} basmala={basmalaOf} word={printedWord} end={printedEnd} tajweed={colored} />
                   ) : tajweedOn ? (
                     !tajweed ? (
                       <div className="bd-empty" role="status">{t("loading")}</div>
@@ -2170,6 +2228,46 @@ export default function Board({
           </div>
 
           </div>
+          {splitOn && (
+            <div
+              className="bd-divider"
+              role="separator"
+              aria-orientation="vertical"
+              aria-valuemin={25}
+              aria-valuemax={75}
+              aria-valuenow={Math.round(splitAt)}
+              tabIndex={0}
+              title={lang === "ar" ? "اسحب لتغيير المساحة بين المصحف والتفسير" : "Drag to resize the mushaf and the tafsir"}
+              aria-label={lang === "ar" ? "الفاصل بين المصحف والتفسير" : "Divider between the mushaf and the tafsir"}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                const el = e.currentTarget;
+                el.setPointerCapture(e.pointerId);
+                const box = el.parentElement!.getBoundingClientRect();
+                const rtl = getComputedStyle(el).direction === "rtl";
+                const move = (ev: PointerEvent) => {
+                  const x = rtl ? box.right - ev.clientX : ev.clientX - box.left;
+                  setSplit((x / box.width) * 100);
+                };
+                const end = () => {
+                  el.removeEventListener("pointermove", move);
+                  el.removeEventListener("pointerup", end);
+                  requestAnimationFrame(() => fit(true));
+                };
+                el.addEventListener("pointermove", move);
+                el.addEventListener("pointerup", end);
+              }}
+              onKeyDown={(e) => {
+                const d = e.key === "ArrowLeft" ? -3 : e.key === "ArrowRight" ? 3 : 0;
+                if (!d) return;
+                e.preventDefault();
+                setSplit(splitAt + (getComputedStyle(e.currentTarget).direction === "rtl" ? -d : d));
+                requestAnimationFrame(() => fit(true));
+              }}
+            >
+              <span aria-hidden="true">⇆</span>
+            </div>
+          )}
           {mode === "quran" && (tafsirPick || trPick) && (
             explainOpen ? (
               <section className="bd-explain" aria-label={t("explainTitle")} style={{ "--ex": explainSize + "px" } as React.CSSProperties}>
@@ -2214,6 +2312,29 @@ export default function Board({
             )
           )}
           </div>
+          {ruleCard && tool === "rule" && (
+            <div className="bd-rulecard" role="dialog" aria-label={lang === "ar" ? "أحكام التجويد" : "Tajweed rules"}>
+              <header>
+                <b dir="rtl" lang="ar">{ruleCard.word}</b>
+                <button type="button" aria-label={lang === "ar" ? "إغلاق" : "Close"} onClick={() => setRuleCard(null)}>×</button>
+              </header>
+              {ruleCard.rules.filter((r) => RULES[r]).length ? (
+                ruleCard.rules
+                  .filter((r) => RULES[r])
+                  .map((r) => (
+                    <div key={r} className="bd-rule">
+                      <i style={{ background: RULES[r].color }} />
+                      <div>
+                        <b>{lang === "ar" ? RULES[r].ar : RULES[r].en}</b>
+                        <p>{lang === "ar" ? RULES[r].arText : RULES[r].enText}</p>
+                      </div>
+                    </div>
+                  ))
+              ) : (
+                <p className="bd-small">{lang === "ar" ? "لا حكم ملوّن في هذه الكلمة." : "No coloured rule in this word."}</p>
+              )}
+            </div>
+          )}
         </Area>
       </div>
       {errMenu && (
@@ -2274,6 +2395,108 @@ export default function Board({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// A picture on the blank board: with the pointer, drag it to move it and
+// drag its corner to resize it (its shape kept); arrows nudge it.
+function PlacedImage({
+  src,
+  box,
+  page,
+  active,
+  label,
+  save,
+}: {
+  src: string;
+  box?: { x: number; y: number; w: number; h: number };
+  page: { w: number; h: number };
+  active: boolean;
+  label: string;
+  save: (b: { x: number; y: number; w: number; h: number }) => void;
+}) {
+  const [live, setLive] = useState<typeof box>(undefined);
+  const [ratio, setRatio] = useState(0);
+  const b = live || box;
+  // Until placed, it fills the page as before.
+  if (!b)
+    return (
+      <img
+        className={"bd-bgimg" + (active ? " movable" : "")}
+        src={src}
+        alt=""
+        draggable={false}
+        title={active ? label : undefined}
+        onLoad={(e) => setRatio(e.currentTarget.naturalHeight / Math.max(1, e.currentTarget.naturalWidth))}
+        onPointerDown={(e) => {
+          if (!active || !ratio) return;
+          // The first touch turns it into a placed picture of the same size.
+          let w = page.w,
+            h = page.w * ratio;
+          if (h > page.h) (h = page.h), (w = page.h / ratio);
+          const start = { x: Math.round((page.w - w) / 2), y: Math.round((page.h - h) / 2), w: Math.round(w), h: Math.round(h) };
+          setLive(start);
+          save(start);
+          e.preventDefault();
+        }}
+      />
+    );
+  const drag = (e: React.PointerEvent, resize: boolean) => {
+    if (!active) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const k = el.closest(".bd-sheet")!.getBoundingClientRect().width / page.w;
+    const px = e.clientX,
+      py = e.clientY,
+      from = { ...b };
+    const r = from.h / Math.max(1, from.w);
+    let last = b;
+    const move = (ev: PointerEvent) => {
+      const dx = (ev.clientX - px) / k,
+        dy = (ev.clientY - py) / k;
+      if (resize) {
+        const w = Math.max(60, Math.min(page.w - from.x, from.w + dx));
+        last = { ...from, w: Math.round(w), h: Math.round(w * r) };
+      } else
+        last = {
+          ...from,
+          x: Math.round(Math.min(page.w - 40, Math.max(40 - from.w, from.x + dx))),
+          y: Math.round(Math.min(page.h - 40, Math.max(40 - from.h, from.y + dy))),
+        };
+      setLive(last);
+    };
+    const end = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+      save(last);
+      setLive(undefined);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  };
+  return (
+    <div
+      className={"bd-placed" + (active ? " movable" : "")}
+      style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
+      title={active ? label : undefined}
+      tabIndex={active ? 0 : -1}
+      aria-label={label}
+      onPointerDown={(e) => drag(e, false)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 20 : 4;
+        const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+        if (!active || !d[e.key]) return;
+        e.preventDefault();
+        save({ ...b, x: b.x + d[e.key][0], y: b.y + d[e.key][1] });
+      }}
+    >
+      <img src={src} alt="" draggable={false} />
+      {active && <span className="bd-placed-grip" aria-hidden="true" onPointerDown={(e) => drag(e, true)} />}
     </div>
   );
 }

@@ -78,6 +78,8 @@ type Props = {
   rows?: number;
   label?: string;
   placeholder?: string;
+  // The block an empty editor starts with (e.g. "h2"), in black.
+  start?: string;
 };
 
 export default function RichText({
@@ -89,6 +91,7 @@ export default function RichText({
   rows = 8,
   label,
   placeholder,
+  start = "p",
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
@@ -342,7 +345,7 @@ export default function RichText({
             // An empty editor starts with a paragraph, so the first line can
             // be aligned and Enter starts the next one.
             if (box.current && !box.current.textContent?.trim() && !box.current.querySelector("img,table")) {
-              box.current.innerHTML = "<p><br></p>";
+              box.current.innerHTML = start === "p" ? "<p><br></p>" : "<" + start + ' style="color:#000000"><br></' + start + ">";
               const r = document.createRange();
               r.setStart(box.current.firstChild!, 0);
               r.collapse(true);

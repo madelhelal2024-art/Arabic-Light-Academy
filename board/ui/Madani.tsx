@@ -8,6 +8,9 @@ import type { MPage, MWord } from "../../lib/mushaf";
 
 type Sura = { n: number; name: string; tname: string; ayas: number };
 const FONT_BASE = "https://verses.quran.com/fonts/quran/hafs/v1/woff2/p";
+// The colour tajweed mushaf's fonts (COLRv1: the colours are in the font).
+const TAJWEED_BASE = "https://verses.quran.com/fonts/quran/hafs/v4/colrv1/woff2/p";
+export const fontFamily = (p: number, tajweed = false) => (tajweed ? "qcf4-p" : "qcf-p") + p;
 const PAGE_W = 570; // each page's width on the 1280-wide board
 const LINE_H = 40;
 const digits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
@@ -15,23 +18,24 @@ const digits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧�
 // The page's font, declared in a style sheet (so a downloaded picture of the
 // board carries it too) and loaded before the page is drawn.
 const loaded = new Map<number, Promise<void>>();
-export function loadPageFont(p: number): Promise<void> {
-  if (!loaded.has(p)) {
-    const family = "qcf-p" + p;
+export function loadPageFont(p: number, tajweed = false): Promise<void> {
+  const id = tajweed ? -p : p;
+  if (!loaded.has(id)) {
+    const family = fontFamily(p, tajweed);
     if (!document.getElementById(family)) {
       const style = document.createElement("style");
       style.id = family;
-      style.textContent = `@font-face{font-family:"${family}";src:url("${FONT_BASE}${p}.woff2") format("woff2");font-display:block}`;
+      style.textContent = `@font-face{font-family:"${family}";src:url("${tajweed ? TAJWEED_BASE : FONT_BASE}${p}.woff2") format("woff2");font-display:block}`;
       document.head.appendChild(style);
     }
     loaded.set(
-      p,
+      id,
       document.fonts.load(`30px "${family}"`).then((list) => {
         if (!list.length) throw new Error("font");
       }),
     );
   }
-  return loaded.get(p)!;
+  return loaded.get(id)!;
 }
 
 export default function Madani({
@@ -40,7 +44,10 @@ export default function Madani({
   basmala,
   word,
   end,
+  tajweed = false,
 }: {
+  // The colour-coded tajweed mushaf (its own fonts and layout).
+  tajweed?: boolean;
   pages: MPage[];
   suras: Sura[];
   // The basmala of a surah, as Tanzil writes it at the head of its verse 1.
@@ -52,7 +59,7 @@ export default function Madani({
   return (
     <div className="bd-madani" dir="rtl" lang="ar">
       {pages.map((p) => (
-        <Page key={p.page} p={p} suras={suras} basmala={basmala} word={word} end={end} />
+        <Page key={p.page} p={p} suras={suras} basmala={basmala} word={word} end={end} tajweed={tajweed} />
       ))}
     </div>
   );
@@ -64,7 +71,9 @@ function Page({
   basmala,
   word,
   end,
+  tajweed = false,
 }: {
+  tajweed?: boolean;
   p: MPage;
   suras: Sura[];
   basmala: (surah: number) => string;
@@ -121,7 +130,7 @@ function Page({
     <div
       ref={box}
       className={"bd-mpage" + (centered ? " centered" : "")}
-      style={{ width: PAGE_W, fontFamily: `"qcf-p${p.page}"`, fontSize: size } as CSSProperties}
+      style={{ width: PAGE_W, fontFamily: `"${fontFamily(p.page, tajweed)}"`, fontSize: size } as CSSProperties}
       data-page={p.page}
     >
       {numbers.map((n) => {

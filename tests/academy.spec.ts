@@ -38,7 +38,15 @@ const sign = async (page: Page, role: string) => {
 // Opens a dashboard page from the sidebar, as a person does.
 const openFromMenu = async (page: Page, group: string, item: string) => {
   const target = page.locator("aside nav").getByRole("button", { name: item, exact: true });
-  if (!(await target.isVisible())) await page.locator("aside nav").getByRole("button", { name: group, exact: true }).click();
+  const head = page.locator("aside nav").getByRole("button", { name: group, exact: true });
+  await head.waitFor();
+  // The menu may still be opening the group it remembers: give it a moment
+  // before toggling, and toggle again if that closed it.
+  if (!(await target.isVisible({ timeout: 1500 }).catch(() => false)) && !(await target.isVisible())) await head.click();
+  if (!(await target.isVisible())) {
+    await page.waitForTimeout(300);
+    if (!(await target.isVisible())) await head.click();
+  }
   await target.click();
 };
 test("Public V18 pages, plans, 6 placement fields, Arabic and mobile menu", async ({
@@ -4130,11 +4138,17 @@ test("Lesson board: tajweed mushaf, tafsir and translation, typed zoom, options 
   await expect(page.locator(".bd-credit")).toBeHidden();
   await page.getByRole("button", { name: /المصادر/ }).click();
   await expect(page.locator(".bd-sources")).toContainText("tanzil.net");
-  // The tajweed mushaf: colour-coded text from the server, cleaned.
+  // The tajweed mushaf: the printed page in the colour tajweed fonts; the
+  // rules tool explains a word's rules.
   await page.getByRole("radio", { name: "مصحف التجويد" }).click();
   await page.getByRole("combobox", { name: "السورة", exact: true }).selectOption("1");
-  await expect(page.locator(".bd-tajweed .tj").first()).toBeVisible({ timeout: 20000 });
-  expect(await page.locator(".bd-tajweed script, .bd-tajweed img").count()).toBe(0);
+  await expect(page.locator(".bd-mpage").first()).toBeVisible({ timeout: 20000 });
+  expect(await page.locator(".bd-mpage").first().evaluate((e) => getComputedStyle(e).fontFamily)).toContain("qcf4-p");
+  await page.getByRole("button", { name: "شرح التجويد" }).click();
+  await page.locator('[data-word="1:1:3"]').click();
+  await expect(page.locator(".bd-rulecard")).toContainText("همزة الوصل");
+  await page.locator(".bd-rulecard").getByRole("button", { name: "إغلاق" }).click();
+  await page.locator(".bd-tools").getByRole("button", { name: "تحديد", exact: true }).click();
   // Tafsir and translation of the chosen verse, with the next verse.
   await page.locator(".bd-side label").filter({ hasText: "التفسير" }).locator("select").selectOption("ar-tafsir-muyassar");
   await page.locator(".bd-side label").filter({ hasText: "الترجمة" }).locator("select").selectOption("31");
@@ -4278,13 +4292,14 @@ test("Lesson board: tapping a verse plays it, tafsir beside the page with text s
   await card.getByRole("button", { name: "تكبير الخط" }).click();
   await card.getByRole("button", { name: "تكبير الخط" }).click();
   expect(await card.locator("p").first().evaluate((p) => parseFloat(getComputedStyle(p).fontSize))).toBeGreaterThan(before);
-  // Fit to screen: the whole page fits, width and height.
+  // Full screen: the board fills the screen and its whole page fits.
   await page.getByRole("textbox", { name: "نسبة التكبير" }).fill("150");
   await page.getByRole("textbox", { name: "نسبة التكبير" }).press("Enter");
-  await page.getByRole("button", { name: "ملاءمة الشاشة" }).click();
-  const stage = (await page.locator(".bd-stage").boundingBox())!;
-  const frame = (await page.locator(".bd-frame").boundingBox())!;
-  expect(frame.height).toBeLessThanOrEqual(stage.height);
+  await page.getByRole("button", { name: "ملء الشاشة" }).click();
+  await expect
+    .poll(async () => (await page.locator(".bd-frame").boundingBox())!.height - (await page.locator(".bd-stage").boundingBox())!.height)
+    .toBeLessThanOrEqual(0);
+  if (await page.evaluate(() => !!document.fullscreenElement)) await page.evaluate(() => document.exitFullscreen());
   // On the blank board the lines are in the toolbar.
   await page.getByRole("button", { name: "سبورة", exact: true }).click();
   await page.locator(".bd-bgs").getByRole("radio", { name: "أسطر" }).click();
@@ -4699,13 +4714,19 @@ test("Announcements to the academy and to a course, and the community feed", asy
 
   // The community: the learner posts, the teacher likes and comments.
   await openFromMenu(st, "Communication", "Community feed");
+  // Choose a community first; the post carries its level.
+  await st.locator(".feed-space").filter({ hasText: "Qur’an & Tajweed" }).click();
   await st.getByRole("textbox", { name: "Write a post" }).fill("My first recitation went well!");
+  await st.getByRole("combobox", { name: "Your level" }).fill("Level 2");
   await st.getByRole("button", { name: "Post", exact: true }).click();
   const post = st.locator(".feed-post").filter({ hasText: "My first recitation went well!" });
   await expect(post).toBeVisible();
   const feed = await (await t.request.get("/api/academy")).json();
   const row = feed.rows.find((r: any) => r.kind === "feedpost" && r.title === "My first recitation went well!");
   expect(row).toBeTruthy();
+  expect(row.program).toBe("Qur’an & Tajweed");
+  expect(row.level).toBe("Level 2");
+  await act(t, { action: "feedPost", body: "x", program: "Cooking" }, 400);
   await act(t, { action: "feedLike", id: row.id });
   // Comments keep their formatting (colour, alignment), never scripts; the
   // post's author hears of it.
@@ -4717,7 +4738,7 @@ test("Announcements to the academy and to a course, and the community feed", asy
   expect(saved.body).toContain("color:#1f7a3d");
   expect(saved.body).not.toMatch(/onerror|alert/);
   // A teacher's post is a notice to the learners.
-  await act(t, { action: "feedPost", body: "<p><b>Class moved</b> to Thursday</p>" });
+  await act(t, { action: "feedPost", body: "<p><b>Class moved</b> to Thursday</p>", program: "Arabic Language" });
   const after = await (await st.request.get("/api/academy")).json();
   expect(after.rows.some((r: any) => r.kind === "notice" && r.title === "New post in the community")).toBe(true);
   // Only its author or an administrator removes a post.

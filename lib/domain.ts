@@ -2848,12 +2848,22 @@ export function operate(s: State, u: User, p: any) {
       file = f.id;
     }
     check(plain.length > 0 || !!file || !!video, "Write something to post", 400);
-    add("feedpost", plain.slice(0, 80) || "Post", "Published", { body, file, video: video || undefined, likes: [], replies: [], mode: body ? "rich" : undefined });
-    // A post by the administration or a teacher is a notice to everyone
-    // who reads the community; a learner's post shows as new in the feed.
-    if (admin || teacher)
+    // Each community is one of the academy's programs; the level is typed.
+    const program = choice(p.program, programs);
+    const level = str(p.level, 60).trim() || undefined;
+    add("feedpost", plain.slice(0, 80) || "Post", "Published", { body, file, video: video || undefined, likes: [], replies: [], mode: body ? "rich" : undefined, program, level });
+    // A post by the administration or a teacher is a notice to the staff
+    // and to the learners studying in that program.
+    if (admin || teacher) {
+      const inProgram = new Set(
+        s.rows
+          .filter((e) => e.kind === "enrollment" && e.status === "Active" && s.rows.some((c) => c.kind === "course" && c.id === e.course && c.program === program))
+          .map((e) => e.student),
+      );
       for (const x of s.users)
-        if (x.enabled && x.id !== u.id && x.role !== "parent") notify(x.id, "New post in the community", (u.name + ": " + plain).slice(0, 140));
+        if (x.enabled && x.id !== u.id && x.role !== "parent" && (x.role !== "student" || inProgram.has(x.id)))
+          notify(x.id, "New post in the community", (u.name + " · " + program + (level ? " · " + level : "") + ": " + plain).slice(0, 160));
+    }
     return;
   }
   if (p.action === "feedLike") {

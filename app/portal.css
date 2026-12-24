@@ -5892,3 +5892,18 @@ html[data-theme="dark"] form:fullscreen, html[data-theme="dark"] .exam-run:fulls
 .login .lc span { letter-spacing: normal; font-size: 15px; }
 .login .lc small { color: #fdf1e6 !important; letter-spacing: normal; font-size: 12.5px; font-weight: 500; display: block !important; justify-content: start !important; }
 .login .lc span small { margin-top: 2px; }
+/* Community spaces */
+.feed-spaces-head h2 { margin: 0 0 4px; }
+.feed-spaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.feed-space { display: grid; justify-items: start; gap: 8px; padding: 20px; border-radius: 18px; border: 1px solid #ece4dc; background: #fff; text-align: start; font: inherit; cursor: pointer; transition: transform .18s, box-shadow .18s, border-color .18s; }
+.feed-space:hover { transform: translateY(-3px); box-shadow: 0 12px 26px #a6532420; border-color: #d7b9a2; }
+.feed-space i { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: #fbf1e9; color: #a65324; }
+.feed-space b { font-size: 17px; }
+.feed-space small { color: #6b7280; }
+.feed-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.feed-bar h2 { margin: 0; flex: 1; }
+.feed-bar > button { display: inline-flex; align-items: center; gap: 6px; }
+.feed-level { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; margin: 0; }
+.feed-level input { width: 180px !important; }
+.feed-post-level { margin: 8px 0; max-width: 280px; }
+.feed-tag { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; background: #fbf1e9; color: #a65324; font-size: 12px; font-weight: 700; }
