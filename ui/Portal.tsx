@@ -142,6 +142,7 @@ const SessionRoster = later(() => import("./Classes").then((m) => m.SessionRoste
 const Builder = later(() => import("./Builder").then((m) => m.default));
 const LessonBoard = later(() => import("../board/ui/Board").then((m) => m.default));
 const Calendar = later(() => import("./Calendar").then((m) => m.default));
+const WeekCalendar = later(() => import("./WeekCalendar").then((m) => m.default));
 const Permissions = later(() => import("./Permissions").then((m) => m.default));
 type Data = {
   rows: Row[];
@@ -3440,6 +3441,7 @@ export default function Portal({
                     {tx("Manual verification only. No card is charged here.")}
                   </small>
                 )}
+                {kind === "session" && admin && page === "Class schedule" && <WeekCalendar rows={rows as any} users={users as any} />}
                 {kind === "session" && loaded ? (
                   <Calendar sessions={list} show={(r) => show("details", r)}>
                     {table}

@@ -585,4 +585,16 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .pk-saved li button{background:#1e2127;color:#df938b;border:1px solid #51302c}
 :where(html[data-theme="dark"]) .pk-find{border:1px solid #3f3f3f}
 :where(html[data-theme="dark"]) .promo-tones button{border:3px solid #333333}
+:where(html[data-theme="dark"]) .wk-scroll{border:1px solid var(--line, #333843)}
+:where(html[data-theme="dark"]) .wk-corner,:where(html[data-theme="dark"]) .wk-day{background:#1e2127;border-bottom:1px solid #333843}
+:where(html[data-theme="dark"]) .wk-day{border-inline-start:1px solid #2e3642}
+:where(html[data-theme="dark"]) .wk-day small{color:#b2b6bf}
+:where(html[data-theme="dark"]) .wk-day.today{background:#231911;color:#d99670}
+:where(html[data-theme="dark"]) .wk-hours div{color:#b2b6bf;border-top:1px solid #31353e}
+:where(html[data-theme="dark"]) .wk-col{border-inline-start:1px solid #2e3642}
+:where(html[data-theme="dark"]) .wk-col.today{background:#201810}
+:where(html[data-theme="dark"]) .wk-slot{border-top:1px solid #31353e}
+:where(html[data-theme="dark"]) .wk-slot:nth-child(odd){background:#1e2127}
+:where(html[data-theme="dark"]) .wk-ev{background:color-mix(in srgb, var(--c) 14%, #1e2127);color:#d5d9de}
+:where(html[data-theme="dark"]) .wk-ev small{color:#b2b6bf}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */
