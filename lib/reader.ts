@@ -493,7 +493,8 @@ export function readerPage(
 export function bookReaderPage(s: State, lang: Lang, bookId: string, user: User | null) {
   const ar = lang === "ar",
     base = ar ? "/ar" : "";
-  const b = s.rows.find((r) => r.kind === "book" && r.id === bookId && r.status === "Published");
+  // The academy sees its books before they are published too.
+  const b = s.rows.find((r) => r.kind === "book" && r.id === bookId && (r.status === "Published" || user?.role === "admin"));
   if (!b || b.format === "series" || b.format === "pack") return null;
   const owned = !!user && (user.role === "admin" || entitled(s, user.id, b));
   const name = (ar && b.titleAr) || b.title;

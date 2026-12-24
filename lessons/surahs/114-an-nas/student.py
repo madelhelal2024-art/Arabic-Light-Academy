@@ -241,5 +241,5 @@ quizp = quiz("Multiple Choice Review", "عِشْرُونَ سُؤَالًا اخ
 refp = refs(REFS,
             "Also used: ʿAbdulWāḥid Ḥamīd, Access to Qur'anic Arabic, Selections, no. 110 (2003 revised edition). The Qur'anic text is primary. The English translation, examples, tasks and simplified explanations in these materials are original educational wording, informed by the listed sources. Where more than one iʿrāb analysis is recognized, the companion Iʿrāb Book records the alternatives.")
 
-sections = [("Introduction", intro)] + [("Verse " + str(i + 1), x) for i, x in enumerate(v)] + [("Review", review), ("Final quiz", quizp), ("References", refp)]
+sections = [("Introduction", intro)] + [("Verse " + str(i + 1), x) for i, x in enumerate(v)] + [("Review", review), ("Final quiz", quizp)]
 open(sys.argv[1], "w").write(page("Student Book", "كِتَابُ الطَّالِبِ", "Meaning • Vocabulary • Grammar • Morphology • Rhetoric", sections, FOOT))

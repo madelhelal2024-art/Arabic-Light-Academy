@@ -105,5 +105,5 @@ refp = refs([
     ("Qur'anic Arabic Corpus, word-by-word", "https://corpus.quran.com/wordbyword.jsp?chapter=114&verse=1"),
     ("al-Darwīsh, Iʿrāb al-Qurʾān", "https://quranpedia.app/uloom/darwish/sura114-aya1.html")])
 
-sections = [("How to read", intro)] + [("Verse " + str(i + 1), x) for i, x in enumerate(v)] + [("Grammar review", review), ("References", refp)]
+sections = [("How to read", intro)] + [("Verse " + str(i + 1), x) for i, x in enumerate(v)] + [("Grammar review", review)]
 open(sys.argv[1], "w").write(page("Iʿrāb Book", "كِتَابُ الْإِعْرَابِ", "Detailed word-by-word grammatical analysis • الإِعْرَابُ التَّفْصِيلِيُّ", sections, FOOT))

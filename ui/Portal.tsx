@@ -1811,15 +1811,11 @@ export default function Portal({
             {tx("Open the books")} <ArrowUpRight />
           </a>
         )}
-        {r.kind === "book" && r.file && r.format === "html" && (
-          <HtmlLesson file={r.file} />
-        )}
-        {r.kind === "book" && r.file && r.format === "pdf" && (
-          <iframe
-            className="book-pdf"
-            title={r.title}
-            src={"/api/files/" + r.file + "#toolbar=0"}
-          />
+        {r.kind === "book" && (r.file || r.url) && r.format !== "series" && r.format !== "pack" && (
+          // The book opens in its reader, an app of its own in a new tab.
+          <a className="button primary" href={"/library/view/" + r.id} target="_blank" rel="noreferrer">
+            {tx("Open the book")} <ArrowUpRight />
+          </a>
         )}
         {r.questions?.length ? (
           <p>

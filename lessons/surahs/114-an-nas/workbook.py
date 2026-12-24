@@ -141,7 +141,6 @@ key = (
         ["Section D", "D-M1 A | D-M2 D | D-M3 C"],
         ["Section F", "F-M1 B | F-M2 C"]])
     + "</details>"
-    + refs(REFS, "The Qur'anic text is primary. The English translation, examples, tasks and simplified explanations in these materials are original educational wording, informed by the listed sources.")
 )
 
 sections = [("How to use", howto), ("A · Understanding", secA), ("B · Grammar", secB), ("C · Rhetoric", secC),

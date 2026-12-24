@@ -2393,6 +2393,7 @@ const ar: Record<string, string> = {
   "Dark mode": "الوضع الليلي",
   "Lesson board": "السبورة",
   "Person file": "ملف الشخص",
+  "Open the book": "افتح الكتاب",
   "Table": "جدول",
   "Text above the table (optional)": "نص فوق الجدول (اختياري)",
   "The table: the first row is the heading; write a cell as [answer] to make it a blank": "الجدول: الصف الأول عناوين؛ اكتب الخانة هكذا [الإجابة] لتصبح فراغًا يكمله الطالب",

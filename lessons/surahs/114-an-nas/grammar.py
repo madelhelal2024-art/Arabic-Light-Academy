@@ -256,5 +256,5 @@ refp = refs([
 
 sections = [("Rules in this surah", rules), ("Unit 1 · Word classes", unit1), ("Practice A", practiceA), ("Unit 2 · Verbs", unit2), ("Practice B", practiceB),
             ("Unit 3 · Prepositions", unit3), ("Practice C", practiceC), ("Unit 4 · Iḍāfah", unit4), ("Practice D", practiceD),
-            ("Integrated practice", integrated), ("Final check · 20", final), ("References", refp)]
+            ("Integrated practice", integrated), ("Final check · 20", final)]
 open(sys.argv[1], "w").write(page("Grammar Book", "كِتَابُ الْقَوَاعِدِ", "Expanded explanations • guided practice • independent exercises", sections, FOOT))
