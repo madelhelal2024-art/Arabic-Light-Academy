@@ -590,7 +590,9 @@ export function MyCourses({
 
 // An embedded lesson (Canva, YouTube, Google, …): reload, full screen and
 // open in a new tab, with where it comes from.
-function Embedded({ src, title, locked }: { src: string; title: string; locked?: boolean }) {
+// more: documents under the first frame, which is then the audio bar (an
+// imported "book and audio" lesson: the recording, the book right below).
+function Embedded({ src, title, locked, more = [] }: { src: string; title: string; locked?: boolean; more?: { url: string; audio?: boolean }[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [n, reload] = useState(0);
   let host = "";
@@ -617,7 +619,7 @@ function Embedded({ src, title, locked }: { src: string; title: string; locked?:
             type="button"
             className="icon"
             title={tx("Full screen")}
-            onClick={() => box.current?.querySelector("iframe")?.requestFullscreen?.()}
+            onClick={() => (box.current?.querySelector(".embed-slot.doc iframe") || box.current?.querySelector("iframe"))?.requestFullscreen?.()}
           >
             <Maximize2 />
           </button>
@@ -630,15 +632,32 @@ function Embedded({ src, title, locked }: { src: string; title: string; locked?:
       </header>
       {/* Covers Google Drive's "open in a new window" button when the
           course does not allow downloads. */}
-      {locked && host === "drive.google.com" && <span className="embed-shield" aria-hidden />}
-      <iframe
-        key={n}
-        src={src}
-        title={title}
-        allow="fullscreen; encrypted-media; autoplay"
-        allowFullScreen
-        sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
-      />
+      {more.length ? (
+        <div className="embed-stack">
+          <div className="embed-slot audio">
+            {locked && host === "drive.google.com" && <span className="embed-shield" aria-hidden />}
+            <iframe key={n} src={src} title={title} allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms" />
+          </div>
+          {more.map((m, i) => (
+            <div className={"embed-slot " + (m.audio ? "audio" : "doc")} key={i}>
+              {locked && /^https:\/\/drive\.google\.com\//.test(m.url) && <span className="embed-shield" aria-hidden />}
+              <iframe key={n} src={m.url} title={title + " " + (i + 2)} allow={m.audio ? "autoplay; encrypted-media" : "fullscreen"} allowFullScreen={!m.audio} sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          {locked && host === "drive.google.com" && <span className="embed-shield" aria-hidden />}
+          <iframe
+            key={n}
+            src={src}
+            title={title}
+            allow="fullscreen; encrypted-media; autoplay"
+            allowFullScreen
+            sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -965,7 +984,7 @@ export function CoursePlayer({
                 </div>
               ) : (
                 <>
-                  {frame && <Embedded src={frame} title={l.title} locked={c.noDownload} />}
+                  {frame && <Embedded src={frame} title={l.title} locked={c.noDownload} more={(l.frames || []).map((x) => ({ url: embedUrl(x.url), audio: x.audio })).filter((x) => x.url)} />}
                   <LessonBody l={frame ? { ...l, url: "" } : l} locked={c.noDownload} />
                   {quiz && (
                     <TaskCard

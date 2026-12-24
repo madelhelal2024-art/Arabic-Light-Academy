@@ -5873,3 +5873,11 @@ html[data-theme="dark"] form:fullscreen, html[data-theme="dark"] .exam-run:fulls
 .question .option.tf.no:has(input:checked), .exam-q .option.tf.no:has(input:checked) { background: #fef2f2; border-color: #dc2626; box-shadow: 0 8px 20px #dc26262a; }
 .tf-pick button { font-size: 22px; min-width: 64px; }
 .tf-yes { color: #15803d; font-size: 1.1em; } .tf-no { color: #b91c1c; font-size: 1.1em; }
+/* A lesson's audio bars with the book right under them, no gaps. */
+.embed-stack { display: grid; gap: 0; }
+.embed-slot { position: relative; }
+.embed-card .embed-slot iframe { aspect-ratio: auto; display: block; margin: 0; }
+.embed-card .embed-slot.audio iframe { height: 56px; background: #fff; }
+.embed-card .embed-slot.doc iframe { height: max(600px, 82vh); }
+.embed-slot .embed-shield { top: 0; }
+.embed-slot.audio .embed-shield { height: 56px; width: 56px; }

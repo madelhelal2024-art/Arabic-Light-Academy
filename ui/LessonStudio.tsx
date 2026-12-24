@@ -43,6 +43,8 @@ export type Lesson = {
   rich?: string;
   summary?: string;
   url?: string;
+  // Documents shown right under the first frame (its audio).
+  frames?: { url: string; audio?: boolean }[];
   file?: string;
   minutes?: number;
   required?: boolean;

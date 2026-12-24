@@ -615,4 +615,5 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .question .option.tf.no:has(input:checked),:where(html[data-theme="dark"]) .exam-q .option.tf.no:has(input:checked){background:#221111}
 :where(html[data-theme="dark"]) .tf-yes{color:#68df94}
 :where(html[data-theme="dark"]) .tf-no{color:#e27272}
+:where(html[data-theme="dark"]) .embed-card .embed-slot.audio iframe{background:#1e2127}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

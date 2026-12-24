@@ -33,6 +33,8 @@ export type Row = {
   ref?: string;
   // The website's offer popup (see savePopup).
   popup?: PromoPopup;
+  // Documents shown right under a lesson's first frame (its audio).
+  frames?: { url: string; audio?: boolean }[];
   // The website's announcement bar: its messages and colour.
   bar?: { items: { en: string; ar: string; href: string }[]; tone: string; speed: number };
   // The website's one identity: colours, fonts and corners.
@@ -1137,6 +1139,7 @@ export function view(s: State, u: User) {
             rich: "",
             url: "",
             file: "",
+            frames: [],
             attachments: [],
             locked: true,
             opens,
