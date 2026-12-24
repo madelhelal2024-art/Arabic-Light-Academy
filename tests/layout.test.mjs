@@ -57,3 +57,20 @@ test("rich text keeps only safe formatting", () => {
   assert.ok(!clean.includes("onclick"));
   assert.ok(clean.includes("<strong>قوي</strong>"));
 });
+
+test("phase two elements: content blocks draw escaped, and their values are checked", async () => {
+  const el = (n) => ({ id: "s", kind: "section", look: {}, children: [{ id: "r", kind: "row", look: {}, children: [{ id: "c", kind: "col", look: {}, children: [{ id: "e", kind: "el", look: {}, ...n }] }] }] });
+  const html = (n, lang = "ar") => { checkTree(el(n)); return layoutHtml(el(n), lang); };
+  assert.match(html({ el: "faq", ar: "سؤال <b>؟ | جواب" }), /<details><summary>سؤال &lt;b&gt;؟<\/summary><p>جواب<\/p><\/details>/);
+  assert.match(html({ el: "pricing", ar: "الأساسية\n40$\nميزة", href: "/pricing" }), /<h3>الأساسية<\/h3><p class="lx-amount">40\$<\/p><ul><li>ميزة<\/li><\/ul><a class="btn" href="\/ar\/pricing">اشترك الآن/);
+  assert.match(html({ el: "progress", ar: "تقدّم", value: 140 }), /<b>100%<\/b>/);
+  assert.match(html({ el: "testimonial", ar: "رائع", alt: "سارة", value: 4 }), /★★★★☆/);
+  assert.match(html({ el: "gallery", items: ["/api/files/a1", "https://x.test/b.jpg"] }), /lx-gallery.*\/api\/files\/a1.*x\.test\/b\.jpg/);
+  assert.match(html({ el: "map", ar: "القاهرة" }), /google\.com\/maps\?q=%D8%A7/);
+  const future = new Date(Date.now() + 2 * 864e5 + 3600e3).toISOString();
+  assert.match(html({ el: "countdown", date: future }), /data-until="[^"]+".*<b data-u="d">2<\/b>/);
+  assert.match(html({ el: "posts", value: 4 }), /<div class="lx-dyn" data-dyn="posts" data-n="4" data-v="brand"><\/div>/);
+  for (const bad of [{ el: "gallery", items: ["javascript:alert(1)"] }, { el: "countdown", date: "soon" }, { el: "social", variant: "red" }, { el: "counter", value: -1 }])
+    assert.throws(() => checkTree(el(bad)));
+});
+

@@ -1564,7 +1564,7 @@ footer .social-links a:hover { background: #ffffff1a; text-decoration: none; }
 .lx-rich > :first-child { margin-top: 0; }
 .lx-list { margin: 0; padding-inline-start: 1.2em; }
 .lx-list li { margin: 4px 0; }
-.lx-button { display: flex; }
+.lx-e-button { display: flex; }
 .lx-el[style*="text-align:center"] .lx-btn { margin-inline: auto; }
 .lx-img { display: block; width: 100%; height: auto; border-radius: inherit; }
 .lx-video { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; }
@@ -1587,3 +1587,62 @@ footer .social-links a:hover { background: #ffffff1a; text-decoration: none; }
 .lx-slide-start { animation-name: lx-slide-start; } .lx-slide-end { animation-name: lx-slide-end; }
 @supports (animation-timeline: view()) { .lx-anim { animation-timeline: view(); animation-range: entry 0% cover 25%; } }
 @media (prefers-reduced-motion: reduce) { .lx-anim { animation: none !important; } }
+/* Phase two elements */
+.lx-faq { display: grid; gap: 8px; }
+.lx-faq details { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 12px 16px; }
+.lx-faq summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+.lx-faq summary::after { content: "+"; color: var(--primary, #a65324); font-size: 1.3em; line-height: 1; }
+.lx-faq details[open] summary::after { content: "−"; }
+.lx-faq details p { margin: 10px 0 0; color: var(--muted, #5b6170); }
+.lx-quote { margin: 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: #fff; display: grid; gap: 12px; }
+.lx-quote blockquote { margin: 0; font-size: 1.05rem; line-height: 1.8; }
+.lx-quote figcaption { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.lx-quote figcaption img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+.lx-stars { margin: 0; color: #f5a623; letter-spacing: 2px; }
+.lx-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.lx-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; }
+.lx-slider { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 14px; scrollbar-width: thin; }
+.lx-slider img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; scroll-snap-align: center; display: block; }
+.lx-price { display: grid; gap: 10px; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: #fff; text-align: center; height: 100%; }
+.lx-price h3 { margin: 0; }
+.lx-amount { margin: 0; font-size: 1.8rem; font-weight: 800; color: var(--primary, #a65324); }
+.lx-price ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; text-align: start; }
+.lx-price li::before { content: "✓ "; color: #15803d; font-weight: 700; }
+.lx-price .btn { justify-self: center; }
+.lx-countdown { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.lx-countdown span { display: grid; justify-items: center; min-width: 76px; padding: 12px 8px; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
+.lx-countdown b { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.lx-countdown small { color: var(--muted, #5b6170); }
+.lx-cd-note { text-align: center; margin: 8px 0 0; }
+.lx-progress p { display: flex; justify-content: space-between; margin: 0 0 6px; font-weight: 600; }
+.lx-progress i { display: block; height: 14px; border-radius: 99px; background: #eee9e4; overflow: hidden; }
+.lx-progress em { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary, #a65324), #d98a4e); }
+.lx-counter { text-align: center; }
+.lx-counter b { font-size: 2.6rem; font-weight: 800; color: var(--primary, #a65324); font-variant-numeric: tabular-nums; }
+.lx-counter span { font-size: 2rem; font-weight: 800; color: var(--primary, #a65324); }
+.lx-counter p { margin: 0; color: var(--muted, #5b6170); }
+.lx-map { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; }
+.lx-map iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.lx-cards { margin: 0; }
+.lx-none { color: var(--muted, #5b6170); text-align: center; }
+.lx-social .social-links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: inherit; }
+.lx-social .social-links a { padding: 8px 14px; border-radius: 99px; font-weight: 600; text-decoration: none; }
+.lx-social-brand .social-links a { background: var(--primary, #a65324); color: #fff; }
+.lx-social-dark .social-links a { background: #1f2937; color: #fff; }
+.lx-social-light .social-links a { background: #f1eff3; color: #4b5563; }
+/* In the editor, parts filled from the academy's data show what they will hold. */
+.lx-dyn { min-height: 120px; display: grid; place-items: center; border: 2px dashed var(--line); border-radius: 14px; color: var(--muted, #5b6170); font-weight: 600; }
+.lx-dyn[data-dyn=posts]::before { content: "📰 Latest articles appear here"; }
+.lx-dyn[data-dyn=courses]::before { content: "🎓 Published courses appear here"; }
+.lx-dyn[data-dyn=books]::before { content: "📚 Books from the library appear here"; }
+.lx-dyn[data-dyn=social]::before { content: "🔗 Your social links (Site settings) appear here"; }
+[dir=rtl] .lx-dyn[data-dyn=posts]::before { content: "📰 تظهر هنا أحدث المقالات"; }
+[dir=rtl] .lx-dyn[data-dyn=courses]::before { content: "🎓 تظهر هنا الدورات المنشورة"; }
+[dir=rtl] .lx-dyn[data-dyn=books]::before { content: "📚 تظهر هنا كتب المكتبة"; }
+[dir=rtl] .lx-dyn[data-dyn=social]::before { content: "🔗 تظهر هنا روابط التواصل من إعدادات الموقع"; }
+.lx-gallery a { display: block; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 12px; }
+.lx-gallery a img { width: 100% !important; height: 100% !important; aspect-ratio: auto; object-fit: cover; border-radius: 0; }
+.lx-slider-wrap { position: relative; }
+.lx-slider-wrap > button { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: #ffffffd9; box-shadow: 0 4px 14px #0002; font-size: 22px; line-height: 1; cursor: pointer; color: #1f2937; }
+.lx-slider-wrap > .prev { inset-inline-start: 10px; }
+.lx-slider-wrap > .next { inset-inline-end: 10px; }

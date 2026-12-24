@@ -2393,6 +2393,7 @@ const ar: Record<string, string> = {
   "Dark mode": "الوضع الليلي",
   "Lesson board": "السبورة",
   "Person file": "ملف الشخص",
+  "Upload pictures": "رفع صور",
   "Your teachers have not sent you a board yet. Pages they send appear here.": "لم يرسل لك معلّموك سبورة بعد. ستظهر هنا الصفحات التي يرسلونها.",
   "Styles": "التنسيقات",
   "Animations": "الحركات",

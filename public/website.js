@@ -297,3 +297,54 @@ if (document.body.dataset.editor === "true") {
   });
   sync();
 })();
+
+// Built sections: countdowns tick every second; counters count up once
+// when they come into view (people who prefer less motion see the number).
+(() => {
+  const timers = document.querySelectorAll(".lx-countdown[data-until]");
+  if (timers.length) {
+    const tick = () =>
+      timers.forEach((el) => {
+        const left = Math.max(0, Math.floor((Date.parse(el.dataset.until) - Date.now()) / 1000));
+        const v = { d: Math.floor(left / 86400), h: Math.floor((left % 86400) / 3600), m: Math.floor((left % 3600) / 60), s: left % 60 };
+        el.querySelectorAll("[data-u]").forEach((b) => (b.textContent = String(v[b.dataset.u])));
+      });
+    tick();
+    setInterval(tick, 1000);
+  }
+  const counters = document.querySelectorAll(".lx-counter [data-count]");
+  if (!counters.length || matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      const end = Number(e.target.dataset.count) || 0;
+      const t0 = performance.now();
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / 1400);
+        e.target.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))).toLocaleString("en");
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  });
+  counters.forEach((c) => io.observe(c));
+})();
+
+// Image sliders: next and previous buttons (swipe and the keyboard work too).
+document.querySelectorAll(".lx-slider").forEach((s) => {
+  const wrap = document.createElement("div");
+  wrap.className = "lx-slider-wrap";
+  s.replaceWith(wrap);
+  wrap.append(s);
+  const rtl = getComputedStyle(s).direction === "rtl";
+  for (const [cls, sign, label] of [["prev", -1, "‹"], ["next", 1, "›"]]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = cls;
+    b.setAttribute("aria-label", cls === "prev" ? (rtl ? "السابق" : "Previous") : rtl ? "التالي" : "Next");
+    b.textContent = rtl ? (label === "‹" ? "›" : "‹") : label;
+    b.onclick = () => s.scrollBy({ left: sign * (rtl ? -1 : 1) * s.clientWidth, behavior: "smooth" });
+    wrap.append(b);
+  }
+});

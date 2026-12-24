@@ -26,7 +26,11 @@ export type Look = {
   cls?: string;
   anim?: string;
 };
-export type ElementKind = "heading" | "subheading" | "paragraph" | "rich" | "list" | "button" | "image" | "video" | "divider" | "spacer";
+export type ElementKind =
+  | "heading" | "subheading" | "paragraph" | "rich" | "list" | "button" | "image" | "video" | "divider" | "spacer"
+  // Phase two: content blocks, and parts filled from the academy's own data.
+  | "faq" | "testimonial" | "gallery" | "slider" | "pricing" | "countdown" | "progress" | "counter" | "map"
+  | "social" | "posts" | "courses" | "books";
 export type Node = {
   id: string;
   kind: "section" | "row" | "col" | "el";
@@ -39,9 +43,20 @@ export type Node = {
   alt?: string;
   level?: number; // a heading's level, 1 to 3
   span?: string; // a section's width: full, wide, medium, small
+  items?: string[]; // pictures of a gallery or a slider
+  date?: string; // a countdown's end (ISO)
+  value?: number; // a percentage, a number, a star rating, or how many cards
+  variant?: string; // a style choice (social icons)
   children?: Node[];
 };
-export const ELEMENTS: ElementKind[] = ["heading", "subheading", "paragraph", "rich", "list", "button", "image", "video", "divider", "spacer"];
+export const ELEMENTS: ElementKind[] = [
+  "heading", "subheading", "paragraph", "rich", "list", "button", "image", "video", "divider", "spacer",
+  "faq", "testimonial", "gallery", "slider", "pricing", "countdown", "progress", "counter", "map",
+  "social", "posts", "courses", "books",
+];
+// Parts the server fills from the academy's data when the page is served.
+export const DYNAMIC: ElementKind[] = ["social", "posts", "courses", "books"];
+export const SOCIAL_STYLES = ["brand", "dark", "light"];
 export const ANIMATIONS = ["fade-up", "fade-in", "zoom-in", "slide-start", "slide-end"];
 type Locale = "ar" | "en";
 
@@ -72,6 +87,13 @@ export function checkTree(root: Node) {
         else safeUrl(n.src);
       }
       if (n.level != null) check([1, 2, 3].includes(n.level), "Invalid heading level", 400);
+      if (n.items != null) {
+        check(Array.isArray(n.items) && n.items.length <= 24, "Up to 24 pictures", 400);
+        n.items.forEach((u) => safeUrl(u));
+      }
+      if (n.date != null) check(typeof n.date === "string" && n.date.length <= 40 && !isNaN(Date.parse(n.date)), "Invalid date", 400);
+      if (n.value != null) check(Number.isFinite(n.value) && n.value >= 0 && n.value <= 10000000, "Invalid number", 400);
+      if (n.variant != null) choice(n.variant, SOCIAL_STYLES);
       check(!n.children?.length, "Elements hold no parts", 400);
       return;
     }
@@ -176,9 +198,91 @@ export function elementHtml(n: Node, lang: Locale): string {
       return '<hr class="lx-hr"/>';
     case "spacer":
       return '<div class="lx-space" aria-hidden="true"></div>';
+    case "faq":
+      // One question per line: "Question | Answer".
+      return (
+        '<div class="lx-faq">' +
+        lines(text)
+          .map((l) => {
+            const [q, ...a] = l.split("|");
+            return "<details><summary>" + esc(q.trim()) + "</summary><p>" + esc(a.join("|").trim()) + "</p></details>";
+          })
+          .join("") +
+        "</div>"
+      );
+    case "testimonial": {
+      const stars = Math.min(5, Math.round(n.value || 0));
+      return (
+        '<figure class="lx-quote">' +
+        (stars ? '<p class="lx-stars" aria-label="' + stars + '/5">' + "★".repeat(stars) + "☆".repeat(5 - stars) + "</p>" : "") +
+        "<blockquote>" + t.replace(/\n/g, "<br>") + "</blockquote><figcaption>" +
+        (src ? '<img src="' + src + '" alt="" loading="lazy"/>' : "") +
+        "<span>" + esc(n.alt) + "</span></figcaption></figure>"
+      );
+    }
+    case "gallery":
+    case "slider": {
+      const pics = (n.items || []).filter((u) => /^(\/|https:\/\/)/.test(u));
+      if (!pics.length) return '<div class="lx-empty">🖼 🖼 🖼</div>';
+      const imgs = pics.map((u, i) =>
+        n.el === "gallery"
+          ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy"/></a>'
+          : '<img src="' + esc(u) + '" alt="' + esc((n.alt || "") + " " + (i + 1)) + '" loading="lazy"/>',
+      );
+      return n.el === "gallery"
+        ? '<div class="lx-gallery">' + imgs.join("") + "</div>"
+        : '<div class="lx-slider" tabindex="0" role="region" aria-label="' + esc(n.alt || "Slider") + '">' + imgs.join("") + "</div>";
+    }
+    case "pricing": {
+      // Lines: plan name, price, then one feature per line.
+      const [name = "", price = "", ...features] = lines(text);
+      const cta = n.alt || (lang === "ar" ? "اشترك الآن" : "Get started");
+      return (
+        '<div class="lx-price"><h3>' + esc(name) + '</h3><p class="lx-amount">' + esc(price) + "</p><ul>" +
+        features.map((f) => "<li>" + esc(f) + "</li>").join("") +
+        '</ul><a class="btn" href="' + (href || "#") + '">' + esc(cta) + "</a></div>"
+      );
+    }
+    case "countdown": {
+      const until = n.date && !isNaN(Date.parse(n.date)) ? new Date(n.date).toISOString() : "";
+      // The time left when the page is made; the website's script keeps it running.
+      let left = Math.max(0, Math.floor(((until ? Date.parse(until) : 0) - Date.now()) / 1000));
+      const parts: Record<string, number> = { d: Math.floor(left / 86400), h: Math.floor((left % 86400) / 3600), m: Math.floor((left % 3600) / 60), s: left % 60 };
+      left = 0;
+      const unit = (k: string, ar: string, en: string) => '<span><b data-u="' + k + '">' + parts[k] + "</b><small>" + (lang === "ar" ? ar : en) + "</small></span>";
+      return (
+        '<div class="lx-countdown" data-until="' + until + '">' +
+        unit("d", "يوم", "days") + unit("h", "ساعة", "hours") + unit("m", "دقيقة", "minutes") + unit("s", "ثانية", "seconds") +
+        "</div>" + (t ? '<p class="lx-cd-note">' + t + "</p>" : "")
+      );
+    }
+    case "progress": {
+      const v = Math.max(0, Math.min(100, Math.round(n.value || 0)));
+      return '<div class="lx-progress"><p><span>' + t + "</span><b>" + v + '%</b></p><i role="progressbar" aria-valuenow="' + v + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + t + '"><em style="width:' + v + '%"></em></i></div>';
+    }
+    case "counter": {
+      const v = Math.round(n.value || 0);
+      return '<div class="lx-counter"><b data-count="' + v + '">' + v.toLocaleString("en") + "</b><span>" + esc(n.alt) + "</span><p>" + t + "</p></div>";
+    }
+    case "map": {
+      const q = (text || "").trim();
+      return q
+        ? '<div class="lx-map"><iframe src="https://www.google.com/maps?q=' + encodeURIComponent(q) + '&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="' + esc(q) + '"></iframe></div>'
+        : '<div class="lx-empty">📍</div>';
+    }
+    case "social":
+    case "posts":
+    case "courses":
+    case "books":
+      // Filled by the server from the academy's data when the page is served.
+      return (
+        '<div class="lx-dyn" data-dyn="' + n.el + '" data-n="' + Math.max(1, Math.min(12, Math.round(n.value || 3))) + '" data-v="' +
+        esc(n.variant && SOCIAL_STYLES.includes(n.variant) ? n.variant : "brand") + '"></div>'
+      );
   }
   return "";
 }
+const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 // A whole section's HTML, with each part's look in one style sheet.
 export function layoutHtml(root: Node, lang: Locale): string {
@@ -195,7 +299,7 @@ export function layoutHtml(root: Node, lang: Locale): string {
       return '<section class="lx-sec' + cls + '" data-lx="' + n.id + '"><div class="lx-in lx-' + esc(n.span || "wide") + '">' + kids + "</div></section>";
     if (n.kind === "row") return '<div class="lx-row lx-c' + (n.children?.length || 1) + cls + '" data-lx="' + n.id + '">' + kids + "</div>";
     if (n.kind === "col") return '<div class="lx-col' + cls + '" data-lx="' + n.id + '">' + kids + "</div>";
-    return '<div class="lx-el lx-' + n.el + cls + '" data-lx="' + n.id + '">' + elementHtml(n, lang) + "</div>";
+    return '<div class="lx-el lx-e-' + n.el + cls + '" data-lx="' + n.id + '">' + elementHtml(n, lang) + "</div>";
   };
   const html = draw(root);
   return "<style>" + css.filter(Boolean).join("") + "</style>" + html;

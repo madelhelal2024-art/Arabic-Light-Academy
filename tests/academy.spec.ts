@@ -4433,10 +4433,63 @@ test("Visual editor: section, row and elements by drag and drop, look panel, pub
   const tree = saved.blocks.find((b: any) => b.type === "layout").tree;
   expect([tree.kind, tree.children[0].kind, tree.children[0].children[0].kind]).toEqual(["section", "row", "col"]);
   expect(tree.children[0].children[0].children.map((n: any) => n.el)).toEqual(["heading", "button"]);
+  // A prebuilt section comes with its rows and elements: three plans.
+  await studio.getByRole("button", { name: "Prebuilt sections" }).click();
+  await drag("PresetPricing", { x: iframe!.x, y: iframe!.y + 20, width: iframe!.width, height: 20 });
+  await expect(frame.locator(".lx-price")).toHaveCount(3);
+  await studio.getByRole("button", { name: "Publish" }).click();
+  await expect(studio.locator(".pk-msg")).toContainText(/Published/);
+  const withPlans = await (await page.request.get("/layout-qa")).text();
+  expect(withPlans.match(/class="lx-price"/g)?.length).toBe(3);
+  expect(withPlans).toContain("<h2 class=\"lx-h\">Built from parts</h2>");
   // The server refuses a part out of its place or an unsafe value.
   const bad = structuredClone(saved);
   bad.blocks.find((b: any) => b.type === "layout").tree.look.bg = "red;}body{display:none";
   await act(page, { action: "publication", page: bad, base: "" }, 400);
+});
+
+test("Built sections, phase two: content blocks and the academy's articles and social links, filled when served", async ({ page }) => {
+  await sign(page, "admin");
+  await act(page, {
+    action: "saveSiteSettings",
+    settings: { whatsapp: "", phone: "", email: "", address: "", arAddress: "", social: { youtube: "https://www.youtube.com/@academyqa" }, google: "", bing: "", shareImage: "", sticky: false, footer: "simple", mode: "light", maintenance: false, maintenanceText: "", arMaintenanceText: "", css: "" },
+  });
+  const el = (id: string, n: any) => ({ id, kind: "el", look: {}, ...n });
+  const tree = {
+    id: "p2sec", kind: "section", span: "wide", look: {},
+    children: [{
+      id: "p2row", kind: "row", look: {},
+      children: [
+        { id: "p2c1", kind: "col", look: {}, children: [
+          el("p2faq", { el: "faq", ar: "سؤال؟ | جواب", en: "Question? | Answer" }),
+          el("p2cnt", { el: "counter", value: 1200, alt: "+", ar: "طالب", en: "learners" }),
+          el("p2cd", { el: "countdown", date: new Date(Date.now() + 3 * 864e5).toISOString(), ar: "", en: "" }),
+        ] },
+        { id: "p2c2", kind: "col", look: {}, children: [
+          el("p2posts", { el: "posts", value: 2 }),
+          el("p2soc", { el: "social", variant: "dark" }),
+        ] },
+      ],
+    }],
+  };
+  const pageData = { slug: "phase-two-qa", post: false, title: "Phase two QA", arTitle: "", description: "", arDescription: "", group: "", blocks: [{ key: "p2sec", type: "layout", en: [], ar: [], images: [], alts: [], links: [], style: {}, tree }], menu: [], rates: [10, 12, 14] };
+  await act(page, { action: "publication", page: pageData, base: "" });
+  const html = await (await page.request.get("/phase-two-qa")).text();
+  expect(html).toContain("<details><summary>Question?</summary><p>Answer</p></details>");
+  expect(html).toContain('data-count="1200"');
+  expect(html).toMatch(/<b data-u="d">[23]<\/b>/);
+  // The markers are replaced: no empty placeholders reach visitors.
+  expect(html).not.toContain('class="lx-dyn"');
+  expect(html).toContain('class="lx-social lx-social-dark"');
+  expect(html).toContain("https://www.youtube.com/@academyqa");
+  expect(html).toMatch(/lx-cards[^>]*>(<article class="card blog-card|)|lx-none/);
+  // In the browser: the countdown ticks and the counter reaches its number.
+  await page.goto("/phase-two-qa");
+  await page.locator(".lx-counter").scrollIntoViewIfNeeded();
+  await expect(page.locator(".lx-counter b")).toHaveText("1,200", { timeout: 5000 });
+  const s1 = await page.locator('.lx-countdown [data-u="s"]').innerText();
+  await page.waitForTimeout(1300);
+  expect(await page.locator('.lx-countdown [data-u="s"]').innerText()).not.toBe(s1);
 });
 
 test("Site settings: contact, social links, search codes, footer, mode and maintenance", async ({ page, playwright }) => {

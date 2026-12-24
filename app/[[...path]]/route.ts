@@ -18,6 +18,7 @@ import { secret } from "../../lib/secrets";
 import { load, identify, stopwatch } from "../../lib/server";
 import { xpayReady } from "../../lib/xpay";
 import { seoHead, sizeImages, siteOrigin } from "../../lib/seo";
+import { fillDynamic, postList, postCard, postCategory } from "../../lib/dynamic";
 import { paypalReady } from "../../lib/paypal";
 import { type State, type User, entitled, siteSettings, SOCIAL_NETWORKS } from "../../lib/domain";
 import { shelfPage, readerPage, seriesPage } from "../../lib/reader";
@@ -319,19 +320,9 @@ export async function GET(
     : undefined;
   if (slug === "blog") {
     // Scheduled articles wait for their time; pinned ones come first.
-    const posts = state.rows
-      .filter(
-        (r) =>
-          r.kind === "publication" &&
-          r.page.post &&
-          live(r.page) &&
-          pageLangs(r.page).includes(lang),
-      )
-      .sort((a, b) => Number(!!b.page.pinned) - Number(!!a.page.pinned));
-    const category = (p: typeof page) =>
-      ar ? p?.arCategory || p?.category : p?.category;
+    const posts = postList(state, lang);
     const labels = Array.from(
-      new Set(posts.map((x) => category(x.page)).filter(Boolean)),
+      new Set(posts.map((x) => postCategory(x.page, ar)).filter(Boolean)),
     );
     if (posts.length)
       extra =
@@ -346,43 +337,7 @@ export async function GET(
         '</select></label></div><p role="status" id="no-results" hidden>' +
         (ar ? "لا توجد مقالات مطابقة" : "No matching articles") +
         '</p><div class="grid">' +
-        posts
-          .map(({ page: p, slug: key, created }) => {
-            const author = p.byline || "Arabic Light Academy";
-            const heading = (ar && p.arTitle) || p.title;
-            return (
-              '<article class="card blog-card' +
-              (p.featured ? " featured" : "") +
-              '" data-category="' +
-              esc(category(p)) +
-              '"><a href="' +
-              base +
-              "/" +
-              esc(key) +
-              '">' +
-              ((ar && p.arShare) || p.share
-                ? '<img alt="" loading="lazy" src="' +
-                  esc((ar && p.arShare) || p.share) +
-                  '"/>'
-                : "") +
-              "<small>" +
-              (p.featured ? '<b class="badge">' + (ar ? "مقال مميز" : "Featured") + "</b> " : "") +
-              esc(category(p)) +
-              "</small><h2>" +
-              esc(heading) +
-              "</h2><p>" +
-              esc(ar ? p.arDescription : p.description) +
-              "</p><small>" +
-              esc(author) +
-              ' · <time dir="ltr" datetime="' +
-              esc(created.slice(0, 10)) +
-              '">' +
-              esc(created.slice(0, 10)) +
-              "</time>" +
-              "</small></a></article>"
-            );
-          })
-          .join("") +
+        posts.map((p) => postCard(p, lang)).join("") +
         "</div></section>";
   }
   if (slug === "bookstore")
@@ -487,7 +442,7 @@ export async function GET(
   const withNonce = (html: string) =>
     nonce ? html.replace(/<script\b(?![^>]*\bnonce=)/g, '<script nonce="' + nonce + '"') : html;
   return new Response(
-    withNonce(themeDefault(sizeImages(render(page, layout, lang, member, false, extra + notice, dates)), settings))
+    withNonce(themeDefault(sizeImages(fillDynamic(render(page, layout, lang, member, false, extra + notice, dates), state, lang, user || undefined)), settings))
       // The language switch opens this same address in the other language.
       // Light / dark switch beside the language switch.
       .replace(

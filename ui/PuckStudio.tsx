@@ -11,7 +11,7 @@ import { Puck, type Config, type Data, type Fields } from "@puckeditor/core";
 import { ArrowLeft, Save, ExternalLink, Upload, Send } from "lucide-react";
 import { activeLocale, tx } from "./i18n";
 import { api } from "./api";
-import { LAYOUT_TYPES, ROW_TYPES, ELEMENT_TYPES, itemToNode, layoutComponents, newId, nodeToItem } from "./PuckLayout";
+import { LAYOUT_TYPES, ROW_TYPES, PRESET_TYPES, itemToNode, layoutComponents, newId, nodeToItem } from "./PuckLayout";
 import { blockHtml, block as newBlock, brandCss, dict, esc, extras, templates, type Block, type Locale, type Page } from "../lib/site";
 import type { Brand } from "../lib/domain";
 
@@ -108,7 +108,7 @@ export function fromData(page: Page, data: Data): Page {
     loose = [];
   };
   for (const c of (data.content || []) as any[]) {
-    if (c.type === "Section") {
+    if (c.type === "Section" || PRESET_TYPES.includes(c.type)) {
       flush();
       const tree = itemToNode(c);
       blocks.push({ key: tree.id, type: "layout", en: [], ar: [], images: [], alts: [], links: [], style: {}, tree });
@@ -322,7 +322,11 @@ export default function PuckStudio({
     Object.assign(components, layoutComponents(lang, ar));
     const categories: Record<string, any> = {
       build: { title: ar ? "الأقسام والصفوف" : "Sections and rows", components: ["Section", ...ROW_TYPES], defaultExpanded: true },
-      elements: { title: ar ? "العناصر" : "Elements", components: ELEMENT_TYPES, defaultExpanded: true },
+      presets: { title: ar ? "أقسام جاهزة" : "Prebuilt sections", components: PRESET_TYPES, defaultExpanded: false },
+      text: { title: ar ? "النصوص" : "Text", components: ["Headline", "SubHeadline", "Paragraph", "RichTextEl", "BulletList", "ButtonEl"], defaultExpanded: true },
+      media: { title: ar ? "الوسائط" : "Media", components: ["ImageEl", "VideoEl", "Gallery", "ImageSlider", "MapEl"], defaultExpanded: true },
+      blocks: { title: ar ? "عناصر المحتوى" : "Content blocks", components: ["FaqEl", "Testimonial", "PricingCard", "Countdown", "ProgressBar", "NumberCounter", "Divider", "Spacer"], defaultExpanded: true },
+      academy: { title: ar ? "من بيانات الأكاديمية" : "From the academy", components: ["LatestPosts", "CourseCards", "BookCards", "SocialIcons"], defaultExpanded: true },
       columns: { title: "", components: ["Column"], visible: false },
     };
     for (const [g, [en, arName]] of Object.entries(groups)) {
