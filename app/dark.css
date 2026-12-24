@@ -579,4 +579,9 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .es-kind{color:#d99670}
 :where(html[data-theme="dark"]) .es-list{border:1px solid #393939}
 :where(html[data-theme="dark"]) .es-preview iframe{border:1px solid #483f33;background:#1e2127}
+:where(html[data-theme="dark"]) .pk-icons button{border:1px solid #3c3c3c;background:#1e2127;color:#c9cdd4}
+:where(html[data-theme="dark"]) .pk-icons button.on{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) .pk-saved li{border:1px solid #393939}
+:where(html[data-theme="dark"]) .pk-saved li button{background:#1e2127;color:#df938b;border:1px solid #51302c}
+:where(html[data-theme="dark"]) .pk-find{border:1px solid #3f3f3f}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

@@ -27,7 +27,7 @@ import {
   academyAlert,
   storeReceipt,
 } from "../../../lib/mail";
-import { savePage } from "../../../lib/site";
+import { savePage, savedSection } from "../../../lib/site";
 import { boardRead, boardWrite } from "../../../lib/board-store";
 import { remotePdf } from "../../../lib/embed";
 import {
@@ -580,6 +580,8 @@ export async function POST(req: NextRequest) {
             );
         } else if (["draft", "publication", "remove"].includes(p.action))
           savePage(s, u, p);
+        else if (["saveSection", "deleteSection"].includes(p.action))
+          savedSection(s, u, p);
         else {
           const before =
             p.action === "status"

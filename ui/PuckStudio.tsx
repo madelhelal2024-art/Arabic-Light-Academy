@@ -11,7 +11,7 @@ import { Puck, type Config, type Data, type Fields } from "@puckeditor/core";
 import { ArrowLeft, Save, ExternalLink, Upload, Send } from "lucide-react";
 import { activeLocale, tx } from "./i18n";
 import { api } from "./api";
-import { LAYOUT_TYPES, ROW_TYPES, PRESET_TYPES, itemToNode, layoutComponents, newId, nodeToItem } from "./PuckLayout";
+import { LAYOUT_TYPES, ROW_TYPES, PRESET_TYPES, type Saved, itemToNode, layoutComponents, newId, nodeToItem } from "./PuckLayout";
 import { blockHtml, block as newBlock, brandCss, dict, esc, extras, templates, type Block, type Locale, type Page } from "../lib/site";
 import type { Brand } from "../lib/domain";
 
@@ -108,7 +108,7 @@ export function fromData(page: Page, data: Data): Page {
     loose = [];
   };
   for (const c of (data.content || []) as any[]) {
-    if (c.type === "Section" || PRESET_TYPES.includes(c.type)) {
+    if (c.type === "Section" || PRESET_TYPES.includes(c.type) || String(c.type).startsWith("Saved_")) {
       flush();
       const tree = itemToNode(c);
       blocks.push({ key: tree.id, type: "layout", en: [], ar: [], images: [], alts: [], links: [], style: {}, tree });
@@ -276,7 +276,9 @@ export default function PuckStudio({
   back,
   classic,
   changed,
+  saved: savedStart = [],
 }: {
+  saved?: Saved[];
   classic: () => void;
   changed: () => void;
   page: Page;
@@ -288,6 +290,36 @@ export default function PuckStudio({
   back: () => void;
 }) {
   const [lang, setLang] = useState<Locale>("ar");
+  // Saved sections, kept here so a new one shows at once.
+  const [saved, setSaved] = useState<Saved[]>(savedStart);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(""), 5000);
+    return () => clearTimeout(t);
+  }, [note]);
+  const keep = useMemo(
+    () => ({
+      saved,
+      onSave: async (title: string, tree: any) => {
+        const d = await api({ action: "saveSection", title, tree });
+        setSaved((d.rows || []).filter((r: any) => r.kind === "savedsection").map((r: any) => ({ id: r.id, title: r.title, tree: r.tree })));
+        setNote(activeLocale().startsWith("ar") ? "حُفظ القسم. تجده في «أقسامي المحفوظة»." : "Section saved. Find it under My saved sections.");
+        // The drawer takes new entries when the editor starts again (the page
+        // as edited is kept).
+        bump((v) => v + 1);
+      },
+      onDelete: async (id: string) => {
+        await api({ action: "deleteSection", id });
+        setSaved((l) => l.filter((x) => x.id !== id));
+        bump((v) => v + 1);
+      },
+    }),
+    [saved],
+  );
+  // Searching the drawer: items whose name does not match are hidden (a
+  // style rule, so it holds whenever the drawer redraws).
+  const [find, setFind] = useState("");
   const current = useRef<Data>(toData(page));
   const [version, bump] = useState(0);
   const isLayout = page.slug === "layout";
@@ -319,12 +351,15 @@ export default function PuckStudio({
       };
     }
     // The building parts first: sections and rows, then elements.
-    Object.assign(components, layoutComponents(lang, ar));
+    Object.assign(components, layoutComponents(lang, ar, keep));
     const categories: Record<string, any> = {
       build: { title: ar ? "الأقسام والصفوف" : "Sections and rows", components: ["Section", ...ROW_TYPES], defaultExpanded: true },
       presets: { title: ar ? "أقسام جاهزة" : "Prebuilt sections", components: PRESET_TYPES, defaultExpanded: false },
+      ...(saved.length
+        ? { saved: { title: ar ? "أقسامي المحفوظة" : "My saved sections", components: saved.map((x) => "Saved_" + x.id), defaultExpanded: true } }
+        : {}),
       text: { title: ar ? "النصوص" : "Text", components: ["Headline", "SubHeadline", "Paragraph", "RichTextEl", "BulletList", "ButtonEl"], defaultExpanded: true },
-      media: { title: ar ? "الوسائط" : "Media", components: ["ImageEl", "VideoEl", "Gallery", "ImageSlider", "MapEl"], defaultExpanded: true },
+      media: { title: ar ? "الوسائط" : "Media", components: ["ImageEl", "VideoEl", "Gallery", "ImageSlider", "MapEl", "IconEl", "QrCode"], defaultExpanded: true },
       blocks: { title: ar ? "عناصر المحتوى" : "Content blocks", components: ["FaqEl", "Testimonial", "PricingCard", "Countdown", "ProgressBar", "NumberCounter", "Divider", "Spacer"], defaultExpanded: true },
       academy: { title: ar ? "من بيانات الأكاديمية" : "From the academy", components: ["LatestPosts", "CourseCards", "BookCards", "SocialIcons"], defaultExpanded: true },
       columns: { title: "", components: ["Column"], visible: false },
@@ -357,7 +392,7 @@ export default function PuckStudio({
         ),
       },
     } as Config;
-  }, [lang, layout, page.slug, isLayout, ar, page.blocks]);
+  }, [lang, layout, page.slug, isLayout, ar, page.blocks, keep, saved]);
 
   const dictionary = ar
     ? {
@@ -414,6 +449,29 @@ export default function PuckStudio({
           { width: 1280, height: "auto", label: ar ? "الكمبيوتر" : "Desktop", icon: "Monitor" },
         ]}
         overrides={{
+          drawer: ({ children }) => (
+            <div className="pk-drawer">
+              {find.trim() && (
+                <style>
+                  {'.pk-studio [data-testid^="drawer-item:"]{display:none!important}' +
+                    Object.entries(config.components)
+                      .filter(([k, c]: [string, any]) => (String(c.label || k) + " " + k).toLowerCase().includes(find.trim().toLowerCase()))
+                      .map(([k]) => '.pk-studio [data-testid="drawer-item:' + k.replace(/[^\w-]/g, "") + '"]')
+                      .join(",") +
+                    "{display:block!important}"}
+                </style>
+              )}
+              <input
+                type="search"
+                className="pk-find"
+                aria-label={ar ? "ابحث في العناصر" : "Search elements"}
+                placeholder={ar ? "ابحث في العناصر…" : "Search elements…"}
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+              />
+              {children}
+            </div>
+          ),
           iframe: ({ children, document }) => (
             <SiteFrame document={document} lang={lang} brand={brand}>
               {children}
@@ -443,7 +501,7 @@ export default function PuckStudio({
               <button type="button" className="primary" disabled={busy} onClick={() => store("publication")}>
                 <Send /> {tx("Publish")}
               </button>
-              {message && <span className="pk-msg" role="status">{message}</span>}
+              {(note || message) && <span className="pk-msg" role="status">{note || message}</span>}
             </div>
           ),
         }}

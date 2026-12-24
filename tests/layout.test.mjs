@@ -74,3 +74,15 @@ test("phase two elements: content blocks draw escaped, and their values are chec
     assert.throws(() => checkTree(el(bad)));
 });
 
+
+test("phase three elements: styles, icons and QR codes are drawn from known values only", () => {
+  const el = (n) => ({ id: "s", kind: "section", look: {}, children: [{ id: "r", kind: "row", look: {}, children: [{ id: "c", kind: "col", look: {}, children: [{ id: "e", kind: "el", look: {}, ...n }] }] }] });
+  const html = (n) => { checkTree(el(n)); return layoutHtml(el(n), "en"); };
+  assert.match(html({ el: "button", en: "Go", href: "/x", variant: "outline" }), /class="btn lx-btn lx-btn-outline"/);
+  assert.match(html({ el: "image", src: "/v18/1.webp", variant: "circle" }), /class="lx-img lx-img-circle"/);
+  assert.match(html({ el: "icon", variant: "heart", value: 64 }), /<svg[^>]+width="64"[^>]*>.*<path d="/);
+  const qr = html({ el: "qr", en: "https://www.arabiclightacademy.com", value: 200 });
+  assert.match(qr, /<div class="lx-qr"><svg[^>]+width="200".*<path fill="#111" d="M/);
+  for (const bad of [{ el: "button", variant: "brand" }, { el: "icon", variant: 'skull" onload="x' }, { el: "image", variant: "circle;}" }, { el: "qr", en: "x".repeat(700) }])
+    assert.throws(() => checkTree(el(bad)));
+});

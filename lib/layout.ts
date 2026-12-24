@@ -5,6 +5,46 @@
 // always match.
 import { check, choice, safeUrl, str, richText as richCleaner } from "./domain.ts";
 import { embedUrl } from "./embed.ts";
+import QRCode from "qrcode";
+import {
+  Star, Heart, Check, CircleCheck, Award, BookOpen, GraduationCap, Users, User, Clock, Calendar, Video, Mic, Headphones,
+  Globe, Mail, Phone, MessageCircle, MapPin, Shield, ShieldCheck, Sparkles, Lightbulb, Target, Trophy, Gift, Rocket,
+  Smile, ThumbsUp, Zap, Laptop, Smartphone, Pencil, NotebookPen, Library, Languages, Moon, Sun, Leaf, Home, Play,
+  Download, ArrowRight, ArrowLeft, Infinity as InfinityIcon, ChartLine, Puzzle, Brain, HandHeart,
+} from "lucide";
+
+// The icon library: a curated set (lucide, ISC licence), drawn as SVG.
+export const ICONS: Record<string, any> = {
+  star: Star, heart: Heart, check: Check, "circle-check": CircleCheck, award: Award, book: BookOpen, graduation: GraduationCap,
+  users: Users, user: User, clock: Clock, calendar: Calendar, video: Video, mic: Mic, headphones: Headphones, globe: Globe,
+  mail: Mail, phone: Phone, chat: MessageCircle, pin: MapPin, shield: Shield, "shield-check": ShieldCheck, sparkles: Sparkles,
+  idea: Lightbulb, target: Target, trophy: Trophy, gift: Gift, rocket: Rocket, smile: Smile, "thumbs-up": ThumbsUp, zap: Zap,
+  laptop: Laptop, phone2: Smartphone, pencil: Pencil, notebook: NotebookPen, library: Library, languages: Languages, moon: Moon,
+  sun: Sun, leaf: Leaf, home: Home, play: Play, download: Download, "arrow-right": ArrowRight, "arrow-left": ArrowLeft,
+  infinity: InfinityIcon, chart: ChartLine, puzzle: Puzzle, brain: Brain, care: HandHeart,
+};
+export const ICON_NAMES = Object.keys(ICONS);
+export const BUTTON_STYLES = ["primary", "secondary", "outline", "dark", "green", "red", "pill", "link"];
+export const IMAGE_STYLES = ["plain", "rounded", "circle", "shadow", "framed"];
+export const variantsOf = (el?: string) =>
+  el === "button" ? BUTTON_STYLES : el === "image" ? IMAGE_STYLES : el === "icon" ? ICON_NAMES : el === "social" ? ["brand", "dark", "light"] : [];
+export const defaultVariant = (el?: string) => variantsOf(el)[0] || "";
+const attr = (v: unknown) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export function iconSvg(name: string, size = 40): string {
+  const node = ICONS[name] || ICONS.star;
+  const body = (node as [string, Record<string, string>][])
+    .map(([tag, a]) => "<" + tag + Object.entries(a).map(([k, v]) => " " + k + '="' + attr(v) + '"').join("") + "/>")
+    .join("");
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
+}
+// A QR code as SVG (dark squares on white), for a link or any text.
+export function qrSvg(text: string, size = 160): string {
+  const q = QRCode.create(text || " ", { errorCorrectionLevel: "M" });
+  const n = q.modules.size;
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.modules.get(x, y)) d += "M" + (x + 4) + " " + (y + 4) + "h1v1h-1z";
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + (n + 8) + " " + (n + 8) + '" shape-rendering="crispEdges" role="img" aria-label="QR"><rect width="100%" height="100%" fill="#fff"/><path fill="#111" d="' + d + '"/></svg>';
+}
 
 export type Look = {
   bg?: string;
@@ -30,7 +70,7 @@ export type ElementKind =
   | "heading" | "subheading" | "paragraph" | "rich" | "list" | "button" | "image" | "video" | "divider" | "spacer"
   // Phase two: content blocks, and parts filled from the academy's own data.
   | "faq" | "testimonial" | "gallery" | "slider" | "pricing" | "countdown" | "progress" | "counter" | "map"
-  | "social" | "posts" | "courses" | "books";
+  | "social" | "posts" | "courses" | "books" | "qr" | "icon";
 export type Node = {
   id: string;
   kind: "section" | "row" | "col" | "el";
@@ -52,7 +92,7 @@ export type Node = {
 export const ELEMENTS: ElementKind[] = [
   "heading", "subheading", "paragraph", "rich", "list", "button", "image", "video", "divider", "spacer",
   "faq", "testimonial", "gallery", "slider", "pricing", "countdown", "progress", "counter", "map",
-  "social", "posts", "courses", "books",
+  "social", "posts", "courses", "books", "qr", "icon",
 ];
 // Parts the server fills from the academy's data when the page is served.
 export const DYNAMIC: ElementKind[] = ["social", "posts", "courses", "books"];
@@ -93,7 +133,8 @@ export function checkTree(root: Node) {
       }
       if (n.date != null) check(typeof n.date === "string" && n.date.length <= 40 && !isNaN(Date.parse(n.date)), "Invalid date", 400);
       if (n.value != null) check(Number.isFinite(n.value) && n.value >= 0 && n.value <= 10000000, "Invalid number", 400);
-      if (n.variant != null) choice(n.variant, SOCIAL_STYLES);
+      if (n.variant != null) choice(n.variant, variantsOf(n.el));
+      if (n.el === "qr") check(String(n.ar || n.en || "").length <= 600, "The QR text is too long", 400);
       check(!n.children?.length, "Elements hold no parts", 400);
       return;
     }
@@ -184,9 +225,10 @@ export function elementHtml(n: Node, lang: Locale): string {
     case "list":
       return '<ul class="lx-list">' + text.split("\n").filter((x) => x.trim()).map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>";
     case "button":
-      return '<a class="btn lx-btn" href="' + (href || "#") + '">' + t + "</a>";
+      return '<a class="btn lx-btn' + (n.variant && BUTTON_STYLES.includes(n.variant) && n.variant !== "primary" ? " lx-btn-" + n.variant : "") + '" href="' + (href || "#") + '">' + t + "</a>";
     case "image": {
-      const img = src ? '<img class="lx-img" loading="lazy" src="' + src + '" alt="' + esc(n.alt) + '"/>' : '<div class="lx-empty">🖼</div>';
+      const look = n.variant && IMAGE_STYLES.includes(n.variant) && n.variant !== "plain" ? " lx-img-" + n.variant : "";
+      const img = src ? '<img class="lx-img' + look + '" loading="lazy" src="' + src + '" alt="' + esc(n.alt) + '"/>' : '<div class="lx-empty">🖼</div>';
       return href ? '<a href="' + href + '">' + img + "</a>" : img;
     }
     case "video": {
@@ -269,6 +311,14 @@ export function elementHtml(n: Node, lang: Locale): string {
       return q
         ? '<div class="lx-map"><iframe src="https://www.google.com/maps?q=' + encodeURIComponent(q) + '&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="' + esc(q) + '"></iframe></div>'
         : '<div class="lx-empty">📍</div>';
+    }
+    case "qr": {
+      const v = Math.max(80, Math.min(400, Math.round(n.value || 160)));
+      return (text || "").trim() ? '<div class="lx-qr">' + qrSvg(text.trim(), v) + "</div>" : '<div class="lx-empty">▦</div>';
+    }
+    case "icon": {
+      const v = Math.max(16, Math.min(160, Math.round(n.value || 48)));
+      return '<div class="lx-icon">' + iconSvg(n.variant && ICONS[n.variant] ? n.variant : "star", v) + (t ? "<span>" + t + "</span>" : "") + "</div>";
     }
     case "social":
     case "posts":

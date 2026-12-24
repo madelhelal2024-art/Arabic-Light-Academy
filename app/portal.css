@@ -5709,3 +5709,15 @@ details.panel[open] > summary { margin-bottom: 12px; }
 .es-open { gap: 10px; align-items: center; }
 @media (max-width: 1100px) { .es-body { grid-template-columns: 200px 1fr; } .es-preview { grid-column: 1 / -1; height: 60vh; } .es-body { overflow: auto; } }
 .es-top select { min-width: 210px; padding: 0 8px; }
+/* Visual editor: icon picker, saved sections, drawer search */
+.pk-icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; max-height: 220px; overflow: auto; }
+.pk-icons button { display: grid; place-items: center; height: 36px; border: 1px solid #e5e5e5; border-radius: 8px; background: #fff; color: #374151; cursor: pointer; padding: 0; }
+.pk-icons button.on { border-color: #a65324; background: #fbf2ea; color: #a65324; }
+.pk-save { display: grid; gap: 6px; }
+.pk-save button { height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: #a65324; color: #fff; cursor: pointer; white-space: nowrap; }
+.pk-save button:disabled { opacity: .5; }
+.pk-saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pk-saved li { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid #eee; border-radius: 6px; font-size: 12px; }
+.pk-saved li button { height: 22px; width: 22px; padding: 0; background: #fff; color: #c0392b; border: 1px solid #f0d0cc; }
+.pk-drawer { display: grid; gap: 8px; }
+.pk-find { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #ddd; border-radius: 8px; font: inherit; }

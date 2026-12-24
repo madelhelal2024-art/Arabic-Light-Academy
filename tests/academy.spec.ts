@@ -4649,6 +4649,78 @@ test("Announcements to the academy and to a course, and the community feed", asy
   await act(st, { action: "feedRemove", id: row.id });
 });
 
+test("Visual editor, phase three: save a section and reuse it, search the drawer, icons and QR codes", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await sign(page, "admin");
+  await openFromMenu(page, "Site Builder", "Website Studio");
+  await page.getByRole("button", { name: "New page" }).click();
+  await page.locator("[name=title]").fill("Reuse QA");
+  await page.locator("[name=slug]").fill("reuse-qa");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  const studio = page.locator(".pk-studio");
+  const frame = page.frameLocator(".pk-studio iframe");
+  await expect(frame.locator(".pk-section").first()).toBeVisible({ timeout: 20000 });
+  const iframe = (await page.locator(".pk-studio iframe").first().boundingBox())!;
+  const drag = async (name: string) => {
+    const item = studio.locator('[data-testid="drawer-item:' + name + '"]').first();
+    await item.scrollIntoViewIfNeeded();
+    const from = (await item.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 10, { steps: 5 });
+    await page.mouse.move(iframe.x + iframe.width / 2, iframe.y + 30, { steps: 20 });
+    await page.waitForTimeout(400);
+    await page.mouse.move(iframe.x + iframe.width / 2 + 2, iframe.y + 32, { steps: 4 });
+    await page.mouse.up();
+  };
+  // Searching the drawer narrows it to matching elements.
+  const find = studio.getByRole("searchbox", { name: "Search elements" });
+  await find.fill("QR");
+  await expect(studio.locator('[data-testid="drawer-item:QrCode"]')).toBeVisible();
+  await expect(studio.locator('[data-testid="drawer-item:Headline"]')).toBeHidden();
+  await find.fill("");
+  await studio.getByRole("button", { name: "Prebuilt sections" }).click();
+  await drag("PresetStats");
+  await expect(frame.locator(".lx-counter")).toHaveCount(3);
+  // Select the section (its edge) and save it for later.
+  await frame.locator(".lx-sec").first().click({ position: { x: 6, y: 6 } });
+  await studio.locator('input[placeholder="Saved section name"]:visible').first().fill("Our numbers");
+  await studio.locator(".pk-save:visible").getByRole("button", { name: "Save section" }).click();
+  await expect(studio.locator(".pk-msg")).toContainText("Section saved");
+  // It is in the drawer now; adding it gives a second copy with its own ids.
+  await expect(studio.getByRole("button", { name: "My saved sections" })).toBeVisible();
+  const savedItem = studio.locator('[data-testid^="drawer-item:Saved_"]').first();
+  await expect(savedItem).toContainText("Our numbers");
+  const savedType = (await savedItem.getAttribute("data-testid"))!.replace("drawer-item:", "");
+  await drag(savedType);
+  await expect(frame.locator(".lx-counter")).toHaveCount(6);
+  await studio.getByRole("button", { name: "Publish" }).click();
+  await expect(studio.locator(".pk-msg")).toContainText(/Published/);
+  const html = await (await page.request.get("/reuse-qa")).text();
+  expect(html.match(/class="lx-counter"/g)?.length).toBe(6);
+  // Element ids only (the style rules name them too).
+  const ids = [...html.matchAll(/<[a-z]+ [^>]*data-lx="([^"]+)"/g)].map((m) => m[1]);
+  expect(new Set(ids).size).toBe(ids.length);
+  // Icons and QR codes are drawn on the page.
+  const el = (id: string, n: any) => ({ id, kind: "el", look: {}, ...n });
+  const tree = { id: "q3sec", kind: "section", span: "wide", look: {}, children: [{ id: "q3row", kind: "row", look: {}, children: [{ id: "q3col", kind: "col", look: {}, children: [
+    el("q3icon", { el: "icon", variant: "trophy", value: 56, en: "Award", ar: "جائزة" }),
+    el("q3qr", { el: "qr", en: "https://www.arabiclightacademy.com", ar: "https://www.arabiclightacademy.com", value: 180 }),
+    el("q3btn", { el: "button", en: "Join", ar: "انضم", href: "/placement", variant: "outline" }),
+  ] }] }] };
+  const d = await (await page.request.get("/api/academy")).json();
+  const latest = d.rows.find((r: any) => r.slug === "reuse-qa" && ["draft", "publication"].includes(r.kind));
+  await act(page, { action: "publication", base: latest.id, page: { ...latest.page, blocks: [{ key: "q3sec", type: "layout", en: [], ar: [], images: [], alts: [], links: [], style: {}, tree }] } });
+  const out = await (await page.request.get("/reuse-qa")).text();
+  expect(out).toMatch(/<div class="lx-icon"><svg[^>]+width="56"/);
+  expect(out).toMatch(/<div class="lx-qr"><svg[^>]+width="180"/);
+  expect(out).toContain("lx-btn lx-btn-outline");
+  // Remove the saved section.
+  const saved = d.rows.find((r: any) => r.kind === "savedsection" && r.title === "Our numbers");
+  await act(page, { action: "deleteSection", id: saved.id });
+});
+
 test("Site settings: contact, social links, search codes, footer, mode and maintenance", async ({ page, playwright }) => {
   await sign(page, "admin");
   const settings = {

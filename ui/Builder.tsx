@@ -413,6 +413,7 @@ export default function Builder({ rows, update, posts }: Props) {
         back={back}
         classic={() => setVisual(false)}
         changed={() => dirty(true)}
+        saved={rows.filter((r: any) => r.kind === "savedsection").map((r: any) => ({ id: r.id, title: r.title, tree: r.tree }))}
       />
     );
   return (

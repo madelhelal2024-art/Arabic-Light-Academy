@@ -4,10 +4,11 @@
 // (lib/layout.ts), and its look is edited in one panel: background, text,
 // spacing, border, corners, shadow, visibility, class and animation.
 import { useState, type CSSProperties } from "react";
+import { usePuck } from "@puckeditor/core";
 import { Upload } from "lucide-react";
 import { tx } from "./i18n";
 import { api } from "./api";
-import { elementHtml, lookCss, ANIMATIONS, type ElementKind, type Look, type Node } from "../lib/layout";
+import { elementHtml, lookCss, ANIMATIONS, ICON_NAMES, iconSvg, defaultVariant, type ElementKind, type Look, type Node } from "../lib/layout";
 
 type Locale = "ar" | "en";
 export const newId = () => "n" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -36,17 +37,19 @@ const EL_TYPE: Record<ElementKind, string> = {
   posts: "LatestPosts",
   courses: "CourseCards",
   books: "BookCards",
+  qr: "QrCode",
+  icon: "IconEl",
 };
 // Which fields each element keeps.
 const HAS = {
-  text: ["heading", "subheading", "paragraph", "rich", "list", "button", "faq", "testimonial", "pricing", "countdown", "progress", "counter", "map"],
+  text: ["heading", "subheading", "paragraph", "rich", "list", "button", "faq", "testimonial", "pricing", "countdown", "progress", "counter", "map", "qr", "icon"],
   href: ["button", "image", "pricing"],
   src: ["image", "video", "testimonial"],
   alt: ["image", "video", "testimonial", "slider", "gallery", "pricing", "counter"],
   items: ["gallery", "slider"],
   date: ["countdown"],
-  value: ["testimonial", "progress", "counter", "posts", "courses", "books"],
-  variant: ["social"],
+  value: ["testimonial", "progress", "counter", "posts", "courses", "books", "qr", "icon"],
+  variant: ["social", "button", "image", "icon"],
 } as Record<string, ElementKind[]>;
 export const ELEMENT_TYPES = Object.values(EL_TYPE);
 const KIND_OF: Record<string, ElementKind> = Object.fromEntries(Object.entries(EL_TYPE).map(([k, v]) => [v, k as ElementKind]));
@@ -138,7 +141,7 @@ export function presetContent(key: string) {
           look: {},
           items: els.map((e) => ({
             type: EL_TYPE[e.el],
-            props: { id: newId(), look: e.look || {}, ar: e.ar || "", en: e.en || "", href: e.href || "", src: "", alt: e.alt || "", level: 2, items: e.items || [], date: e.date || "", value: e.value ?? "", variant: e.variant || "brand" },
+            props: { id: newId(), look: e.look || {}, ar: e.ar || "", en: e.en || "", href: e.href || "", src: "", alt: e.alt || "", level: 2, items: e.items || [], date: e.date || "", value: e.value ?? "", variant: e.variant || defaultVariant(e.el) },
           })),
         },
       })),
@@ -173,14 +176,14 @@ export function nodeToItem(n: Node): any {
     type: EL_TYPE[n.el!],
     props: {
       id: n.id, look: n.look || {}, ar: n.ar || "", en: n.en || "", href: n.href || "", src: n.src || "", alt: n.alt || "", level: n.level || 2,
-      items: n.items || [], date: n.date || "", value: n.value ?? "", variant: n.variant || "brand",
+      items: n.items || [], date: n.date || "", value: n.value ?? "", variant: n.variant || defaultVariant(n.el),
     },
   };
 }
 export function itemToNode(item: any): Node {
   const p = item.props || {};
   const id = typeof p.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(p.id) ? p.id : newId();
-  if (item.type === "Section" || item.type in PRESETS) return { id, kind: "section", span: p.span || "wide", look: p.look || {}, children: (p.content || []).map(itemToNode) };
+  if (item.type === "Section" || item.type in PRESETS || String(item.type).startsWith("Saved_")) return { id, kind: "section", span: p.span || "wide", look: p.look || {}, children: (p.content || []).map(itemToNode) };
   if (ROW_TYPES.includes(item.type)) return { id, kind: "row", look: p.look || {}, children: (p.columns || []).map(itemToNode) };
   if (item.type === "Column") return { id, kind: "col", look: p.look || {}, children: (p.items || []).map(itemToNode) };
   const el = KIND_OF[item.type];
@@ -467,8 +470,65 @@ function ImagesInput({ value, onChange }: { value: string[]; onChange: (v: strin
   );
 }
 
+// A copy of a part with new ids throughout (adding a saved section twice
+// must not give two parts the same id).
+export function reId(item: any): any {
+  const props = { ...item.props, id: newId() };
+  for (const k of ["content", "columns", "items"]) if (Array.isArray(props[k]) && k !== "items") props[k] = props[k].map(reId);
+  if (Array.isArray(props.items) && props.items[0]?.type) props.items = props.items.map(reId);
+  return { ...item, props };
+}
+export type Saved = { id: string; title: string; tree: Node };
+// The panel of a selected section: save it for later, and the list of
+// saved sections to remove.
+function SaveSection({ saved, onSave, onDelete, uiAr }: { saved: Saved[]; onSave: (title: string, tree: Node) => Promise<void>; onDelete: (id: string) => Promise<void>; uiAr: boolean }) {
+  const { selectedItem } = usePuck();
+  const [title, setTitle] = useState("");
+  const [msg, setMsg] = useState("");
+  const name = (ar: string, en: string) => (uiAr ? ar : en);
+  return (
+    <div className="pk-save">
+      <span className="pk-link-add">
+        <input value={title} maxLength={80} placeholder={name("اسم القسم المحفوظ", "Saved section name")} onChange={(e) => setTitle(e.target.value)} />
+        <button
+          type="button"
+          disabled={!title.trim() || !selectedItem}
+          onClick={async () => {
+            setMsg("");
+            try {
+              await onSave(title.trim(), itemToNode(selectedItem));
+              setTitle("");
+            } catch (e: any) {
+              setMsg(tx(e.message));
+            }
+          }}
+        >
+          {name("حفظ القسم", "Save section")}
+        </button>
+      </span>
+      {msg && <small role="status">{msg}</small>}
+      {saved.length > 0 && (
+        <ul className="pk-saved">
+          {saved.map((x) => (
+            <li key={x.id}>
+              <span dir="auto">{x.title}</span>
+              <button type="button" aria-label={name("حذف", "Delete") + " · " + x.title} onClick={() => confirm(name("حذف هذا القسم المحفوظ؟", "Delete this saved section?")) && onDelete(x.id)}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // The parts as Puck components, for the language being edited.
-export function layoutComponents(lang: Locale, uiAr: boolean) {
+export function layoutComponents(
+  lang: Locale,
+  uiAr: boolean,
+  keep?: { saved: Saved[]; onSave: (title: string, tree: Node) => Promise<void>; onDelete: (id: string) => Promise<void> },
+) {
   const rtl = lang === "ar";
   const lookField = (kind: string) => ({
     type: "custom",
@@ -492,6 +552,15 @@ export function layoutComponents(lang: Locale, uiAr: boolean) {
         },
         content: { type: "slot", allow: ROW_TYPES },
         look: lookField("section"),
+        ...(keep
+          ? {
+              keep: {
+                type: "custom",
+                label: uiAr ? "حفظ للاستخدام لاحقًا" : "Save for later",
+                render: () => <SaveSection saved={keep.saved} onSave={keep.onSave} onDelete={keep.onDelete} uiAr={uiAr} />,
+              },
+            }
+          : {}),
       },
       defaultProps: { span: "wide", look: { p: [48, 0, 48, 0] }, content: [] },
       resolveData: (data: any, { trigger }: any) =>
@@ -518,6 +587,16 @@ export function layoutComponents(lang: Locale, uiAr: boolean) {
       defaultProps: { span: "wide", look: { p: [56, 0, 56, 0], ...(pr.look || {}) }, content: [] },
       resolveData: (data: any, { trigger }: any) =>
         trigger === "insert" && !data.props.content?.length ? { ...data, props: { ...data.props, content: presetContent(k) } } : data,
+    };
+  for (const x of keep?.saved || [])
+    out["Saved_" + x.id] = {
+      ...out.Section,
+      label: x.title,
+      defaultProps: { span: x.tree.span || "wide", look: x.tree.look || {}, content: [] },
+      resolveData: (data: any, { trigger }: any) =>
+        trigger === "insert" && !data.props.content?.length
+          ? { ...data, props: { ...data.props, content: (nodeToItem(x.tree).props.content || []).map(reId) } }
+          : data,
     };
   for (let n = 1; n <= 6; n++)
     out["Row" + n] = {
@@ -553,12 +632,37 @@ export function layoutComponents(lang: Locale, uiAr: boolean) {
   el("paragraph", name("فقرة", "Paragraph"), { [lang]: textField(words, true) }, { ar: "اكتب الفقرة هنا.", en: "Write the paragraph here." });
   el("rich", name("نص منسّق", "Rich text"), { [lang]: textField(name("النص المنسّق (HTML بسيط)", "Rich text (simple HTML)"), true) }, { ar: "<p><strong>نص</strong> منسّق</p>", en: "<p><strong>Rich</strong> text</p>" });
   el("list", name("قائمة نقطية", "Bullet list"), { [lang]: textField(name("عنصر في كل سطر", "One item per line"), true) }, { ar: "النقطة الأولى\nالنقطة الثانية", en: "First point\nSecond point" });
-  el("button", name("زر", "Button"), { [lang]: textField(words), href: { type: "text", label: name("الرابط", "Link") } }, { ar: "ابدأ الآن", en: "Get started", href: "/placement" });
+  const styleSelect = (opts: [string, string, string][]) => ({
+    type: "select",
+    label: name("الشكل الجاهز", "Ready-made style"),
+    options: opts.map(([value, ar, en]) => ({ value, label: name(ar, en) })),
+  });
+  el("button", name("زر", "Button"), {
+    [lang]: textField(words),
+    href: { type: "text", label: name("الرابط", "Link") },
+    variant: styleSelect([
+      ["primary", "أساسي (لون الهوية)", "Primary (brand)"],
+      ["secondary", "ثانوي", "Secondary"],
+      ["outline", "بإطار فقط", "Outline"],
+      ["dark", "داكن", "Dark"],
+      ["green", "أخضر", "Green"],
+      ["red", "أحمر", "Red"],
+      ["pill", "كبير مستدير", "Large pill"],
+      ["link", "رابط نصي", "Text link"],
+    ]),
+  }, { ar: "ابدأ الآن", en: "Get started", href: "/placement", variant: "primary" });
   el("image", name("صورة", "Image"), {
     src: { type: "custom", label: name("الصورة", "Picture"), render: ({ value, onChange }: any) => <PictureInput value={value} onChange={onChange} accept="image/jpeg,image/png,image/webp" /> },
     alt: { type: "text", label: name("وصف الصورة", "Picture description") },
     href: { type: "text", label: name("رابط عند الضغط", "Link on click") },
-  }, { src: "/v18/1.webp" });
+    variant: styleSelect([
+      ["plain", "عادية", "Plain"],
+      ["rounded", "زوايا مستديرة", "Rounded corners"],
+      ["circle", "دائرية", "Circle"],
+      ["shadow", "بظل", "With shadow"],
+      ["framed", "بإطار", "Framed"],
+    ]),
+  }, { src: "/v18/1.webp", variant: "plain" });
   el("video", name("فيديو", "Video"), {
     src: { type: "text", label: name("رابط يوتيوب أو فيميو أو ملف مرفوع", "YouTube or Vimeo link, or an uploaded file") },
     alt: { type: "text", label: name("عنوان الفيديو", "Video title") },
@@ -605,6 +709,25 @@ export function layoutComponents(lang: Locale, uiAr: boolean) {
     ] },
   }, { variant: "brand" });
   el("posts", name("أحدث المقالات", "Latest articles"), { value: count }, { value: 3 });
+  el("qr", name("رمز QR", "QR code"), {
+    [lang]: textField(name("الرابط أو النص", "Link or text")),
+    value: num(name("الحجم (بكسل)", "Size (px)"), 80, 400),
+  }, { ar: "https://www.arabiclightacademy.com", en: "https://www.arabiclightacademy.com", value: 160 });
+  el("icon", name("أيقونة", "Icon"), {
+    variant: {
+      type: "custom",
+      label: name("الأيقونة", "Icon"),
+      render: ({ value, onChange }: any) => (
+        <div className="pk-icons" role="radiogroup" aria-label={name("الأيقونة", "Icon")}>
+          {ICON_NAMES.map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={value === k} title={k} className={value === k ? "on" : ""} onClick={() => onChange(k)} dangerouslySetInnerHTML={{ __html: iconSvg(k, 22) }} />
+          ))}
+        </div>
+      ),
+    },
+    value: num(name("الحجم (بكسل)", "Size (px)"), 16, 160),
+    [lang]: textField(name("نص تحت الأيقونة (اختياري)", "Text under the icon (optional)")),
+  }, { variant: "star", value: 48, ar: "", en: "", look: { color: "#a65324", align: "center" } });
   el("courses", name("بطاقات الدورات", "Course cards"), { value: count }, { value: 3 });
   el("books", name("بطاقات الكتب", "Book cards"), { value: count }, { value: 3 });
   el("spacer", name("مسافة", "Spacer"), {}, { look: { p: [16, 0, 16, 0] } });

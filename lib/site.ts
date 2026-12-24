@@ -631,6 +631,22 @@ export function savePage(s: State, u: User, p: any) {
   );
   s.rows.unshift(row);
 }
+// Saved sections: a built section kept to add again on any page (the
+// visual editor lists them under "My saved sections").
+export function savedSection(s: State, u: User, p: any) {
+  check(u.role === "admin" && u.enabled);
+  if (p.action === "deleteSection") {
+    const i = s.rows.findIndex((r) => r.kind === "savedsection" && r.id === p.id);
+    check(i >= 0, "Record not found", 404);
+    s.rows.splice(i, 1);
+    return;
+  }
+  check(s.rows.filter((r) => r.kind === "savedsection").length < 100, "Up to 100 saved sections", 409);
+  const tree = p.tree as LayoutNode;
+  checkTree(tree);
+  check(JSON.stringify(tree).length < 120000, "This section is too large to save", 413);
+  s.rows.unshift(record("savedsection", str(p.title, 80, true), "Saved", u.id, { tree: cleanTree(tree) } as any));
+}
 export const esc = (s: unknown) =>
   String(s ?? "")
     .replace(/&/g, "&amp;")
