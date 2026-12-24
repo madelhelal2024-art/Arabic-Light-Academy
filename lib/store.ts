@@ -6,6 +6,7 @@ import {
   str,
   record,
   enrolled,
+  children,
   bundleOpen,
   currencies,
   type Row,
@@ -253,12 +254,15 @@ export function planLine(s: State, id: string): Row | undefined {
   } as Row;
 }
 // A pending order for what the buyer is about to pay.
-export function placeOrder(s: State, buyer: User, q: Quote, referral?: string) {
+export function placeOrder(s: State, buyer: User, q: Quote, referral?: string, child?: string) {
   check(
     buyer.role === "student" || buyer.role === "parent",
     "Sign in with a learner or parent account to buy.",
     403,
   );
+  // A parent buys for one of their linked children.
+  const learner = buyer.role === "parent" && child ? children(s, buyer.id).find((k) => k.id === child) : undefined;
+  check(buyer.role !== "parent" || !child || learner, "Choose one of your children", 400);
   const order = record(
     "order",
     q.lines
@@ -268,7 +272,7 @@ export function placeOrder(s: State, buyer: User, q: Quote, referral?: string) {
     "Pending",
     buyer.id,
     {
-      student: buyer.id,
+      student: learner?.id || buyer.id,
       ref: q.lines[0].book.id,
       // A package brings its books with it.
       items: [

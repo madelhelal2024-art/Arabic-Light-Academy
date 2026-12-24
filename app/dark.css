@@ -636,4 +636,14 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .sc-list button:hover{border-color:#614734}
 :where(html[data-theme="dark"]) .sc-list .ok{color:#68df94}
 :where(html[data-theme="dark"]) .sc-list .missing{color:#ed8961}
+:where(html[data-theme="dark"]) .cr-tile{border:1px solid #4e3c2a;background:#1e2127}
+:where(html[data-theme="dark"]) .cr-tile i{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) .cr-tile.good i{background:#12251a;color:#68df94}
+:where(html[data-theme="dark"]) .cr-tile.warn i{background:#221111;color:#e27272}
+:where(html[data-theme="dark"]) .cr-tile small{color:#b2b6bf}
+:where(html[data-theme="dark"]) .cr-box{border:1px solid #4e3c2a}
+:where(html[data-theme="dark"]) .cr-box h3 svg{color:#d99670}
+:where(html[data-theme="dark"]) .cr-line{border-bottom:1px dashed #4d3b29}
+:where(html[data-theme="dark"]) .cr-line small{color:#b2b6bf}
+:where(html[data-theme="dark"]) .cr-bar{background:#2b2015}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

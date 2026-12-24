@@ -34,7 +34,7 @@ function csv(name: string, head: string[], rows: (string | number | null)[][]) {
 // heading row repeated on every page it continues on, never a row cut in
 // two, a footer with the page number on every page.
 type Part = { heading: string; head: string[]; rows: (string | number | null)[][] };
-async function pdf(name: string, title: string, period: string, parts: Part[]) {
+export async function pdf(name: string, title: string, period: string, parts: Part[]) {
   const rtl = activeLocale().startsWith("ar");
   const td = "padding:7px 8px;border-bottom:1px solid #ece7e2;vertical-align:top;word-break:break-word";
   const footerH = 40;

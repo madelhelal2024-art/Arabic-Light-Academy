@@ -532,6 +532,19 @@ test("Parents follow only linked children, read-only, without private records", 
   ])
     assert.throws(() => operate(s, parent, p));
 
+  // The community: a parent reads it and takes part, and only there.
+  const talk = structuredClone(s);
+  operate(talk, parent, { action: "feedPost", body: "<p>Thank you, teachers</p>", program: "Arabic Language" });
+  assert(view(talk, parent).rows.some((r) => r.kind === "feedpost" && r.title === "Thank you, teachers"));
+  assert.throws(() => operate(talk, parent, { action: "announce", audience: "all", body: "x" }));
+  // A class link reaches a parent only when the administration allows it.
+  const joined = structuredClone(s);
+  joined.rows.push(record("session", "Class", "Scheduled", teacher.id, { course: course.id, start: new Date(Date.now() + 864e5).toISOString(), end: new Date(Date.now() + 864e5 + 36e5).toISOString(), url: "https://zoom.us/j/1" }));
+  assert.equal(view(joined, parent).rows.find((r) => r.kind === "session").url, "");
+  assert.throws(() => operate(joined, teacher, { action: "parentsJoin", allow: true }));
+  operate(joined, admin, { action: "parentsJoin", allow: true });
+  assert.equal(view(joined, parent).rows.find((r) => r.kind === "session").url, "https://zoom.us/j/1");
+
   // Removing the link or disabling the child ends access.
   const copy = structuredClone(s);
   const g = copy.rows.find((r) => r.kind === "guardian");

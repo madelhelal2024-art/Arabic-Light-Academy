@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     if (p.action === "status") {
       check(u, "Sign in again", 401);
       const o = s.rows.find((r) => r.kind === "order" && r.id === p.order);
-      check(o && o.student === u.id, "Order not found", 404);
+      check(o && (o.student === u.id || o.author === u.id), "Order not found", 404);
       return Response.json(
         { status: o.status, amount: o.amount, currency: o.currency },
         { headers: { "Cache-Control": "private, no-store" } },
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     }
     check(u.enabled, "Sign in again", 401);
     // A visitor who came through a referral link keeps its code for 30 days.
-    const order = placeOrder(s, u, q, req.cookies.get("ala_ref")?.value);
+    const order = placeOrder(s, u, q, req.cookies.get("ala_ref")?.value, typeof p.child === "string" ? p.child : undefined);
     let url = "";
     if (q.total === 0) fulfil(s, order, "Free");
     else if (p.method === "paypal" && paypalReady()) {

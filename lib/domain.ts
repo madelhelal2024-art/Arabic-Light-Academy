@@ -945,7 +945,7 @@ export function historyScope(
 // What a parent sees is what each linked child sees, read-only, without the
 // child's private messages, notes, goals, support tickets or quiz questions.
 const privateToLearner = [
-  // The community is for learners and staff, not parents.
+  // The community is read in full below (not through a child).
   "feedpost",
   "message",
   "notice",
@@ -974,11 +974,29 @@ function guardianView(s: State, u: User) {
   // Announcements to the whole academy or to parents.
   for (const r of s.rows)
     if (r.kind === "announcement" && !r.course && ["all", "parents"].includes(r.audience || "")) rows.set(r.id, r);
+  // The parent's own notices, and the community with its writers' names.
+  const writers = new Set<string>();
+  for (const r of s.rows) {
+    if (r.kind === "notice" && r.ref === u.id) rows.set(r.id, r);
+    if (r.kind === "feedpost" && r.status === "Published") {
+      rows.set(r.id, r);
+      writers.add(r.author!);
+      for (const x of r.replies || []) writers.add(x.author);
+    }
+  }
+  for (const x of s.users)
+    if (writers.has(x.id) && x.enabled && x.id !== u.id) people.set(x.id, { ...noSecrets(x), email: "" });
+  // A class's meeting link reaches a parent only when the administration
+  // lets parents join their children's classes.
+  const joinable = s.rows.some((r) => r.kind === "setting" && r.title === "Parents join classes" && r.status === "Active");
   for (const child of linked) {
     const seen = view(s, child);
     for (const r of seen.rows)
       if (!privateToLearner.includes(r.kind))
-        rows.set(r.id, r.kind === "quiz" ? { ...r, questions: undefined } : r);
+        rows.set(
+          r.id,
+          r.kind === "quiz" ? { ...r, questions: undefined } : r.kind === "session" && !joinable ? { ...r, url: "" } : r,
+        );
     for (const x of seen.users)
       if (x.id !== u.id) people.set(x.id, { ...x, email: "" });
   }
@@ -1330,8 +1348,9 @@ export function placementOwner(s: State) {
 }
 export function operate(s: State, u: User, p: any) {
   check(u?.enabled);
-  // Parents follow their children's learning and change nothing.
-  check(u.role !== "parent");
+  // Parents follow their children's learning and change nothing, except
+  // their part in the community and reading their own notices.
+  check(u.role !== "parent" || ["feedPost", "feedLike", "feedComment", "feedUncomment", "feedRemove", "read"].includes(p?.action));
   let admin = u.role === "admin",
     teacher = u.role === "teacher",
     student = u.role === "student";
@@ -3363,6 +3382,15 @@ export function operate(s: State, u: User, p: any) {
     check(x);
     x.enabled = !x.enabled;
     x.epoch++;
+    return;
+  }
+  // Whether parents may join their children's live classes (the link shows
+  // to them only then).
+  if (p.action === "parentsJoin") {
+    check(admin, "Access denied", 403);
+    const r = s.rows.find((x) => x.kind === "setting" && x.title === "Parents join classes");
+    if (r) patch(r, { status: p.allow ? "Active" : "Off" });
+    else add("setting", "Parents join classes", p.allow ? "Active" : "Off", {});
     return;
   }
   if (p.action === "read") {

@@ -22,7 +22,7 @@ import { seoHead, sizeImages, siteOrigin } from "../../lib/seo";
 import { fillDynamic, postList, postCard, postCategory } from "../../lib/dynamic";
 import { paypalReady } from "../../lib/paypal";
 import { stripeReady } from "../../lib/stripe";
-import { type State, type User, entitled, siteSettings, SOCIAL_NETWORKS } from "../../lib/domain";
+import { type State, type User, children, entitled, siteSettings, SOCIAL_NETWORKS } from "../../lib/domain";
 import { shelfPage, readerPage, seriesPage } from "../../lib/reader";
 import {
   catalogue,
@@ -200,7 +200,12 @@ export async function GET(
   if (slug.startsWith("bookstore/")) {
     const rest = slug.slice("bookstore/".length);
     if (rest === "cart") {
-      store = cartPage(lang, member, { card: xpayReady(), paypal: paypalReady(), stripe: stripeReady() });
+      store = cartPage(
+        lang,
+        member,
+        { card: xpayReady(), paypal: paypalReady(), stripe: stripeReady() },
+        user?.role === "parent" ? children(state, user.id).map((k) => ({ id: k.id, name: k.name })) : [],
+      );
       storePage = {
         title: ar ? "سلة الكتب" : "Cart",
         description: "",

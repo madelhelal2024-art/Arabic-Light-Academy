@@ -348,6 +348,7 @@
           name: $('[name="name"]', form)?.value,
           email: $('[name="email"]', form)?.value,
           method: $('[name="method"]:checked', form)?.value || "card",
+          child: $('[name="child"]', form)?.value || undefined,
         });
         keep([]);
         if (r.url) location.assign(r.url);

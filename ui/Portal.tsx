@@ -33,6 +33,7 @@ import {
   Clock3,
   ShieldCheck,
   X,
+  XCircle,
   Inbox,
   CheckCircle,
   LibraryBig,
@@ -144,6 +145,7 @@ const LessonBoard = later(() => import("../board/ui/Board").then((m) => m.defaul
 const Calendar = later(() => import("./Calendar").then((m) => m.default));
 const WeekCalendar = later(() => import("./WeekCalendar").then((m) => m.default));
 const ScheduleCards = later(() => import("./ScheduleCards").then((m) => m.default));
+const ChildReport = later(() => import("./ChildReport").then((m) => m.default));
 const Permissions = later(() => import("./Permissions").then((m) => m.default));
 type Data = {
   rows: Row[];
@@ -361,29 +363,28 @@ const nav: Record<Role, Section[]> = {
       ],
     ],
   ],
+  // A parent follows each child (schedule, attendance, grades, progress,
+  // certificates, shared boards), not the course content.
   parent: [
     [
       "My children",
       Users,
       [
         "Children",
-        "Courses",
-        "Recordings",
         "Class schedule",
         "Attendance",
         "Assignments",
-        "Quizzes",
-        "Submissions",
         "Evaluations",
         "Progress",
         "Certificates",
+        "Lesson board",
       ],
     ],
     ["Billing", Wallet, ["Subscriptions", "Payments"]],
     [
       "Communication",
       MessageSquare,
-      ["Announcements", "Help center", "Settings"],
+      ["Announcements", "Community feed", "Notifications", "Help center", "Settings"],
     ],
   ],
 };
@@ -1334,6 +1335,16 @@ export default function Portal({
     0,
     subscriptions.reduce((v, r) => v + Number(r.hours || 0), 0) - spent,
   );
+  // Classes attended (with earlier tallies) and their hours.
+  const attendedCount =
+    present.length +
+    by("tally")
+      .filter((t) => (student ? t.ref === me.id : parent))
+      .reduce((n, t) => n + (t.present || 0), 0);
+  const hoursAttended = present.reduce((v, r) => {
+    const x = rows.find((y) => y.id === r.ref);
+    return v + (x?.start && x.end ? (Date.parse(x.end) - Date.parse(x.start)) / 36e5 : 0);
+  }, 0);
   const income = by("payment")
     .filter((x) => x.status === "Confirmed")
     .reduce((v, x) => v + (x.amount || 0), 0);
@@ -1403,7 +1414,16 @@ export default function Portal({
             "Submissions",
           ],
         ]
-      : [
+      : parent
+        ? [
+            ["Sessions attended", attendedCount, CheckCircle, "Attendance"],
+            ["Absences", attend.filter((r) => r.status === "Absent").length, XCircle, "Attendance"],
+            ["Hours attended", hoursAttended.toFixed(1), Clock3, "Attendance"],
+            ["Remaining hours", remaining.toFixed(1), Clock3, "Subscriptions"],
+            ["Certificates", by("certificate").length, FileBadge, "Certificates"],
+            ["Assignments", by("assignment").length, ClipboardCheck, "Assignments"],
+          ]
+        : [
           ["Enrolled courses", by("course").length, BookOpen, "Courses"],
           [
             "Sessions attended",
@@ -3014,9 +3034,9 @@ export default function Portal({
               })()
             ) : page === "Announcements" ? (
               <AnnouncementsPage rows={rows as any} users={users as any} me={me as any} busy={busy} send={send} />
-            ) : page === "Community feed" && me.role !== "parent" ? (
+            ) : page === "Community feed" ? (
               <FeedPage rows={rows as any} users={users as any} me={me as any} busy={busy} send={send} />
-            ) : page === "Lesson board" && me.role === "student" ? (
+            ) : page === "Lesson board" && (me.role === "student" || parent) ? (
               <SharedBoards rows={rows as any} users={users as any} />
             ) : page === "Lesson board" && (teacher || admin) ? (
               <LessonBoard lang={lang} user={me.id} embedded />
@@ -3480,6 +3500,25 @@ export default function Portal({
                   <small>
                     {tx("Manual verification only. No card is charged here.")}
                   </small>
+                )}
+                {kind === "guardian" && parent &&
+                  (childId ? [childId] : [...new Set(kids.map((k) => k.student!))]).map((id) => (
+                    <ChildReport key={id} child={id} rows={rows as any} users={users as any} go={go} open={(r) => show("details", r)} />
+                  ))}
+                {kind === "guardian" && admin && page === "Guardian links" && (
+                  <label className="row panel parents-join">
+                    <input
+                      type="checkbox"
+                      style={{ width: "auto" }}
+                      checked={rows.some((r) => r.kind === "setting" && r.title === "Parents join classes" && r.status === "Active")}
+                      disabled={busy}
+                      onChange={(e) => send({ action: "parentsJoin", allow: e.target.checked })}
+                    />
+                    <span>
+                      <b>{tx("Parents may join their children's live classes")}</b>
+                      <small className="muted">{tx("When on, parents see the class link (Zoom) in their children's schedule.")}</small>
+                    </span>
+                  </label>
                 )}
                 {kind === "session" && page === "Class schedule" && <ScheduleCards rows={rows as any} users={users as any} staff={staff} busy={busy} send={send} open={(r) => show("details", r)} />}
                 {kind === "session" && page === "Class schedule" && <WeekCalendar rows={rows as any} users={users as any} open={(r) => show("details", r)} showTeacherFilter={admin} />}

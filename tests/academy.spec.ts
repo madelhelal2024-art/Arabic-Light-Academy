@@ -4774,6 +4774,50 @@ test("Notifications: a notice opens as a card that says what it is about and lea
   await act(page, { action: "feedRemove", id: post.id });
 });
 
+test("Parent dashboard: a full report per child with PDF, the community, the class link only when allowed", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const { randomBytes } = await import("node:crypto");
+  await sign(page, "admin");
+  const email = "parent-" + randomBytes(4).toString("hex") + "@example.test",
+    password = randomBytes(18).toString("hex");
+  const made = await act(page, { action: "account", name: "Test Parent", email, password, role: "parent" });
+  const parentId = made.users.find((x: any) => x.email === email).id;
+  const all = await (await page.request.get("/api/academy")).json();
+  const child = all.users.find((x: any) => x.email === "student@academy.test" || x.role === "student");
+  await act(page, { action: "create", kind: "guardian", ref: parentId, student: child.id });
+  await act(page, { action: "parentsJoin", allow: false });
+  const pa = await (await browser.newContext({ baseURL: base })).newPage();
+  await pa.goto("/login");
+  await pa.locator("[name=email]").fill(email);
+  await pa.locator("[name=password]").fill(password);
+  await pa.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(pa).toHaveURL(/\/lms\/parent$/);
+  // No course content in a parent's menu; the community is there.
+  await expect(pa.locator("aside nav").getByRole("button", { name: "Courses", exact: true })).toHaveCount(0);
+  await expect(pa.locator(".metrics")).toContainText("Absences");
+  const seen = await (await pa.request.get("/api/academy")).json();
+  expect(seen.rows.filter((r: any) => r.kind === "session").every((r: any) => !r.url)).toBe(true);
+  // The child's report, and its PDF.
+  await pa.goto("/lms/parent#Children");
+  const report = pa.locator(".child-report").first();
+  await expect(report).toBeVisible();
+  await expect(report.locator(".cr-tiles")).toContainText("Remaining hours");
+  const dl = pa.waitForEvent("download");
+  await report.getByRole("button", { name: /Download the report/ }).click();
+  expect((await dl).suggestedFilename()).toMatch(/^report-.*\.pdf$/);
+  // The administration allows parents to join: the link reaches them.
+  await act(page, { action: "parentsJoin", allow: true });
+  const after = await (await pa.request.get("/api/academy")).json();
+  const withUrl = all.rows.filter((r: any) => r.kind === "session" && r.url).map((r: any) => r.id);
+  if (withUrl.length) expect(after.rows.some((r: any) => r.kind === "session" && r.url)).toBe(true);
+  await act(page, { action: "parentsJoin", allow: false });
+  // The parent writes in the community, and can do nothing else.
+  await act(pa, { action: "feedPost", body: "<p>Parent hello</p>", program: "Arabic Language" });
+  await act(pa, { action: "create", kind: "ticket", title: "x", body: "x" }, 403);
+  const post = (await (await pa.request.get("/api/academy")).json()).rows.find((r: any) => r.kind === "feedpost" && r.title === "Parent hello");
+  await act(pa, { action: "feedRemove", id: post.id });
+});
+
 test("Visual editor, phase three: save a section and reuse it, search the drawer, icons and QR codes", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1600, height: 1000 });

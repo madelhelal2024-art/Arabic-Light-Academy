@@ -557,6 +557,8 @@ export function cartPage(
   lang: Lang,
   member: boolean,
   methods: { card: boolean; paypal: boolean; stripe?: boolean } = { card: false, paypal: false },
+  // A parent buys for one of their children.
+  kids: { id: string; name: string }[] = [],
 ) {
   const ar = lang === "ar";
   return (
@@ -574,6 +576,15 @@ export function cartPage(
     (ar ? "تطبيق" : "Apply") +
     "</button></span></label>" +
     '<div id="totals"></div>' +
+    (kids.length
+      ? "<label>" +
+        (ar ? "الشراء لمن؟" : "Buy for") +
+        '<select name="child" required>' +
+        kids.map((k) => '<option value="' + esc(k.id) + '">' + esc(k.name) + "</option>").join("") +
+        "</select><small>" +
+        (ar ? "تصل المشتريات إلى حساب الابن الذي تختاره." : "The purchase goes to the child you choose.") +
+        "</small></label>"
+      : "") +
     (member
       ? ""
       : "<fieldset><legend>" +
