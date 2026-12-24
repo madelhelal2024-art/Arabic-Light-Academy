@@ -1666,3 +1666,49 @@ footer .social-links a:hover { background: #ffffff1a; text-decoration: none; }
 .lx-icon span { font-weight: 700; }
 .lx-qr { display: flex; justify-content: center; }
 .lx-qr svg { max-width: 100%; height: auto; border-radius: 8px; }
+/* The offer popup */
+.ala-promo[hidden] { display: none; }
+.ala-promo { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 16px; }
+.promo-open { overflow: hidden; }
+.promo-scrim { position: absolute; inset: 0; background: #10131bcc; backdrop-filter: blur(3px); animation: promo-fade .3s ease; }
+.promo-box { --pc: #a65324; position: relative; display: grid; overflow: hidden; background: #fff; color: #1f2937; border-radius: 26px; box-shadow: 0 30px 80px #0006; animation: promo-in .45s cubic-bezier(.2,.8,.2,1); }
+.tone-dark .promo-box { --pc: #2f3140; } .tone-gold .promo-box { --pc: #c48a1c; } .tone-green .promo-box { --pc: #1f7a3d; }
+.size-large .promo-box { width: min(980px, 100%); max-height: min(640px, 92vh); }
+.size-full .promo-box { width: min(1400px, 100%); height: min(860px, 94vh); }
+.layout-side .promo-box { grid-template-columns: 1fr 1fr; }
+.layout-top .promo-box { grid-template-rows: minmax(0, 46%) auto; }
+.layout-cover .promo-box { background-size: cover; background-position: center; color: #fff; }
+.layout-cover .promo-box::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0003, #000a); }
+.promo-img { min-height: 220px; background: var(--pc); }
+.promo-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.promo-body { position: relative; display: grid; align-content: center; gap: 14px; padding: clamp(24px, 4vw, 48px); text-align: center; overflow: auto; }
+.promo-body h2 { margin: 0; font-size: clamp(1.6rem, 3.4vw, 2.6rem); line-height: 1.25; color: var(--pc); }
+.layout-cover .promo-body h2 { color: #fff; }
+.promo-body p { margin: 0; font-size: 1.1rem; line-height: 1.8; opacity: .9; }
+.promo-timer { justify-content: center; }
+.layout-cover .promo-timer span { background: #ffffff26; border-color: #fff5; color: #fff; }
+.promo-code { display: inline-flex; align-items: center; justify-self: center; gap: 10px; padding: 8px 10px 8px 14px; border: 2px dashed var(--pc); border-radius: 14px; background: #fffaf5; color: #1f2937; }
+.promo-code b { font-size: 1.3rem; letter-spacing: 2px; }
+.promo-code button { border: 0; border-radius: 10px; padding: 8px 14px; background: var(--pc); color: #fff; cursor: pointer; font: inherit; }
+.promo-cta { justify-self: center; background: var(--pc) !important; color: #fff !important; padding: 14px 34px !important; font-size: 1.15rem !important; border-radius: 999px !important; }
+.promo-later { justify-self: center; border: 0; background: none; color: inherit; opacity: .7; cursor: pointer; font: inherit; text-decoration: underline; }
+.promo-x { position: absolute; top: 12px; inset-inline-end: 12px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fffe; color: #1f2937; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px #0002; }
+@keyframes promo-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+@keyframes promo-fade { from { opacity: 0; } }
+@media (max-width: 760px) { .layout-side .promo-box { grid-template-columns: 1fr; grid-template-rows: 200px auto; } .promo-img { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { .promo-box, .promo-scrim { animation: none; } }
+@media (max-width: 760px) {
+  .ala-promo { padding: 10px; }
+  .size-large .promo-box, .size-full .promo-box { max-height: 94vh; height: auto; }
+  .layout-side .promo-box, .layout-top .promo-box { grid-template-columns: 1fr; grid-template-rows: 150px minmax(0, 1fr); }
+  .promo-img { height: 150px; }
+  .promo-body { gap: 10px; padding: 18px 16px 20px; }
+  .promo-body h2 { font-size: 1.5rem; }
+  .promo-body p { font-size: 1rem; line-height: 1.7; }
+  .promo-timer { flex-wrap: nowrap; gap: 6px; }
+  .promo-timer span { min-width: 0; flex: 1; padding: 8px 4px; }
+  .promo-timer b { font-size: 1.35rem; }
+  .promo-timer small { font-size: .75rem; }
+  .promo-code b { font-size: 1.05rem; letter-spacing: 1px; }
+  .promo-cta { padding: 12px 26px !important; font-size: 1.05rem !important; }
+}

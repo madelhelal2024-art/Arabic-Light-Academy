@@ -1105,6 +1105,61 @@ export function announcementBar(s: State, lang: Locale) {
   );
 }
 
+// The offer popup, when turned on and in its dates, on the pages and for the
+// people it is meant for. It starts hidden; the website's script opens it
+// after its delay and remembers, per offer, when the visitor closed it.
+// preview: an administrator's "see it on the site" (shown at once, even off).
+export function promoPopup(s: State, lang: Locale, slug: string, member: boolean, preview = false) {
+  const row = s.rows.find((r) => r.kind === "sitepopup");
+  const q = row?.popup;
+  if (!row || !q || (!preview && row.status !== "Published")) return "";
+  const now = Date.now();
+  if (!preview) {
+    if (q.start && Date.parse(q.start) > now) return "";
+    if (q.until && Date.parse(q.until) <= now) return "";
+    if (q.pages === "home" && slug !== "home") return "";
+    if (q.pages === "store" && !/^(library|bookstore|courses|pricing|programs)(\/|$)/.test(slug)) return "";
+    if (q.audience === "visitors" && member) return "";
+    if (q.audience === "members" && !member) return "";
+  }
+  const ar = lang === "ar";
+  const title = esc((ar ? q.titleAr || q.titleEn : q.titleEn || q.titleAr) || "");
+  const text = esc((ar ? q.textAr || q.textEn : q.textEn || q.textAr) || "");
+  const cta = esc((ar ? q.ctaAr || q.ctaEn : q.ctaEn || q.ctaAr) || (ar ? "استفد من العرض" : "Get the offer"));
+  const href = q.href ? esc(ar && q.href.startsWith("/") && !/^\/(ar|lms|login|api)(\/|$)/.test(q.href) ? "/ar" + (q.href === "/" ? "" : q.href) : q.href) : "";
+  const img = q.image && /^(\/|https:\/\/)/.test(q.image) ? esc(q.image) : "";
+  let left = q.until ? Math.max(0, Math.floor((Date.parse(q.until) - now) / 1000)) : 0;
+  const unit = (k: string, v: number, a: string, e: string) => '<span><b data-u="' + k + '">' + v + "</b><small>" + (ar ? a : e) + "</small></span>";
+  const timer = q.until
+    ? '<div class="lx-countdown promo-timer" data-until="' + esc(q.until) + '">' +
+      unit("d", Math.floor(left / 86400), "يوم", "days") +
+      unit("h", Math.floor((left % 86400) / 3600), "ساعة", "hours") +
+      unit("m", Math.floor((left % 3600) / 60), "دقيقة", "min") +
+      unit("s", left % 60, "ثانية", "sec") +
+      "</div>"
+    : "";
+  left = 0;
+  return (
+    '<div class="ala-promo size-' + q.size + " layout-" + q.layout + " tone-" + q.tone + '" role="dialog" aria-modal="true" aria-labelledby="promo-title" hidden' +
+    ' data-promo="' + esc(row.id + ":" + (row.updated || row.created)) + '" data-delay="' + (preview ? 0 : q.delay) + '" data-often="' + (preview ? "always" : q.often) + '">' +
+    '<div class="promo-scrim" data-promo-close></div>' +
+    '<div class="promo-box"' + (q.layout === "cover" && img ? ' style="background-image:url(' + img + ')"' : "") + ">" +
+    '<button type="button" class="promo-x" data-promo-close aria-label="' + (ar ? "إغلاق" : "Close") + '">×</button>' +
+    (img && q.layout !== "cover" ? '<div class="promo-img"><img src="' + img + '" alt=""/></div>' : "") +
+    '<div class="promo-body">' +
+    '<h2 id="promo-title">' + title + "</h2>" +
+    (text ? "<p>" + text.replace(/\n/g, "<br>") + "</p>" : "") +
+    timer +
+    (q.code
+      ? '<div class="promo-code"><span>' + (ar ? "كود الخصم" : "Discount code") + '</span><b dir="ltr">' + esc(q.code) +
+        '</b><button type="button" data-promo-copy="' + esc(q.code) + '" data-done="' + (ar ? "نُسخ ✓" : "Copied ✓") + '">' + (ar ? "نسخ" : "Copy") + "</button></div>"
+      : "") +
+    (href ? '<a class="btn promo-cta" href="' + href + '">' + cta + "</a>" : "") +
+    '<button type="button" class="promo-later" data-promo-close>' + (ar ? "ليس الآن" : "Not now") + "</button>" +
+    "</div></div></div>"
+  );
+}
+
 // The identity's style for every page, after the design's own sheets. Nothing
 // is added while the approved identity is in use.
 export function brandStyle(s: State, lang: Locale) {

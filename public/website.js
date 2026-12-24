@@ -348,3 +348,59 @@ document.querySelectorAll(".lx-slider").forEach((s) => {
     wrap.append(b);
   }
 });
+
+// The offer popup: opens after its delay unless this visitor closed this
+// offer within its frequency; closes on ×, "Not now", outside or Esc.
+(() => {
+  const box = document.querySelector(".ala-promo[data-promo]");
+  if (!box) return;
+  const key = "ala-promo:" + box.dataset.promo;
+  const often = box.dataset.often;
+  let seen = null;
+  try {
+    seen = often === "visit" ? sessionStorage.getItem(key) : localStorage.getItem(key);
+  } catch {}
+  if (often === "once" && seen) return;
+  if (often === "visit" && seen) return;
+  if (often === "daily" && seen && Date.now() - Number(seen) < 864e5) return;
+  let before = null;
+  const close = () => {
+    box.hidden = true;
+    document.documentElement.classList.remove("promo-open");
+    try {
+      (often === "visit" ? sessionStorage : localStorage).setItem(key, String(Date.now()));
+    } catch {}
+    if (before && before.focus) before.focus();
+  };
+  setTimeout(() => {
+    before = document.activeElement;
+    box.hidden = false;
+    document.documentElement.classList.add("promo-open");
+    (box.querySelector(".promo-cta") || box.querySelector(".promo-x")).focus();
+  }, Math.max(0, Number(box.dataset.delay) || 0) * 1000);
+  box.addEventListener("click", (e) => {
+    if (e.target.closest("[data-promo-close]")) close();
+    const copy = e.target.closest("[data-promo-copy]");
+    if (copy)
+      navigator.clipboard?.writeText(copy.dataset.promoCopy).then(() => {
+        copy.textContent = copy.dataset.done;
+      });
+    if (e.target.closest(".promo-cta")) close();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (box.hidden) return;
+    if (e.key === "Escape") close();
+    // Keep the keyboard inside the window while it is open.
+    if (e.key === "Tab") {
+      const f = [...box.querySelectorAll("a[href], button")].filter((x) => x.offsetParent);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) {
+        e.preventDefault();
+        f[f.length - 1].focus();
+      } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) {
+        e.preventDefault();
+        f[0].focus();
+      }
+    }
+  });
+})();

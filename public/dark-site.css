@@ -331,4 +331,11 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .lx-btn-outline{color:var(--primary, #d99670) !important}
 :where(html[data-theme="dark"]) .lx-btn-link{color:var(--primary, #d99670) !important}
 :where(html[data-theme="dark"]) .lx-img-framed{background:#1e2127}
+:where(html[data-theme="dark"]) .promo-box{--pc:#d99670;background:#1e2127;color:#d5d9de}
+:where(html[data-theme="dark"]) .tone-dark .promo-box{--pc:#cfd0d9}
+:where(html[data-theme="dark"]) .tone-gold .promo-box{--pc:#e5c07a}
+:where(html[data-theme="dark"]) .tone-green .promo-box{--pc:#72d492}
+:where(html[data-theme="dark"]) .layout-cover .promo-timer span{background:#1e212726;border-color:#33333355}
+:where(html[data-theme="dark"]) .promo-code{background:#211810;color:#d5d9de}
+:where(html[data-theme="dark"]) .promo-x{background:#1e2127ee;color:#d5d9de}
 /* Hand-written dark-theme rules for the website (appended to public/dark-site.css). */

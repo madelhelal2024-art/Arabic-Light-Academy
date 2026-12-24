@@ -7,6 +7,7 @@ import {
   esc,
   programsMenu,
   announcementBar,
+  promoPopup,
   brandStyle,
   settingsStyle,
   socialRow,
@@ -472,6 +473,9 @@ export async function GET(
       // The footer's social links and the help button's WhatsApp number.
       .replace('<div class="copyright">', () => socialRow(settings, lang) + '<div class="copyright">')
       .replace(/<body\b/, () => '<body data-wa="' + (settings?.whatsapp || "") + '"')
+      // The offer popup (?promo=1 shows it at once to an administrator).
+      // (Before the page's scripts, which look for it when they run.)
+      .replace("</main>", () => "</main>" + promoPopup(state, lang, slug, !!user, url.searchParams.get("promo") === "1" && user?.role === "admin"))
       .replace(
         "</body>",
         ["bookstore", "courses", "signup"].includes(slug)

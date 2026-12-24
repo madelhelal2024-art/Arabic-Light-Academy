@@ -31,6 +31,8 @@ export type Row = {
   teacher?: string;
   course?: string;
   ref?: string;
+  // The website's offer popup (see savePopup).
+  popup?: PromoPopup;
   // The website's announcement bar: its messages and colour.
   bar?: { items: { en: string; ar: string; href: string }[]; tone: string; speed: number };
   // The website's one identity: colours, fonts and corners.
@@ -400,6 +402,27 @@ export const payoutMethods = [
   "Other",
 ];
 export type Reply = { id: string; author: string; body: string; at: string };
+// The website's offer popup: a large window for offers and discounts.
+export type PromoPopup = {
+  titleAr: string;
+  titleEn: string;
+  textAr: string;
+  textEn: string;
+  image?: string;
+  ctaAr: string;
+  ctaEn: string;
+  href: string;
+  code?: string; // a coupon code shown with a copy button
+  start?: string; // ISO: shown from
+  until?: string; // ISO: shown until (with a countdown)
+  size: "large" | "full";
+  layout: "side" | "top" | "cover";
+  tone: "copper" | "dark" | "gold" | "green";
+  delay: number; // seconds after the page opens
+  often: "once" | "daily" | "visit" | "always";
+  pages: "all" | "home" | "store";
+  audience: "everyone" | "visitors" | "members";
+};
 export const faqCategories = [
   "General",
   "Technical",
@@ -2975,6 +2998,44 @@ export function operate(s: State, u: User, p: any) {
     }
     if (row) patch(row, { status: "Published", brand });
     else add("sitebrand", "Website identity", "Published", { brand });
+    return;
+  }
+  if (p.action === "savePopup") {
+    // The website's offer popup: on or off, what it says and when it shows.
+    check(admin);
+    const q = p.popup || {};
+    const when = (v: unknown, label: string) => {
+      const t = str(v, 40);
+      if (!t) return undefined;
+      check(!isNaN(Date.parse(t)), label, 400);
+      return new Date(t).toISOString();
+    };
+    const popup: PromoPopup = {
+      titleAr: str(q.titleAr, 120),
+      titleEn: str(q.titleEn, 120),
+      textAr: str(q.textAr, 600),
+      textEn: str(q.textEn, 600),
+      image: q.image ? safeUrl(q.image) || undefined : undefined,
+      ctaAr: str(q.ctaAr, 40),
+      ctaEn: str(q.ctaEn, 40),
+      href: safeUrl(q.href) || "",
+      code: str(q.code, 40) || undefined,
+      start: when(q.start, "Check the start date"),
+      until: when(q.until, "Check the end date"),
+      size: choice(q.size || "large", ["large", "full"]) as PromoPopup["size"],
+      layout: choice(q.layout || "side", ["side", "top", "cover"]) as PromoPopup["layout"],
+      tone: choice(q.tone || "copper", ["copper", "dark", "gold", "green"]) as PromoPopup["tone"],
+      delay: Math.min(60, Math.max(0, Math.round(Number(q.delay) || 0))),
+      often: choice(q.often || "once", ["once", "daily", "visit", "always"]) as PromoPopup["often"],
+      pages: choice(q.pages || "all", ["all", "home", "store"]) as PromoPopup["pages"],
+      audience: choice(q.audience || "everyone", ["everyone", "visitors", "members"]) as PromoPopup["audience"],
+    };
+    check(!p.enabled || popup.titleAr || popup.titleEn, "Write the offer's title", 400);
+    check(!popup.code || /^[\w-]{2,40}$/.test(popup.code), "Use letters, digits and dashes in the code", 400);
+    check(!popup.start || !popup.until || popup.start < popup.until, "The end comes after the start", 400);
+    const row = s.rows.find((r) => r.kind === "sitepopup");
+    if (row) patch(row, { status: p.enabled ? "Published" : "Draft", popup });
+    else add("sitepopup", "Offer popup", p.enabled ? "Published" : "Draft", { popup });
     return;
   }
   if (p.action === "saveSitebar") {

@@ -87,6 +87,7 @@ const Loading = () => (
 const later = <T,>(load: () => Promise<T>) => dynamic(load as any, { loading: Loading, ssr: false }) as T;
 const ReportsPage = later(() => import("./Reports").then((m) => m.default));
 const SharedBoards = later(() => import("./SharedBoards").then((m) => m.default));
+const PromoAdmin = later(() => import("./PromoAdmin").then((m) => m.default));
 const AnnouncementsPage = later(() => import("./Announcements").then((m) => m.default));
 const FeedPage = later(() => import("./Feed").then((m) => m.default));
 // The Reports & Analytics pages, each opening its tab.
@@ -160,7 +161,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Site Builder",
       PanelsTopLeft,
-      ["Website Studio", "Design & appearance", "Menus & navigation", "Site settings", "Blog posts", "Announcement bar", "Placement requests", "Contact inbox"],
+      ["Website Studio", "Design & appearance", "Menus & navigation", "Site settings", "Blog posts", "Announcement bar", "Offer popup", "Placement requests", "Contact inbox"],
     ],
     [
       "Learning Content",
@@ -2920,6 +2921,8 @@ export default function Portal({
               <SiteSettings rows={rows} update={update} go={go} />
             ) : page === "Design & appearance" && admin ? (
               <BrandStudio rows={rows} update={update} />
+            ) : page === "Offer popup" && admin ? (
+              <PromoAdmin rows={rows as any} busy={busy} send={send} />
             ) : page === "Announcement bar" && admin ? (
               <SiteBar rows={rows} busy={busy} send={send} />
             ) : page === "Website Studio" || page === "Blog posts" ? (

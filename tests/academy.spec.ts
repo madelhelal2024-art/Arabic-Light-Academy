@@ -4742,6 +4742,48 @@ test("Visual editor, phase three: save a section and reuse it, search the drawer
   await act(page, { action: "deleteSection", id: saved.id });
 });
 
+test("Offer popup: shown to visitors with its code and countdown, closed once, pages and people respected", async ({ page, browser }) => {
+  await sign(page, "admin");
+  const offer = {
+    titleAr: "خصم 30% على كل الباقات", titleEn: "30% off every plan", textAr: "لفترة محدودة", textEn: "For a short time",
+    ctaAr: "استفد من العرض", ctaEn: "Get the offer", href: "/pricing", code: "RAMADAN30",
+    until: new Date(Date.now() + 3 * 864e5).toISOString(), size: "large", layout: "side", tone: "copper",
+    delay: 0, often: "once", pages: "all", audience: "everyone",
+  };
+  await act(page, { action: "savePopup", enabled: true, popup: { ...offer, code: "bad code!" } }, 400);
+  await act(page, { action: "savePopup", enabled: true, popup: { ...offer, titleAr: "", titleEn: "" } }, 400);
+  await act(page, { action: "savePopup", enabled: true, popup: offer });
+  const visitor = await (await browser.newContext({ baseURL: base })).newPage();
+  await visitor.goto("/ar");
+  const box = visitor.getByRole("dialog", { name: "خصم 30% على كل الباقات" });
+  await expect(box).toBeVisible();
+  await expect(box.locator(".promo-code b")).toHaveText("RAMADAN30");
+  await expect(box.locator('.promo-timer [data-u="d"]')).toHaveText(/^[23]$/);
+  await expect(box.getByRole("link", { name: "استفد من العرض" })).toHaveAttribute("href", "/ar/pricing");
+  // Esc closes it; "once per visitor" keeps it closed.
+  await visitor.keyboard.press("Escape");
+  await expect(box).toBeHidden();
+  await visitor.reload();
+  await visitor.waitForTimeout(500);
+  await expect(visitor.locator(".ala-promo")).toBeHidden();
+  // Home page only: not on About.
+  await act(page, { action: "savePopup", enabled: true, popup: { ...offer, pages: "home", often: "always" } });
+  const fresh = await (await browser.newContext({ baseURL: base })).newPage();
+  expect(await (await fresh.request.get("/ar/about")).text()).not.toContain("ala-promo");
+  expect(await (await fresh.request.get("/ar")).text()).toContain("ala-promo");
+  // Signed-in members only: not for visitors.
+  await act(page, { action: "savePopup", enabled: true, popup: { ...offer, audience: "members", often: "always" } });
+  expect(await (await fresh.request.get("/ar")).text()).not.toContain("ala-promo");
+  // Off: hidden from everyone, but an administrator's preview shows it at once.
+  await act(page, { action: "savePopup", enabled: false, popup: offer });
+  expect(await (await fresh.request.get("/ar?promo=1")).text()).not.toContain("ala-promo");
+  await page.goto("/ar?promo=1");
+  await expect(page.getByRole("dialog", { name: "خصم 30% على كل الباقات" })).toBeVisible();
+  // It comes before the page's scripts, which open it.
+  const html = await (await page.request.get("/ar?promo=1")).text();
+  expect(html.indexOf("ala-promo")).toBeLessThan(html.indexOf('src="/website.js"'));
+});
+
 test("Site settings: contact, social links, search codes, footer, mode and maintenance", async ({ page, playwright }) => {
   await sign(page, "admin");
   const settings = {

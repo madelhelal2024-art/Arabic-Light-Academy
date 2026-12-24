@@ -5721,3 +5721,10 @@ details.panel[open] > summary { margin-bottom: 12px; }
 .pk-saved li button { height: 22px; width: 22px; padding: 0; background: #fff; color: #c0392b; border: 1px solid #f0d0cc; }
 .pk-drawer { display: grid; gap: 8px; }
 .pk-find { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #ddd; border-radius: 8px; font: inherit; }
+/* Offer popup settings */
+.promo-admin .grid2 label { display: grid; gap: 4px; }
+.promo-pic { gap: 10px; align-items: center; }
+.promo-pic img { width: 140px; height: 90px; object-fit: cover; border-radius: 10px; }
+.promo-tones { gap: 10px; }
+.promo-tones button { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #ddd; cursor: pointer; }
+.promo-tones button.on { box-shadow: 0 0 0 3px #1f2937; }
