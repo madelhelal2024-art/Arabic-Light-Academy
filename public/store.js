@@ -510,6 +510,24 @@
   });
 })();
 
+// A lesson's exercise results (sent by the lesson inside the reader) are
+// kept for the learner, their teacher and their parent.
+(() => {
+  const rx = document.querySelector("[data-reader][data-lesson]");
+  const frame = document.querySelector(".reader-frame iframe");
+  if (!rx || !frame) return;
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (e.source !== frame.contentWindow || !d || d.ala !== "score") return;
+    if (!(d.of > 0) || !(d.got >= 0) || d.got > d.of || typeof d.part !== "string") return;
+    fetch("/api/academy", {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-Academy": "1" },
+      body: JSON.stringify({ action: "readScore", id: rx.dataset.lesson, part: d.part.slice(0, 20), got: d.got, of: d.of }),
+    }).catch(() => {});
+  });
+})();
+
 // Book view: the lesson's printed pages, drawn one under another with
 // PDF.js (served from this site), sharp on every screen and phone.
 (async () => {
@@ -517,6 +535,10 @@
   if (!box) return;
   const ar = document.documentElement.lang === "ar";
   const fail = () => {
+    if (box.dataset.remember) {
+      box.innerHTML = '<p class="book-wait">' + (ar ? "تعذّر عرض الكتاب الآن، حاول مرة أخرى." : "The book could not be shown now; please try again.") + "</p>";
+      return;
+    }
     box.innerHTML =
       '<p class="book-wait">' +
       (ar ? "تعذّر عرض الصفحات هنا. " : "The pages could not be shown here. ") +
@@ -527,6 +549,55 @@
       "</a></p>";
   };
   try {
+    // A single book's reader: the page reached is remembered on this device,
+    // with zoom, night reading and "go to page"; no download offered.
+    const key = box.dataset.remember ? "ala-book-page:" + box.dataset.remember : "";
+    let want = 0;
+    try {
+      want = key ? Number(localStorage.getItem(key)) || 0 : 0;
+    } catch {}
+    var reader = (total) => {
+      if (!key) return;
+      const count = document.querySelector("[data-page-count]");
+      if (count) count.textContent = (ar ? "من " : "of ") + total;
+      const go = document.querySelector("[data-goto-page]");
+      if (go) {
+        go.max = total;
+        go.addEventListener("change", () => {
+          const f = box.querySelector('[data-page="' + go.value + '"]');
+          if (f) f.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+      const seen = new IntersectionObserver(
+        (list) => {
+          for (const e of list)
+            if (e.isIntersecting) {
+              try {
+                localStorage.setItem(key, e.target.dataset.page);
+              } catch {}
+              if (go) go.value = e.target.dataset.page;
+            }
+        },
+        { threshold: 0.5 },
+      );
+      new MutationObserver(() => box.querySelectorAll(".book-page:not([data-seen])").forEach((f) => (f.dataset.seen = "1"), seen.observe(f))).observe(box, { childList: true });
+      box.querySelectorAll(".book-page").forEach((f) => seen.observe(f));
+      let zoom = 1;
+      document.querySelectorAll("[data-zoom]").forEach((b) =>
+        b.addEventListener("click", () => {
+          zoom = Math.max(0.6, Math.min(2, zoom + Number(b.dataset.zoom) * 0.15));
+          box.style.setProperty("--book-zoom", zoom);
+        }),
+      );
+      const night = document.querySelector("[data-night]");
+      if (night)
+        night.addEventListener("click", () => {
+          const on = !box.classList.contains("night");
+          box.classList.toggle("night", on);
+          night.setAttribute("aria-pressed", on);
+        });
+      box.addEventListener("contextmenu", (e) => e.target.tagName === "CANVAS" && e.preventDefault());
+    };
     const pdfjs = await import("/pdfjs/pdf.min.mjs");
     pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
     const doc = await pdfjs.getDocument({ url: box.dataset.pdf, isEvalSupported: false }).promise;
@@ -546,8 +617,11 @@
       const cap = document.createElement("figcaption");
       cap.textContent = n + " / " + doc.numPages;
       figure.append(canvas, cap);
+      figure.dataset.page = n;
       box.append(figure);
       await page.render({ canvasContext: canvas.getContext("2d"), viewport: view }).promise;
+      if (n === 1) reader(doc.numPages);
+      if (n === want) figure.scrollIntoView({ block: "start" });
     }
   } catch (e) {
     fail();

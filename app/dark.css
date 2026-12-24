@@ -653,4 +653,10 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .lc-figures span{background:#221a11}
 :where(html[data-theme="dark"]) .lc-figures small{color:#b2b6bf}
 :where(html[data-theme="dark"]) .lc-wait{background:#241c11;color:#ed8961}
+:where(html[data-theme="dark"]) .shelf-card{border:1px solid #4e3c2b;background:#1e2127}
+:where(html[data-theme="dark"]) .shelf-cover{background:linear-gradient(160deg, #271c13, #322518);color:#d99670}
+:where(html[data-theme="dark"]) .shelf-body small{color:#d99670}
+:where(html[data-theme="dark"]) .shelf-meta{color:#b2b6bf}
+:where(html[data-theme="dark"]) .shelf-open{color:#d99670}
+:where(html[data-theme="dark"]) .es-table input.es-head{background:#271c13}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

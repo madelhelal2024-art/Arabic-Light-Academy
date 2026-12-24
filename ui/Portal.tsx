@@ -147,6 +147,8 @@ const Calendar = later(() => import("./Calendar").then((m) => m.default));
 const WeekCalendar = later(() => import("./WeekCalendar").then((m) => m.default));
 const ScheduleCards = later(() => import("./ScheduleCards").then((m) => m.default));
 const ChildReport = later(() => import("./ChildReport").then((m) => m.default));
+const MyShelf = later(() => import("./MyShelf").then((m) => m.default));
+const ReadingResults = later(() => import("./ReadingResults").then((m) => m.default));
 const Permissions = later(() => import("./Permissions").then((m) => m.default));
 type Data = {
   rows: Row[];
@@ -2246,6 +2248,7 @@ export default function Portal({
   );
   const reports = (
     <div className="stack">
+      <ReadingResults rows={rows} users={users} staff={staff} />
       {teacher ? (
         // A teacher's results: a card per level, opening its learners' marks.
         <LevelCards rows={rows} attempts={quizAttempts.rows} users={users} me={me} openAttempt={(a) => show("details", a)} />
@@ -3532,7 +3535,8 @@ export default function Portal({
                 )}
                 {kind === "session" && page === "Class schedule" && <ScheduleCards rows={rows as any} users={users as any} staff={staff} busy={busy} send={send} open={(r) => show("details", r)} />}
                 {kind === "session" && page === "Class schedule" && <WeekCalendar rows={rows as any} users={users as any} open={(r) => show("details", r)} showTeacherFilter={admin} />}
-                {kind === "session" && loaded ? (
+                {kind === "book" && page === "My library" && (student || parent) && <MyShelf books={list} />}
+                {kind === "book" && page === "My library" && (student || parent) ? null : kind === "session" && loaded ? (
                   <Calendar sessions={list} show={(r) => show("details", r)}>
                     {table}
                   </Calendar>

@@ -5,7 +5,7 @@
 // files in a protected frame. The book's own data travels inside the file,
 // so the studio can open it again; the player builds every page from that
 // data with text nodes only, so nothing an author writes runs as code.
-export type PageType = "content" | "choice" | "truefalse" | "match" | "order" | "blank";
+export type PageType = "content" | "choice" | "truefalse" | "match" | "order" | "blank" | "table";
 export type EbookPage = {
   id: string;
   type: PageType;
@@ -16,10 +16,11 @@ export type EbookPage = {
   options?: string[]; // choice
   answer?: number | boolean; // choice: the right option; truefalse: true or false
   pairs?: [string, string][]; // match
+  rows?: string[][]; // table: the first row is the heading; a cell in [brackets] is a blank to fill
 };
 export type Ebook = { v: 1; title: string; dir: "rtl" | "ltr"; color: string; pages: EbookPage[] };
 
-export const PAGE_TYPES: PageType[] = ["content", "choice", "truefalse", "match", "order", "blank"];
+export const PAGE_TYPES: PageType[] = ["content", "choice", "truefalse", "match", "order", "blank", "table"];
 const MAX_PAGES = 80;
 
 // Keeps a book to its known shape: unknown fields dropped, text trimmed to
@@ -47,6 +48,11 @@ export function cleanBook(raw: any): Ebook {
         .slice(0, 10)
         .map((x: any) => [str(x?.[0], 200), str(x?.[1], 200)] as [string, string])
         .filter(([a, b]: [string, string]) => a.trim() && b.trim());
+    if (type === "table") {
+      const rows = (Array.isArray(p.rows) ? p.rows : []).slice(0, 15).map((r: any) => (Array.isArray(r) ? r : []).slice(0, 6).map((c: unknown) => str(c, 200)));
+      const width = Math.max(1, ...rows.map((r: string[]) => r.length));
+      page.rows = rows.map((r: string[]) => [...r, ...Array(width - r.length).fill("")]);
+    }
     return page;
   });
   return {
@@ -109,6 +115,7 @@ button{font:inherit}
 .line{min-height:58px;border:2px dashed var(--line);border-radius:12px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .pool{display:flex;flex-wrap:wrap;gap:8px}
 .blank{font:inherit;font-size:20px;width:8em;border:0;border-bottom:2px solid var(--c);text-align:center;background:#fffaf3}
+.tbl{width:100%;border-collapse:collapse;margin-top:14px;font-size:19px}.tbl th,.tbl td{border:1px solid var(--line);padding:10px 12px;text-align:start}.tbl th{background:var(--c);color:#fff}.tbl tr:nth-child(even) td{background:#fbf7f2}.tbl .blank{width:100%}
 .check{margin-top:16px;background:var(--c);color:#fff;border:0;border-radius:12px;padding:10px 22px;font-size:18px;cursor:pointer}
 .say{margin-top:12px;font-size:18px;font-weight:700}.say.ok{color:var(--ok);background:none!important;border:0}.say.no{color:var(--no);background:none!important;border:0}
 nav{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:#fff;border-top:1px solid var(--line)}
@@ -144,6 +151,7 @@ function draw(){
   box.className="page";var p=pages[at];if(p.title)box.appendChild(el("h2",null,p.title));
   if(p.type==="content"){media(p,box);if(p.text)box.appendChild(el("div","text",p.text));return}
   if(p.text&&p.type!=="blank"&&p.type!=="order")box.appendChild(el("div","text",p.text));media(p,box);
+  if(p.type==="table"){var tb=el("table","tbl"),cells=[];(p.rows||[]).forEach(function(r,ri){var tr=el("tr");r.forEach(function(c){var m=String(c).match(/^\\[([^\\]]+)\\]$/),td=el(ri===0?"th":"td");if(m&&ri>0){var inp=el("input","blank");inp.setAttribute("aria-label",W.choose);inp.dataset.a=m[1];cells.push(inp);td.appendChild(inp)}else td.textContent=c;tr.appendChild(td)});tb.appendChild(tr)});box.appendChild(tb);if(cells.length){var b6=el("button","check",W.check);b6.type="button";b6.onclick=function(){var all=true;cells.forEach(function(i){var ok=norm(i.value)===norm(i.dataset.a);i.className="blank "+(ok?"ok":"no");if(!ok)all=false});if(!(p.id in score))score[p.id]=all;say(box,all)};box.appendChild(b6)}return}
   var mark=function(ok){if(!(p.id in score))score[p.id]=ok};
   if(p.type==="choice"){var o=el("div","opts");(p.options||[]).forEach(function(t,i){var b=el("button","opt",t);b.type="button";b.onclick=function(){var ok=i===p.answer;b.className="opt "+(ok?"ok":"no");mark(ok);say(box,ok)};o.appendChild(b)});box.appendChild(o)}
   if(p.type==="truefalse"){var r2=el("div","tfs");[[true,W.yes],[false,W.no]].forEach(function(x){var b=el("button","tf",x[1]);b.type="button";b.onclick=function(){var ok=x[0]===p.answer;b.className="tf "+(ok?"ok":"no");mark(ok);say(box,ok)};r2.appendChild(b)});box.appendChild(r2)}

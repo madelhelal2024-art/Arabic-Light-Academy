@@ -1552,6 +1552,14 @@ test("Bookstore: a visitor buys with a coupon, gets an account and reads the boo
     },
   });
   expect(forged.status()).toBe(400);
+  // The book opens as a reader app of its own: no website menu or footer,
+  // the book in its frame, the reader's drawer with My library.
+  await visitor.goto("/library/view/" + book.id);
+  await expect(visitor.locator(".app-bar")).toContainText("Book reader");
+  await expect(visitor.locator("header .menu, footer")).toHaveCount(0);
+  await expect(visitor.locator(".reader-frame iframe")).toBeVisible();
+  await visitor.locator("[data-drawer-open]").click();
+  await expect(visitor.locator(".rx-drawer")).toContainText("My library");
   await visitor.close();
 });
 

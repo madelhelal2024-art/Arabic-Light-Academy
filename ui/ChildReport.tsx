@@ -8,6 +8,7 @@ import type { Row } from "../lib/domain";
 import { activeLocale, tx } from "./i18n";
 import { courseProgress } from "./Learn";
 import { pdf } from "./Reports";
+import ReadingResults from "./ReadingResults";
 
 type Person = { id: string; name: string; role: string };
 
@@ -146,6 +147,7 @@ export default function ChildReport({ child, rows, users, go, open }: { child: s
           {!grades.length && <p className="empty">{tx("No grades yet")}</p>}
         </div>
       </div>
+      <ReadingResults rows={rows} users={users} child={child} />
       <div className="row cr-links">
         <button type="button" onClick={() => go("Lesson board")}>
           <Presentation /> {tx("Shared lesson boards")} ({boards.length})

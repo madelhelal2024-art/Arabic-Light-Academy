@@ -3,7 +3,7 @@
 // activities), see it live, and save it as the lesson's file. An existing
 // file made here opens again with all its pages.
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X, Save, FileText, ListChecks, CheckCheck, Link2, ArrowDownUp, TextCursorInput } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X, Save, FileText, ListChecks, CheckCheck, Link2, ArrowDownUp, TextCursorInput, Table } from "lucide-react";
 import { tx } from "./i18n";
 import { api } from "./api";
 import { ebookHtml, PAGE_TYPES, type Ebook, type EbookPage, type PageType } from "../lib/ebook";
@@ -15,6 +15,7 @@ const TYPE: Record<PageType, { label: string; icon: any }> = {
   match: { label: "Matching", icon: Link2 },
   order: { label: "Put the words in order", icon: ArrowDownUp },
   blank: { label: "Fill in the blank", icon: TextCursorInput },
+  table: { label: "Table", icon: Table },
 };
 const id = () => "p" + Math.random().toString(36).slice(2, 9);
 const fresh = (type: PageType): EbookPage => {
@@ -22,6 +23,7 @@ const fresh = (type: PageType): EbookPage => {
   if (type === "choice") Object.assign(p, { text: "", options: ["", ""], answer: 0 });
   if (type === "truefalse") Object.assign(p, { text: "", answer: true });
   if (type === "match") Object.assign(p, { pairs: [["", ""], ["", ""]] });
+  if (type === "table") Object.assign(p, { text: "", rows: [["", ""], ["", ""], ["", ""]] });
   if (type === "order" || type === "blank" || type === "content") p.text = "";
   return p;
 };
@@ -292,6 +294,54 @@ export default function EbookStudio({ start, onSaved, onClose }: { start: Ebook;
                   {tx("The sentence, with each missing word in [brackets]")}
                   <textarea dir="auto" rows={3} value={page.text || ""} maxLength={2000} placeholder="قُلْ أَعُوذُ بِرَبِّ [النَّاسِ]" onChange={(e) => setPage({ text: e.target.value })} />
                 </label>
+              )}
+              {page.type === "table" && (
+                <>
+                  <label>
+                    {tx("Text above the table (optional)")}
+                    <textarea dir="auto" rows={2} value={page.text || ""} maxLength={6000} onChange={(e) => setPage({ text: e.target.value })} />
+                  </label>
+                  <fieldset className="es-list">
+                    <legend>{tx("The table: the first row is the heading; write a cell as [answer] to make it a blank")}</legend>
+                    <div className="es-table">
+                      <table>
+                        <tbody>
+                          {(page.rows || []).map((r, ri) => (
+                            <tr key={ri}>
+                              {r.map((c, ci) => (
+                                <td key={ci}>
+                                  <input dir="auto" value={c} maxLength={200} className={ri === 0 ? "es-head" : ""} aria-label={tx(ri === 0 ? "Heading" : "Cell")} onChange={(e) => setPage({ rows: page.rows!.map((x, k) => (k === ri ? x.map((y, j) => (j === ci ? e.target.value : y)) : x)) })} />
+                                </td>
+                              ))}
+                              <td>
+                                <button type="button" className="plain" aria-label={tx("Remove the row")} disabled={(page.rows || []).length <= 2} onClick={() => setPage({ rows: page.rows!.filter((_, k) => k !== ri) })}>
+                                  <X />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="row">
+                      {(page.rows || []).length < 15 && (
+                        <button type="button" className="plain" onClick={() => setPage({ rows: [...page.rows!, page.rows![0].map(() => "")] })}>
+                          <Plus /> {tx("Add a row")}
+                        </button>
+                      )}
+                      {(page.rows?.[0]?.length || 0) < 6 && (
+                        <button type="button" className="plain" onClick={() => setPage({ rows: page.rows!.map((x) => [...x, ""]) })}>
+                          <Plus /> {tx("Add a column")}
+                        </button>
+                      )}
+                      {(page.rows?.[0]?.length || 0) > 1 && (
+                        <button type="button" className="plain" onClick={() => setPage({ rows: page.rows!.map((x) => x.slice(0, -1)) })}>
+                          <X /> {tx("Remove the last column")}
+                        </button>
+                      )}
+                    </div>
+                  </fieldset>
+                </>
               )}
               {media("image")}
               {media("audio")}

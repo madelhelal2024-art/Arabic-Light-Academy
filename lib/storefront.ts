@@ -165,12 +165,11 @@ function seriesButton(
   );
 }
 function addButton(b: Row, ar: boolean, owned: boolean) {
+  // An owned book opens in the reader, on this site, in this tab.
   if (owned)
-    return (
-      '<a class="btn" href="/lms">' +
-      (ar ? "افتح في مكتبتي" : "Open in my library") +
-      "</a>"
-    );
+    return b.format === "pdf" || b.format === "html" || b.file || b.url
+      ? '<a class="btn" href="' + (ar ? "/ar" : "") + "/library/view/" + esc(b.id) + '">' + (ar ? "اقرأ الكتاب" : "Read the book") + "</a>"
+      : '<a class="btn" href="/lms">' + (ar ? "افتح في مكتبتي" : "Open in my library") + "</a>";
   if (!priceOf(b) && b.mode === "Included")
     return (
       '<a class="btn" href="/lms">' +

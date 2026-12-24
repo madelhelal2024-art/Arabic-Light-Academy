@@ -338,4 +338,10 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .layout-cover .promo-timer span{background:#1e212726;border-color:#33333355}
 :where(html[data-theme="dark"]) .promo-code{background:#211810;color:#d5d9de}
 :where(html[data-theme="dark"]) .promo-x{background:#1e2127ee;color:#d5d9de}
+:where(html[data-theme="dark"]) .rx-book-cover{background:#241b11}
+:where(html[data-theme="dark"]) body[data-reader-app]{background:#261d14}
+:where(html[data-theme="dark"]) .app-bar{background:#1e2127;border-bottom:1px solid var(--line, #4e3c2b)}
+:where(html[data-theme="dark"]) .app-name{color:#d99670;border-inline-start:1px solid #4e3c2b}
+:where(html[data-theme="dark"]) .app-links a{color:#c9cdd4}
+:where(html[data-theme="dark"]) .app-links a:hover{background:#271c13;color:#d99670}
 /* Hand-written dark-theme rules for the website (appended to public/dark-site.css). */

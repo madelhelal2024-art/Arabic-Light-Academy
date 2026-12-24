@@ -39,3 +39,13 @@ test("author text cannot leave the data block; only picture and sound data are k
   assert.equal(cleanBook({ pages: [{ type: "unknown" }] }).pages[0].type, "content");
   assert.equal(readBook("<html>not a book</html>"), null);
 });
+
+test("table pages: rows kept square and to size; blanks in the player", async () => {
+  const { cleanBook, ebookHtml } = await import("../lib/ebook.ts");
+  const b = cleanBook({ pages: [{ type: "table", rows: [["الكلمة", "معناها"], ["الناس", "[البشر]", "extra"], ["x"]] }] });
+  assert.deepEqual(b.pages[0].rows, [["الكلمة", "معناها", ""], ["الناس", "[البشر]", "extra"], ["x", "", ""]]);
+  const html = ebookHtml(b);
+  const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new Function(js), "the player's script parses");
+  assert.match(js, /p\.type==="table"/);
+});

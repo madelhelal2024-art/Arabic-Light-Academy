@@ -479,9 +479,85 @@ export function readerPage(
     description: (l.body || v.body || "").slice(0, 155),
     share: img(v.cover),
     html:
-      '<section class="rx" data-reader>' +
+      '<section class="rx" data-reader' + (user && open ? ' data-lesson="' + esc(l.id) + '"' : "") + ">" +
       '<div class="rx-edge" data-drawer-edge aria-hidden="true"></div>' +
       drawer +
       '<main class="rx-main">' + tools + body + "</main></section>",
+  };
+}
+
+// The reader for a single book (a PDF or an interactive HTML book): the book
+// fills the page in the site's frame; a drawer holds the book's details,
+// related books and the reader's library. The PDF is drawn page by page
+// (no download button), and the page reached is remembered on the device.
+export function bookReaderPage(s: State, lang: Lang, bookId: string, user: User | null) {
+  const ar = lang === "ar",
+    base = ar ? "/ar" : "";
+  const b = s.rows.find((r) => r.kind === "book" && r.id === bookId && r.status === "Published");
+  if (!b || b.format === "series" || b.format === "pack") return null;
+  const owned = !!user && (user.role === "admin" || entitled(s, user.id, b));
+  const name = (ar && b.titleAr) || b.title;
+  // Related: the same series, then the same program and level.
+  const related = s.rows
+    .filter((r) => r.kind === "book" && r.status === "Published" && r.id !== b.id && r.format !== "pack")
+    .map((r) => ({ r, w: (b.bookSeries && r.bookSeries === b.bookSeries ? 4 : 0) + (b.program && r.program === b.program ? 2 : 0) + (b.level && r.level === b.level ? 1 : 0) }))
+    .filter((x) => x.w > 0)
+    .sort((x, y) => y.w - x.w)
+    .slice(0, 8)
+    .map((x) => x.r);
+  const mine = user
+    ? s.rows.filter((r) => r.kind === "book" && r.status === "Published" && r.format !== "pack" && r.id !== b.id && entitled(s, user.id, r)).slice(0, 10)
+    : [];
+  const link = (r: Row) => base + (r.format === "series" ? "/library/" : "/library/view/") + esc(r.id);
+  const item = (r: Row) =>
+    '<li><a class="rx-link" href="' + link(r) + '">' +
+    (r.cover ? '<img class="rx-cover" src="' + img(r.cover) + '" alt="" loading="lazy"/>' : '<span class="icon">' + (r.format === "series" ? "◫" : "📖") + "</span>") +
+    "<span>" + esc((ar && r.titleAr) || r.title) + "</span></a></li>";
+  const drawer =
+    '<aside class="rx-drawer" id="rx-drawer" aria-label="' + (ar ? "قائمة القارئ" : "Reader menu") + '">' +
+    '<div class="rx-top"><a class="rx-vol" href="' + base + "/library/" + esc(b.id) + '"><small>' + esc(b.bookSeries || b.program || "") + "</small><b>" + esc(name) + "</b></a>" +
+    '<button type="button" class="rx-pin" data-drawer-pin aria-pressed="false" title="' + (ar ? "تثبيت القائمة" : "Keep the menu open") + '">📌</button>' +
+    '<button type="button" class="rx-close" data-drawer-close aria-label="' + (ar ? "إغلاق" : "Close") + '">×</button></div>' +
+    (b.cover ? '<img class="rx-book-cover" src="' + img(b.cover) + '" alt=""/>' : "") +
+    (b.body ? '<p class="rx-about">' + esc(b.body.slice(0, 300)) + "</p>" : "") +
+    (b.format === "pdf" && owned
+      ? "<h3>" + (ar ? "الصفحات" : "Pages") + '</h3><div class="rx-goto"><label>' + (ar ? "اذهب إلى صفحة" : "Go to page") +
+        ' <input type="number" min="1" inputmode="numeric" data-goto-page/></label><small data-page-count></small></div>'
+      : "") +
+    (related.length ? "<h3>" + (ar ? "كتب مرتبطة" : "Related books") + '</h3><ul class="rx-related">' + related.map(item).join("") + "</ul>" : "") +
+    "<h3>" + (ar ? "مكتبتي" : "My library") + "</h3><ul>" +
+    (user
+      ? '<li><a class="rx-link" href="/lms/' + (user.role === "parent" ? "parent" : "student") + "#" + encodeURIComponent("My library") + '"><span class="icon">▤</span><span>' + (ar ? "كل كتبي" : "All my books") + "</span></a></li>"
+      : "") +
+    mine.map(item).join("") +
+    '<li><a class="rx-link" href="' + base + '/library"><span class="icon">⌂</span><span>' + (ar ? "تصفح المكتبة" : "Browse the library") + "</span></a></li></ul></aside>";
+  const tools =
+    '<div class="rx-bar"><button type="button" class="rx-menu" data-drawer-open aria-controls="rx-drawer" aria-expanded="false">☰ <span>' +
+    (ar ? "القائمة" : "Menu") + '</span></button><div class="rx-title"><small>' + esc(b.bookSeries || b.program || (ar ? "كتاب" : "Book")) + "</small><h1>" + esc(name) + '</h1></div><div class="row">' +
+    (owned && b.format === "pdf"
+      ? '<button type="button" class="btn secondary" data-zoom="-1" aria-label="' + (ar ? "تصغير" : "Zoom out") + '">−</button>' +
+        '<button type="button" class="btn secondary" data-zoom="1" aria-label="' + (ar ? "تكبير" : "Zoom in") + '">+</button>' +
+        '<button type="button" class="btn secondary" data-night aria-pressed="false">' + (ar ? "وضع القراءة الليلي" : "Night reading") + "</button>"
+      : "") +
+    (owned ? '<button type="button" class="btn secondary" data-full>' + (ar ? "ملء الشاشة" : "Full screen") + "</button>" : "") +
+    "</div></div>";
+  const body = owned
+    ? b.format === "pdf"
+      ? '<div class="book-pages" data-pdf="' + img(b.file) + '" data-remember="' + esc(b.id) + '"><p class="book-wait">' + (ar ? "جارٍ تحميل صفحات الكتاب…" : "Loading the book pages…") + "</p></div>"
+      : b.file
+        ? '<div class="reader-frame"><iframe title="' + esc(name) + '" src="' + img(b.file) + '" sandbox="allow-scripts allow-forms allow-modals" allow="fullscreen; autoplay" allowfullscreen></iframe></div>'
+        : b.url
+          ? '<div class="reader-frame"><iframe title="' + esc(name) + '" src="' + esc(b.url) + '" sandbox="allow-scripts allow-same-origin allow-forms" allow="fullscreen; autoplay" allowfullscreen></iframe></div>'
+          : '<div class="reader-locked"><h2>' + (ar ? "الكتاب قيد الإعداد" : "This book is being prepared") + "</h2></div>"
+    : '<div class="reader-locked"><h2>' + (ar ? "هذا الكتاب لمن اشتراه" : "This book is for its owners") + "</h2><p>" +
+      (ar ? "اشترِ الكتاب ليفتح هنا في مكتبتك." : "Buy the book to read it here, in your library.") + '</p><a class="btn" href="' + base + "/library/" + esc(b.id) + '">' +
+      (ar ? "صفحة الكتاب" : "The book's page") + "</a>" +
+      (user ? "" : ' <a class="btn secondary" href="/login?next=' + encodeURIComponent(base + "/library/view/" + b.id) + '">' + (ar ? "تسجيل الدخول" : "Sign in") + "</a>") +
+      "</div>";
+  return {
+    title: name,
+    description: (b.body || "").slice(0, 155),
+    share: img(b.cover),
+    html: '<section class="rx rx-book" data-reader>' + '<div class="rx-edge" data-drawer-edge aria-hidden="true"></div>' + drawer + '<main class="rx-main">' + tools + body + "</main></section>",
   };
 }

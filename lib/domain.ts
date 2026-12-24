@@ -33,6 +33,9 @@ export type Row = {
   ref?: string;
   // The website's offer popup (see savePopup).
   popup?: PromoPopup;
+  // A book exercise's result (its lesson part is "part"): marks got out of.
+  got?: number;
+  of?: number;
   // Documents shown right under a lesson's first frame (its audio).
   frames?: { url: string; audio?: boolean }[];
   // The website's announcement bar: its messages and colour.
@@ -1074,7 +1077,7 @@ export function view(s: State, u: User) {
       // Lessons of series volumes: listed when not a draft (their files only
       // for those who may read them); reading marks are each reader's own.
       if (r.kind === "readlesson") return r.status !== "Draft";
-      if (r.kind === "readmark") return r.student === u.id;
+      if (r.kind === "readmark" || r.kind === "readscore") return r.student === u.id || (teacher && peers.has(r.student!));
       // Lesson board: errors and the last place are seen by the teacher who
       // recorded them and by the learner (and, through view, admins).
       if (r.kind === "recitation" || r.kind === "reciteplace")
@@ -2026,6 +2029,20 @@ export function operate(s: State, u: User, p: any) {
         ref: lesson.id,
       });
     if (p.done !== false) certify(lesson.course, u.id);
+    return;
+  }
+  // A learner's result in an exercise of a lesson (its latest try).
+  if (p.action === "readScore") {
+    check(student, "Access denied", 403);
+    const lesson = find(p.id, "readlesson");
+    check(canRead(s, u, lesson), "This lesson is not open for you", 403);
+    const part = str(p.part, 20, true).replace(/[^\w-]/g, "");
+    const of = num(p.of, 500, 1);
+    const got = Math.min(of, num(p.got, 500, 0));
+    const fields = { student: u.id, ref: lesson.id, part, got, of, score: Math.round((got * 100) / of) };
+    const old = s.rows.find((r) => r.kind === "readscore" && r.ref === lesson.id && r.student === u.id && r.part === part);
+    if (old) patch(old, fields);
+    else add("readscore", lesson.title, "Done", fields);
     return;
   }
   if (p.action === "readDone") {

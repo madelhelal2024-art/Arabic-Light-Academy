@@ -5974,3 +5974,21 @@ html[data-theme="dark"] form:fullscreen, html[data-theme="dark"] .exam-run:fulls
 .lc-wait { justify-self: start; padding: 3px 10px; border-radius: 999px; background: #fff7ed; color: #c2410c; font-size: 13px; font-weight: 700; }
 .lc-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
 .mark-open { text-decoration: underline dotted; cursor: pointer; }
+/* My library: book cards */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.shelf-card { display: grid; grid-template-rows: auto 1fr; border-radius: 18px; overflow: hidden; border: 1px solid #ece4dc; background: #fff; color: inherit; text-decoration: none; transition: transform .18s, box-shadow .18s; }
+.shelf-card:hover { transform: translateY(-4px); box-shadow: 0 14px 30px #a653241f; }
+.shelf-cover { aspect-ratio: 3 / 4; max-height: 260px; display: grid; place-items: center; background: linear-gradient(160deg, #fbf1e9, #f3e3d3); color: #a65324; }
+.shelf-cover img { width: 100%; height: 100%; object-fit: cover; }
+.shelf-cover svg { width: 46px; height: 46px; }
+.shelf-body { display: grid; gap: 4px; padding: 12px 14px 14px; align-content: start; }
+.shelf-body small { color: #a65324; font-weight: 700; font-size: 12px; }
+.shelf-body b { font-size: 16px; line-height: 1.4; }
+.shelf-meta { color: #6b7280; font-size: 13px; }
+.shelf-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: #a65324; font-weight: 700; font-size: 14px; }
+.shelf-open svg { width: 16px; height: 16px; }
+.es-table { overflow-x: auto; }
+.es-table table { border-collapse: collapse; }
+.es-table td { padding: 3px; }
+.es-table input { min-width: 110px; }
+.es-table input.es-head { font-weight: 700; background: #fbf1e9; }

@@ -23,7 +23,7 @@ import { fillDynamic, postList, postCard, postCategory } from "../../lib/dynamic
 import { paypalReady } from "../../lib/paypal";
 import { stripeReady } from "../../lib/stripe";
 import { type State, type User, children, entitled, siteSettings, SOCIAL_NETWORKS } from "../../lib/domain";
-import { shelfPage, readerPage, seriesPage } from "../../lib/reader";
+import { shelfPage, readerPage, seriesPage , bookReaderPage } from "../../lib/reader";
 import {
   catalogue,
   product,
@@ -195,6 +195,7 @@ export async function GET(
   }
   // Store pages under /bookstore/…: product, cart and order status.
   let store = "";
+  let reading = false;
   let storePage: { title: string; description: string; share: string } | null =
     null;
   if (slug.startsWith("bookstore/")) {
@@ -227,6 +228,13 @@ export async function GET(
         decodeURIComponent(rest.slice(7)),
         user || null,
       );
+      if (found) {
+        store = found.html;
+        storePage = found;
+      }
+    } else if (/^view\/[0-9a-f-]{36}$/i.test(rest)) {
+      // The reader for a single book (PDF or interactive).
+      const found = bookReaderPage(state, lang, rest.slice(5), user || null);
       if (found) {
         store = found.html;
         storePage = found;
@@ -267,6 +275,8 @@ export async function GET(
         storePage = found;
       }
     }
+    // A book or lesson being read: no offer popup over it.
+    reading = /^bookstore\/(view|read)\//.test(slug);
     if (storePage) slug = "bookstore";
   }
   // Course pages under /courses/<id>, from the platform's published courses.
@@ -448,8 +458,26 @@ export async function GET(
   const nonce = (req.headers.get("x-nonce") || "").replace(/[^A-Za-z0-9+/=]/g, "");
   const withNonce = (html: string) =>
     nonce ? html.replace(/<script\b(?![^>]*\bnonce=)/g, '<script nonce="' + nonce + '"') : html;
+  // A book or lesson opens as an app of its own: no website header, menu or
+  // footer; a slim bar with the academy's mark and the way to the library.
+  const appMode = (h: string) =>
+    !reading
+      ? h
+      : h
+          .replace(
+            /<header\b[\s\S]*?<\/header>/,
+            () =>
+              '<header class="app-bar"><a class="app-mark" href="' + (ar ? "/ar" : "") + '/library"><img src="/v18/logo.png" alt="Arabic Light Academy" height="30"/></a>' +
+              '<span class="app-name">' + (ar ? "قارئ الكتب" : "Book reader") + "</span>" +
+              '<nav class="app-links"><a href="' + (ar ? "/ar" : "") + '/library">' + (ar ? "المكتبة" : "Library") + "</a>" +
+              (user ? '<a href="/lms/' + user.role + "#" + encodeURIComponent("My library") + '">' + (ar ? "مكتبتي" : "My library") + "</a>" : "") +
+              "</nav></header>",
+          )
+          .replace(/<footer\b[\s\S]*?<\/footer>/, "")
+          .replace(/<script src="\/assistant\.js"[^>]*><\/script>/, "")
+          .replace(/<body\b/, '<body data-reader-app');
   return new Response(
-    withNonce(themeDefault(sizeImages(fillDynamic(render(page, layout, lang, member, false, extra + notice, dates), state, lang, user || undefined)), settings))
+    appMode(withNonce(themeDefault(sizeImages(fillDynamic(render(page, layout, lang, member, false, extra + notice, dates), state, lang, user || undefined)), settings))
       // The language switch opens this same address in the other language.
       // Light / dark switch beside the language switch.
       .replace(
@@ -472,7 +500,7 @@ export async function GET(
         programsMenu(nav, lang),
       )
       // The announcement bar sits right under the header.
-      .replace("</header>", () => "</header>" + announcementBar(state, lang))
+      .replace("</header>", () => "</header>" + (reading ? "" : announcementBar(state, lang)))
       // Canonical, hreflang, sharing cards, icons and the JSON-LD graph.
       .replace("</head>", (_m: string, _at: number, whole: string) => seo(page!, whole) + brandStyle(state, lang) + settingsStyle(settings) + analyticsTags({ ga: secret("GA_ID"), pixel: secret("PIXEL_ID"), adsense: secret("ADSENSE_ID") }, nonce) + "</head>")
       // The footer's social links and the help button's WhatsApp number.
@@ -480,13 +508,13 @@ export async function GET(
       .replace(/<body\b/, () => '<body data-wa="' + (settings?.whatsapp || "") + '"')
       // The offer popup (?promo=1 shows it at once to an administrator).
       // (Before the page's scripts, which look for it when they run.)
-      .replace("</main>", () => "</main>" + promoPopup(state, lang, slug, !!user, url.searchParams.get("promo") === "1" && user?.role === "admin"))
+      .replace("</main>", () => "</main>" + (reading ? "" : promoPopup(state, lang, slug, !!user, url.searchParams.get("promo") === "1" && user?.role === "admin")))
       .replace(
         "</body>",
         ["bookstore", "courses", "signup"].includes(slug)
           ? '<script' + (nonce ? ' nonce="' + nonce + '"' : "") + ' src="/store.js"></script></body>'
           : "</body>",
-      ),
+      )),
     {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
