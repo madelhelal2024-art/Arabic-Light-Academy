@@ -250,16 +250,21 @@ export async function POST(req: NextRequest) {
         return sent ? ok("A test email was sent to " + u.email) : bad("The email service refused the message. Check the key and the sender's domain in Resend.");
       }
       const tests: Record<string, () => Promise<Response>> = {
-        claude: () => fetch("https://api.anthropic.com/v1/models?limit=1", { headers: { "x-api-key": secret("ANTHROPIC_API_KEY") || "", "anthropic-version": "2023-06-01" } }),
-        gemini: () => fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers: { "x-goog-api-key": secret("GEMINI_API_KEY") || "" } }),
-        openai: () => fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + (secret("OPENAI_API_KEY") || "") } }),
+        claude: () => fetch("https://api.anthropic.com/v1/models?limit=1", { headers: { "x-api-key": use, "anthropic-version": "2023-06-01" } }),
+        gemini: () => fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers: { "x-goog-api-key": use } }),
+        openai: () => fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + use } }),
       };
       const names: Record<string, string> = { claude: "ANTHROPIC_API_KEY", gemini: "GEMINI_API_KEY", openai: "OPENAI_API_KEY" };
       check(Object.hasOwn(tests, what), "Unknown check", 400);
-      if (!secret(names[what])) return bad("No key is set.");
+      // A key typed but not saved yet is tried for this one request only;
+      // it is neither stored nor logged.
+      const typed = typeof p.key === "string" ? p.key.trim() : "";
+      check(!typed || (typed.length >= 10 && typed.length <= 400 && !/\s/.test(typed)), "Check the key: paste it without spaces", 400);
+      const use = typed || secret(names[what]) || "";
+      if (!use) return bad("No key is set.");
       try {
         const r = await tests[what]();
-        return r.ok ? ok("The key works.") : bad(r.status === 401 || r.status === 403 ? "The key was refused." : "The service answered " + r.status + ".");
+        return r.ok ? ok(typed ? "The key works. Save it to use it." : "The key works.") : bad(r.status === 401 || r.status === 403 ? "The key was refused." : "The service answered " + r.status + ".");
       } catch {
         return bad("The service could not be reached.");
       }

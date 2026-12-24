@@ -5506,3 +5506,4 @@ details.panel[open] > summary { margin-bottom: 12px; }
 .integrations .notice svg { width: 17px; height: 17px; flex: none; }
 .integrations .notice.soft { background: #f3f7f5; border-color: #d4e6dd; color: #22533e; }
 @media (max-width: 900px) { .integrations .grid2 { grid-template-columns: 1fr; } }
+.key-field .unsaved { color: #9a6400; font-weight: 700; white-space: nowrap; margin-bottom: 10px; }

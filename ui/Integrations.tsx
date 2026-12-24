@@ -50,13 +50,20 @@ export default function Integrations({ rows, update }: { rows: Row[]; update: (d
   async function test(what: string) {
     setChecks((c) => ({ ...c, [what]: "…" }));
     try {
-      const r = await api({ action: "testIntegration", what });
+      const name = ({ claude: "ANTHROPIC_API_KEY", gemini: "GEMINI_API_KEY", openai: "OPENAI_API_KEY" } as Record<string, string>)[what];
+      if (what === "email" && (keys.RESEND_API_KEY || pubChanged)) {
+        setChecks((c) => ({ ...c, [what]: { ok: false, detail: tx("Save the changes first, then test the email.") } }));
+        return;
+      }
+      const r = await api({ action: "testIntegration", what, key: name ? keys[name] || undefined : undefined });
       setChecks((c) => ({ ...c, [what]: { ok: r.ok, detail: tx(r.detail) } }));
     } catch (e: any) {
       setChecks((c) => ({ ...c, [what]: { ok: false, detail: tx(e.message) } }));
     }
   }
   const where = (k: string) => status?.inUse?.[k] || "";
+  const pubChanged = JSON.stringify(pub) !== JSON.stringify({ ...(rec?.public || {}) });
+  const unsaved = Object.values(keys).some((v) => v.trim()) || pubChanged;
   const badge = (k: string) => {
     const w = where(k);
     return (
@@ -87,6 +94,7 @@ export default function Integrations({ rows, update }: { rows: Row[]; update: (d
             onChange={(e) => setKeys({ ...keys, [k]: e.target.value })}
           />
         </label>
+        {!!keys[k]?.trim() && <small className="unsaved">{tx("Not saved yet")}</small>}
         {saved?.set && (
           <button type="button" className="icon" title={tx("Remove the key")} disabled={busy} onClick={() => confirm(tx("Remove this key?")) && save({ [k]: null })}>
             <Trash2 />
@@ -197,7 +205,7 @@ export default function Integrations({ rows, update }: { rows: Row[]; update: (d
       </section>
 
       <div className="save-bar row between">
-        {msg ? <span role="status">{msg}</span> : <span />}
+        {msg ? <span role="status">{msg}</span> : unsaved ? <span className="tag">{tx("Unsaved changes: press Save")}</span> : <span />}
         <button type="button" className="primary" disabled={busy} onClick={() => save()}>
           <Save /> {tx("Save integrations")}
         </button>

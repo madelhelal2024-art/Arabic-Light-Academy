@@ -4315,6 +4315,12 @@ test("Integrations: keys sealed and never shown, analytics on the website, payme
   expect(status.inUse.OPENAI_API_KEY).toBe("page");
   expect(status.inUse.GA_ID).toBe("page");
   expect(JSON.stringify(status)).not.toContain(key);
+  // A typed key is tried before it is saved (here the service cannot be
+  // reached, but the key is used, not reported missing).
+  const tried = await (
+    await page.request.post("/api/academy", { headers: { Origin: base, "X-Academy": "1", "Content-Type": "application/json" }, data: { action: "testIntegration", what: "gemini", key: "AIza-not-a-real-key-123" } })
+  ).json();
+  expect(tried.detail).not.toBe("No key is set.");
   // Analytics on the website, with the page's nonce.
   const html = await (await page.request.get("/")).text();
   expect(html).toContain("googletagmanager.com/gtag/js?id=G-TEST12345");
