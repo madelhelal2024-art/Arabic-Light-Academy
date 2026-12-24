@@ -4704,10 +4704,22 @@ test("Announcements to the academy and to a course, and the community feed", asy
   const post = st.locator(".feed-post").filter({ hasText: "My first recitation went well!" });
   await expect(post).toBeVisible();
   const feed = await (await t.request.get("/api/academy")).json();
-  const row = feed.rows.find((r: any) => r.kind === "feedpost" && r.body === "My first recitation went well!");
+  const row = feed.rows.find((r: any) => r.kind === "feedpost" && r.title === "My first recitation went well!");
   expect(row).toBeTruthy();
   await act(t, { action: "feedLike", id: row.id });
-  await act(t, { action: "feedComment", id: row.id, body: "Well done!" });
+  // Comments keep their formatting (colour, alignment), never scripts; the
+  // post's author hears of it.
+  await act(t, { action: "feedComment", id: row.id, body: '<p style="text-align:center"><span style="color:#1f7a3d">Well done!</span><img src=x onerror=alert(1)></p>' });
+  const mine = await (await st.request.get("/api/academy")).json();
+  const told = mine.rows.find((r: any) => r.kind === "notice" && r.title === "New comment on your post");
+  expect(told?.body).toContain("Well done!");
+  const saved = (await (await t.request.get("/api/academy")).json()).rows.find((r: any) => r.id === row.id).replies[0];
+  expect(saved.body).toContain("color:#1f7a3d");
+  expect(saved.body).not.toMatch(/onerror|alert/);
+  // A teacher's post is a notice to the learners.
+  await act(t, { action: "feedPost", body: "<p><b>Class moved</b> to Thursday</p>" });
+  const after = await (await st.request.get("/api/academy")).json();
+  expect(after.rows.some((r: any) => r.kind === "notice" && r.title === "New post in the community")).toBe(true);
   // Only its author or an administrator removes a post.
   await act(t, { action: "feedRemove", id: row.id }, 403);
   await st.reload();

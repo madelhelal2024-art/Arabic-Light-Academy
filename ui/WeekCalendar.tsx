@@ -17,7 +17,7 @@ function weekStart(d: Date) {
   return x;
 }
 
-export default function WeekCalendar({ rows, users }: { rows: Row[]; users: Person[] }) {
+export default function WeekCalendar({ rows, users, open, showTeacherFilter = true }: { rows: Row[]; users: Person[]; open?: (r: Row) => void; showTeacherFilter?: boolean }) {
   const [start, setStart] = useState(() => weekStart(new Date()));
   const [teacher, setTeacher] = useState("");
   const [from, setFrom] = useState(8);
@@ -59,7 +59,7 @@ export default function WeekCalendar({ rows, users }: { rows: Row[]; users: Pers
           </b>
         </div>
         <div className="row">
-          <label className="row">
+          {showTeacherFilter && <label className="row">
             {tx("Teacher")}
             <select value={teacher} onChange={(e) => setTeacher(e.target.value)}>
               <option value="">{tx("All teachers")}</option>
@@ -67,7 +67,7 @@ export default function WeekCalendar({ rows, users }: { rows: Row[]; users: Pers
                 <option key={t} value={t}>{name(t)}</option>
               ))}
             </select>
-          </label>
+          </label>}
           <label className="row">
             {tx("Hours")}
             <select value={from} onChange={(e) => setFrom(+e.target.value)} aria-label={tx("From")}>
@@ -115,16 +115,19 @@ export default function WeekCalendar({ rows, users }: { rows: Row[]; users: Pers
                   const t = teacherOf(s);
                   const time = a.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }) + " – " + b.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={s.id}
-                      className="wk-ev"
+                      className={"wk-ev" + (Date.parse(s.start!) <= Date.now() && Date.parse(s.end!) > Date.now() ? " live" : "")}
+                      onClick={() => open?.(s)}
                       title={(course(s.course)?.title || s.title) + "\n" + name(t) + "\n" + time}
                       style={{ top: Math.max(0, top), height: h, insetInlineStart: (i * 100) / same.length + "%", width: 100 / same.length + "%", ["--c" as any]: color(t) }}
                     >
                       <b dir="auto">{name(t)}</b>
-                      <span dir="auto">{course(s.course)?.title || s.title}</span>
+                      <span dir="auto">{s.title || course(s.course)?.title}</span>
                       <small>{time}</small>
-                    </div>
+                      {s.url && <em>{tx("Open to join")}</em>}
+                    </button>
                   );
                 })}
               </div>

@@ -7,6 +7,7 @@ import { Heart, MessageCircle, Pin, Trash2, ImagePlus, Send, Users } from "lucid
 import { tx } from "./i18n";
 import { api } from "./api";
 import { VideoView } from "./Announcements";
+import RichText, { RichView, textOf } from "./RichText";
 import { embedUrl } from "../lib/embed";
 import type { Row } from "../lib/domain";
 
@@ -54,14 +55,7 @@ export default function Feed({ rows, users, me, busy, send }: Props) {
       >
         <span className="feed-avatar">{initials(me.name)}</span>
         <div>
-          <textarea
-            aria-label={tx("Write a post")}
-            placeholder={tx("Share something with the community…")}
-            maxLength={3000}
-            rows={3}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+          <RichText value={text} onChange={(v) => setText(v)} rows={4} max={3000} label={tx("Write a post")} placeholder={tx("Share something with the community…")} />
           {file && (
             <div className="feed-attached">
               <img src={"/api/files/" + file} alt="" />
@@ -105,7 +99,7 @@ export default function Feed({ rows, users, me, busy, send }: Props) {
               value={video}
               onChange={(e) => setVideo(e.target.value.trim())}
             />
-            <button className="btn" disabled={busy || (!text.trim() && !file && !video) || (!!video && !embedUrl(video))}>
+            <button className="btn" disabled={busy || (!textOf(text).trim() && !file && !video) || (!!video && !embedUrl(video))}>
               <Send /> {tx("Post")}
             </button>
           </div>
@@ -146,11 +140,7 @@ export default function Feed({ rows, users, me, busy, send }: Props) {
                   )}
                 </span>
               </header>
-              {r.body && (
-                <p className="feed-text" dir="auto">
-                  {r.body}
-                </p>
-              )}
+              {r.body && (r.mode === "rich" ? <div className="feed-text"><RichView html={r.body} /></div> : <p className="feed-text" dir="auto">{r.body}</p>)}
               {r.file && <img className="feed-img" src={"/api/files/" + r.file} alt="" loading="lazy" />}
               <VideoView src={r.video} />
               <footer>
@@ -168,7 +158,7 @@ export default function Feed({ rows, users, me, busy, send }: Props) {
                       <span className="feed-avatar small">{initials(person(c.author)?.name || "?")}</span>
                       <div>
                         <b>{person(c.author)?.name || tx("Member")}</b> <small>{ago(c.at)}</small>
-                        <p dir="auto">{c.body}</p>
+                        {c.rich ? <RichView html={c.body} /> : <p dir="auto">{c.body}</p>}
                       </div>
                       {(admin || c.author === me.id) && (
                         <button type="button" className="icon" aria-label={tx("Delete")} onClick={() => send({ action: "feedUncomment", id: r.id, comment: c.id })}>
@@ -184,8 +174,8 @@ export default function Feed({ rows, users, me, busy, send }: Props) {
                       if (await send({ action: "feedComment", id: r.id, body: comment[r.id] || "" })) setComment({ ...comment, [r.id]: "" });
                     }}
                   >
-                    <input aria-label={tx("Write a comment")} placeholder={tx("Write a comment…")} maxLength={1500} value={comment[r.id] || ""} onChange={(e) => setComment({ ...comment, [r.id]: e.target.value })} />
-                    <button className="btn small" disabled={busy || !(comment[r.id] || "").trim()}>
+                    <RichText value={comment[r.id] || ""} onChange={(v) => setComment({ ...comment, [r.id]: v })} rows={2} max={1500} label={tx("Write a comment")} placeholder={tx("Write a comment…")} />
+                    <button className="btn small" disabled={busy || !textOf(comment[r.id] || "").trim()}>
                       {tx("Send")}
                     </button>
                   </form>

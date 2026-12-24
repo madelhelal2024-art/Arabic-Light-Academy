@@ -159,16 +159,49 @@ export default function Login() {
         </form>
       </section>
       <aside>
-        <div>
+        <div className="login-photo" aria-hidden="true" />
+        {/* Floating cards: what the platform offers, gently moving. */}
+        <div className="login-cards" aria-hidden="true">
+          <div className="lc lc-1">
+            <i className="lc-dot" /> {t("Live class with your teacher", "حصة مباشرة مع معلمك")}
+          </div>
+          <div className="lc lc-2">
+            <b>📖</b>
+            <span>
+              {t("Interactive lessons", "دروس تفاعلية")}
+              <small>{t("Listen, read and practise", "استمع واقرأ وتدرّب")}</small>
+            </span>
+          </div>
+          <div className="lc lc-3">
+            <b>🏅</b>
+            <span>
+              {t("Certificates", "شهادات إتمام")}
+              <small>{t("For every completed course", "لكل دورة تُتمّها")}</small>
+            </span>
+          </div>
+          <div className="lc lc-4">
+            <svg viewBox="0 0 36 36" width="44" height="44">
+              <circle cx="18" cy="18" r="15" fill="none" stroke="#ffffff30" strokeWidth="4" />
+              <circle className="lc-ring" cx="18" cy="18" r="15" fill="none" stroke="#f3b27a" strokeWidth="4" strokeLinecap="round" />
+            </svg>
+            <span>
+              {t("Your progress", "تقدّمك")}
+              <small>{t("Lesson by lesson", "درسًا بعد درس")}</small>
+            </span>
+          </div>
+        </div>
+        <div className="login-copy">
           <span>ARABIC LIGHT ACADEMY</span>
-          <h2 dir="ltr">
-            Learn Arabic.
-            <br />
-            Read with confidence.
-          </h2>
-          <p lang="ar" dir="rtl">
-            تعلَّم العربية، واقرأ بثقة.
-          </p>
+          <div className="login-rotate">
+            <h2>{t("Learn Arabic. Read with confidence.", "تعلَّم العربية، واقرأ بثقة.")}</h2>
+            <h2>{t("Learn anywhere, any time.", "تعلّم في أي مكان، وفي أي وقت.")}</h2>
+            <h2>{t("The Qur'an's language, step by step.", "لغة القرآن، خطوة بخطوة.")}</h2>
+          </div>
+          <div className="login-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
         </div>
       </aside>
     </main>

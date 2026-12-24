@@ -3441,7 +3441,7 @@ export default function Portal({
                     {tx("Manual verification only. No card is charged here.")}
                   </small>
                 )}
-                {kind === "session" && admin && page === "Class schedule" && <WeekCalendar rows={rows as any} users={users as any} />}
+                {kind === "session" && page === "Class schedule" && <WeekCalendar rows={rows as any} users={users as any} open={(r) => show("details", r)} showTeacherFilter={admin} />}
                 {kind === "session" && loaded ? (
                   <Calendar sessions={list} show={(r) => show("details", r)}>
                     {table}

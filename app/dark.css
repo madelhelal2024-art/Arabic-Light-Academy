@@ -597,4 +597,7 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .wk-slot:nth-child(odd){background:#1e2127}
 :where(html[data-theme="dark"]) .wk-ev{background:color-mix(in srgb, var(--c) 14%, #1e2127);color:#d5d9de}
 :where(html[data-theme="dark"]) .wk-ev small{color:#b2b6bf}
+:where(html[data-theme="dark"]) .lc{background:#1e21271c;border:1px solid #33333338}
+:where(html[data-theme="dark"]) .login-dots i{background:#1e212755}
+:where(html[data-theme="dark"]) .login .primary::after{background:linear-gradient(110deg, transparent 30%, #1e212740 50%, transparent 70%)}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

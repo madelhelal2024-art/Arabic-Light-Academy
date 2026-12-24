@@ -401,7 +401,7 @@ export const payoutMethods = [
   "InstaPay",
   "Other",
 ];
-export type Reply = { id: string; author: string; body: string; at: string };
+export type Reply = { id: string; author: string; body: string; at: string; rich?: boolean };
 // The website's offer popup: a large window for offers and discounts.
 export type PromoPopup = {
   titleAr: string;
@@ -2832,7 +2832,10 @@ export function operate(s: State, u: User, p: any) {
       "You have reached today's limit of posts",
       429,
     );
-    const body = str(p.body, 3000);
+    // Formatted text (font, size, colour, alignment) from the editor.
+    const { html, text: plain } = rich(p.body, 20000);
+    check(plain.length <= 3000, "The post is too long", 400);
+    const body = plain ? html : "";
     const video = str(p.video, 300);
     if (video) check(!!embedUrl(video), "Use a YouTube or Vimeo link", 400);
     let file: string | undefined;
@@ -2841,8 +2844,13 @@ export function operate(s: State, u: User, p: any) {
       check(f.author === u.id && /^image\//.test(f.mode || ""), "Invalid picture", 400);
       file = f.id;
     }
-    check(body.trim().length > 0 || !!file || !!video, "Write something to post", 400);
-    add("feedpost", body.slice(0, 80) || "Post", "Published", { body, file, video: video || undefined, likes: [], replies: [] });
+    check(plain.length > 0 || !!file || !!video, "Write something to post", 400);
+    add("feedpost", plain.slice(0, 80) || "Post", "Published", { body, file, video: video || undefined, likes: [], replies: [], mode: body ? "rich" : undefined });
+    // A post by the administration or a teacher is a notice to everyone
+    // who reads the community; a learner's post shows as new in the feed.
+    if (admin || teacher)
+      for (const x of s.users)
+        if (x.enabled && x.id !== u.id && x.role !== "parent") notify(x.id, "New post in the community", (u.name + ": " + plain).slice(0, 140));
     return;
   }
   if (p.action === "feedLike") {
@@ -2856,8 +2864,14 @@ export function operate(s: State, u: User, p: any) {
     const r = feedPost();
     const replies = r.replies || [];
     check(replies.length < 300, "This post has too many comments", 409);
-    patch(r, { replies: [...replies, { id: crypto.randomUUID(), author: u.id, body: str(p.body, 1500, true), at: new Date().toISOString() }] });
-    if (r.author !== u.id) notify(r.author, "New comment on your post");
+    const { html, text: plain } = rich(p.body, 8000);
+    check(plain.length > 0, "Write a comment", 400);
+    check(plain.length <= 1500, "The comment is too long", 400);
+    patch(r, { replies: [...replies, { id: crypto.randomUUID(), author: u.id, body: html, rich: true, at: new Date().toISOString() }] });
+    // The post's author and everyone who commented before hear of it.
+    const told = new Set([r.author, ...replies.map((x) => x.author)]);
+    told.delete(u.id);
+    for (const id of told) notify(id, id === r.author ? "New comment on your post" : "New comment on a post you commented on", (u.name + ": " + plain).slice(0, 140));
     return;
   }
   if (p.action === "feedUncomment") {
