@@ -12,7 +12,7 @@ import type { Row } from "../lib/domain";
 type Status = {
   canStore: boolean;
   inUse: Record<string, "page" | "env" | "">;
-  payments: { xpay: boolean; xpayLive: boolean; paypal: boolean; paypalLive: boolean };
+  payments: { xpay: boolean; xpayLive: boolean; paypal: boolean; paypalLive: boolean; stripe?: boolean; stripeLive?: boolean };
 };
 
 export default function Integrations({ rows, update }: { rows: Row[]; update: (d: any) => void }) {
@@ -229,6 +229,19 @@ export default function Integrations({ rows, update }: { rows: Row[]; update: (d
           </div>
           <div className="stack pay-box">
             <div className="row between">
+              <b>Stripe</b>
+              <span className={"tag " + (status?.payments.stripe ? "ok" : "")}>
+                {status?.payments.stripe ? (status.payments.stripeLive ? tx("Connected · live") : tx("Connected · test")) : tx("Not set")}
+              </span>
+            </div>
+            {keyField("STRIPE_SECRET_KEY", "Stripe secret key (sk_… or rk_…)")}
+            {keyField("STRIPE_WEBHOOK_SECRET", "Stripe webhook signing secret (whsec_…)")}
+            <small dir="ltr">
+              {tx("Webhook address in Stripe:")} {typeof location !== "undefined" ? location.origin : ""}/api/store/stripe · checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed
+            </small>
+          </div>
+          <div className="stack pay-box">
+            <div className="row between">
               <b>PayPal</b>
               <span className={"tag " + (status?.payments.paypal ? "ok" : "")}>
                 {status?.payments.paypal ? (status.payments.paypalLive ? tx("Connected · live") : tx("Connected · sandbox")) : tx("Not set")}
@@ -249,7 +262,10 @@ export default function Integrations({ rows, update }: { rows: Row[]; update: (d
             </label>
           </div>
         </div>
-        <small>{tx("Save, then try a small payment in test mode before switching to live. Stripe is not built yet.")}</small>
+        <small>{tx("Save, then try a small payment in test mode before switching to live.")}</small>
+        <small>
+          {tx("Sign in with Google is turned on in Supabase: Authentication → Sign In / Providers → Google, with a client ID and secret from Google Cloud. Its redirect address there is the one Supabase shows.")}
+        </small>
         <div className="row">
           <button type="button" className="primary" disabled={busy} onClick={() => save()}>
             <Save /> {tx("Save integrations")}

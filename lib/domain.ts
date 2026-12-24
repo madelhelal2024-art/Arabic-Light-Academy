@@ -4008,7 +4008,7 @@ export function siteSettings(s: State): SiteSettings | undefined {
   return s.rows.find((r) => r.kind === "sitesettings" && r.status === "Published")?.settings;
 }
 
-export const SECRET_KEYS = ["RESEND_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "XPAY_SECRET_KEY", "XPAY_WEBHOOK_SECRET", "PAYPAL_CLIENT_SECRET"];
+export const SECRET_KEYS = ["RESEND_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "XPAY_SECRET_KEY", "XPAY_WEBHOOK_SECRET", "PAYPAL_CLIENT_SECRET", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"];
 
 // The Integrations record as the browser sees it: whether each key is set and
 // its last four characters, never the sealed key itself.

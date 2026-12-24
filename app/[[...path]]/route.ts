@@ -20,6 +20,7 @@ import { xpayReady } from "../../lib/xpay";
 import { seoHead, sizeImages, siteOrigin } from "../../lib/seo";
 import { fillDynamic, postList, postCard, postCategory } from "../../lib/dynamic";
 import { paypalReady } from "../../lib/paypal";
+import { stripeReady } from "../../lib/stripe";
 import { type State, type User, entitled, siteSettings, SOCIAL_NETWORKS } from "../../lib/domain";
 import { shelfPage, readerPage, seriesPage } from "../../lib/reader";
 import {
@@ -198,7 +199,7 @@ export async function GET(
   if (slug.startsWith("bookstore/")) {
     const rest = slug.slice("bookstore/".length);
     if (rest === "cart") {
-      store = cartPage(lang, member, { card: xpayReady(), paypal: paypalReady() });
+      store = cartPage(lang, member, { card: xpayReady(), paypal: paypalReady(), stripe: stripeReady() });
       storePage = {
         title: ar ? "سلة الكتب" : "Cart",
         description: "",

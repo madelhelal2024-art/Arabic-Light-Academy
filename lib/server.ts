@@ -454,7 +454,10 @@ function oauthClient(store: Map<string, string>) {
   return createClient(env.SUPABASE_URL!, env.SUPABASE_PUBLISHABLE_KEY!, {
     auth: {
       flowType: "pkce",
-      persistSession: false,
+      // Must be on: with it off, Supabase ignores the storage below and the
+      // code verifier is lost, so the exchange always failed. The storage is
+      // this request's own map, kept only in the signed cookie.
+      persistSession: true,
       autoRefreshToken: false,
       detectSessionInUrl: false,
       storageKey: "ala",

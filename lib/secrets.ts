@@ -6,7 +6,7 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { State } from "./domain.ts";
 
-export const SECRET_NAMES = ["RESEND_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "XPAY_SECRET_KEY", "XPAY_WEBHOOK_SECRET", "PAYPAL_CLIENT_SECRET"] as const;
+export const SECRET_NAMES = ["RESEND_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "XPAY_SECRET_KEY", "XPAY_WEBHOOK_SECRET", "PAYPAL_CLIENT_SECRET", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"] as const;
 export const PUBLIC_NAMES = ["EMAIL_FROM", "EMAIL_REPLY_TO", "AI_PROVIDER", "GA_ID", "PIXEL_ID", "ADSENSE_ID", "PAYPAL_CLIENT_ID", "PAYPAL_ENV"] as const;
 
 function masterKey(): Buffer | null {

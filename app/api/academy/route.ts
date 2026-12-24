@@ -229,6 +229,8 @@ export async function POST(req: NextRequest) {
           payments: {
             xpay: !!secret("XPAY_SECRET_KEY") && !!secret("XPAY_WEBHOOK_SECRET"),
             xpayLive: /^sk_live_/.test(secret("XPAY_SECRET_KEY") || ""),
+            stripe: /^(sk|rk)_(test|live)_/.test(secret("STRIPE_SECRET_KEY") || "") && /^whsec_/.test(secret("STRIPE_WEBHOOK_SECRET") || ""),
+            stripeLive: /^(sk|rk)_live_/.test(secret("STRIPE_SECRET_KEY") || ""),
             paypal: !!secret("PAYPAL_CLIENT_ID") && !!secret("PAYPAL_CLIENT_SECRET"),
             paypalLive: secret("PAYPAL_ENV") === "live",
           },
@@ -377,6 +379,8 @@ export async function POST(req: NextRequest) {
         if (!key) continue;
         check(key.length >= 10 && key.length <= 400 && !/\s/.test(key), "Check the key: paste it without spaces", 400);
         check(k !== "XPAY_SECRET_KEY" || /^sk_(test|live)_/.test(key), "The XPay secret key starts with sk_test_ or sk_live_", 400);
+        check(k !== "STRIPE_SECRET_KEY" || /^(sk|rk)_(test|live)_/.test(key), "The Stripe secret key starts with sk_test_ or sk_live_", 400);
+        check(k !== "STRIPE_WEBHOOK_SECRET" || /^whsec_/.test(key), "The Stripe webhook secret starts with whsec_", 400);
         check(canStoreSecrets(), "The server has no encryption key for saving keys", 503);
         sealed[k] = { blob: seal(key), hint: key.slice(-4) };
       }

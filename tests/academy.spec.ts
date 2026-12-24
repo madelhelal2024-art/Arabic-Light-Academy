@@ -1547,6 +1547,27 @@ test("Bookstore: a visitor buys with a coupon, gets an account and reads the boo
   await visitor.close();
 });
 
+test("Stripe: the webhook refuses unsigned calls; keys are checked and never shown", async ({ page }) => {
+  await sign(page, "admin");
+  const forged = await page.request.post("/api/store/stripe", {
+    data: { type: "checkout.session.completed", data: { object: { id: "cs_x", metadata: { order: "x" }, payment_status: "paid" } } },
+  });
+  expect(forged.status()).toBe(400);
+  await act(page, { action: "saveIntegrations", public: {}, secrets: { STRIPE_SECRET_KEY: "pk_test_wrong" } }, 400);
+  await act(page, { action: "saveIntegrations", public: {}, secrets: { STRIPE_WEBHOOK_SECRET: "nothing" } }, 400);
+  const key = "sk_test_" + "Q".repeat(30);
+  const saved = await act(page, { action: "saveIntegrations", public: {}, secrets: { STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: "whsec_" + "Z".repeat(20) } });
+  expect(JSON.stringify(saved)).not.toContain(key);
+  const status = await act(page, { action: "integrationStatus" });
+  expect(status.payments.stripe).toBe(true);
+  expect(status.payments.stripeLive).toBe(false);
+  // The cart offers Stripe once it is set up.
+  const cart = await (await page.request.get("/library/cart")).text();
+  expect(cart).toContain('value="stripe"');
+  // Clear the keys again.
+  await act(page, { action: "saveIntegrations", public: {}, secrets: { STRIPE_SECRET_KEY: null, STRIPE_WEBHOOK_SECRET: null } });
+});
+
 test("Bookstore: a series package sells its books together and opens all of them", async ({
   page,
   browser,
@@ -3570,8 +3591,8 @@ test("Study page: contents on the start side, worksheet in place, exam in the le
 
   const learner = await browser.newPage({ baseURL: base });
   await sign(learner, "student");
-  await learner.goto("/lms/student#Courses");
-  await learner.reload();
+  // Through the menu: a hash and a reload sometimes land on the dashboard.
+  await openFromMenu(learner, "My courses", "Courses");
   await learner
     .locator(".learn-card", { hasText: "Layout course" })
     .getByRole("button", { name: "Start the course" })

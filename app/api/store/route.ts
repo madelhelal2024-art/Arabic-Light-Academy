@@ -14,6 +14,7 @@ import { check, str, type User } from "../../../lib/domain";
 import { quote, placeOrder, fulfil } from "../../../lib/store";
 import { xpayReady, createCheckout } from "../../../lib/xpay";
 import { paypalReady, createPaypalOrder } from "../../../lib/paypal";
+import { stripeReady, createStripeCheckout } from "../../../lib/stripe";
 import { sendMail, welcomeMail, storeReceipt } from "../../../lib/mail";
 export const dynamic = "force-dynamic";
 
@@ -118,6 +119,20 @@ export async function POST(req: NextRequest) {
       order.session = pp.id;
       order.paidVia = "PayPal";
       url = pp.url;
+    } else if (p.method === "stripe" && stripeReady()) {
+      // Stripe: pay on Stripe's page; the signed webhook confirms.
+      const st = await createStripeCheckout({
+        order: order.id,
+        amount: q.total,
+        currency: q.currency,
+        name: "Arabic Light Academy · " + order.title,
+        successUrl: site + "/bookstore/order/" + order.id,
+        cancelUrl: site + "/bookstore/order/" + order.id + "?cancelled=1",
+        email: u.email,
+      });
+      order.session = st.id;
+      order.paidVia = "Stripe";
+      url = st.url;
     } else if (xpayReady()) {
       const session = await createCheckout({
         order: order.id,

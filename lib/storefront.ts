@@ -556,7 +556,7 @@ function related(
 export function cartPage(
   lang: Lang,
   member: boolean,
-  methods: { card: boolean; paypal: boolean } = { card: false, paypal: false },
+  methods: { card: boolean; paypal: boolean; stripe?: boolean } = { card: false, paypal: false },
 ) {
   const ar = lang === "ar";
   return (
@@ -591,7 +591,7 @@ export function cartPage(
         "</small></fieldset>") +
     // How to pay: the card page (XPay) and PayPal when each is set up; with
     // neither, the order is recorded and the academy confirms it by hand.
-    (methods.card || methods.paypal
+    (methods.card || methods.paypal || methods.stripe
       ? '<fieldset class="pay-methods"><legend>' +
         (ar ? "طريقة الدفع" : "Payment method") +
         "</legend>" +
@@ -602,9 +602,16 @@ export function cartPage(
             (ar ? "المحافظ الإلكترونية" : "mobile wallets") +
             "</small></span></label>"
           : "") +
+        (methods.stripe
+          ? '<label class="pay-method"><input type="radio" name="method" value="stripe"' +
+            (methods.card ? "" : " checked") +
+            '/><span><b>' +
+            (ar ? "بطاقة دولية (Stripe)" : "International card (Stripe)") +
+            "</b><small>Visa · Mastercard · Amex · Apple Pay · Google Pay</small></span></label>"
+          : "") +
         (methods.paypal
           ? '<label class="pay-method"><input type="radio" name="method" value="paypal"' +
-            (methods.card ? "" : " checked") +
+            (methods.card || methods.stripe ? "" : " checked") +
             '/><span><b>PayPal</b><small>' +
             (ar ? "ادفع بحساب PayPal أو ببطاقتك عبر PayPal" : "Pay with your PayPal account or a card through PayPal") +
             "</small></span></label>"
