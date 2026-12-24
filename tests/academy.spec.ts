@@ -4818,6 +4818,27 @@ test("Parent dashboard: a full report per child with PDF, the community, the cla
   await act(pa, { action: "feedRemove", id: post.id });
 });
 
+test("Teacher exam results: a card per level, opening each learner's marks", async ({ page, browser }) => {
+  await sign(page, "teacher");
+  // An exam in one of the teacher's courses.
+  const admin = await (await browser.newContext({ baseURL: base })).newPage();
+  await sign(admin, "admin");
+  const info = await (await admin.request.get("/api/academy")).json();
+  const teacherId = info.users.find((u: any) => u.role === "teacher").id;
+  const mine = (await act(admin, { action: "create", kind: "course", title: "Results card course", teacher: teacherId, program: "Arabic Language" })).rows.find((r: any) => r.kind === "course" && r.title === "Results card course");
+  await act(admin, { action: "create", kind: "quiz", course: mine.id, title: "Results card exam", body: "Answer", questions: [{ prompt: "Noun?", options: ["كتاب", "يكتب"], correct: 0 }] });
+  await page.reload();
+  await openFromMenu(page, "Students & Progress", "Reports");
+  const card = page.locator(".lc-card").first();
+  await expect(card).toBeVisible({ timeout: 20000 });
+  await expect(card.locator(".lc-figures")).toContainText("exams");
+  await card.click();
+  await expect(page.locator(".level-results")).toBeVisible();
+  await expect(page.locator(".level-results select")).toHaveCount(0);
+  await page.getByRole("button", { name: "All levels" }).click();
+  await expect(page.locator(".lc-card").first()).toBeVisible();
+});
+
 test("Visual editor, phase three: save a section and reuse it, search the drawer, icons and QR codes", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1600, height: 1000 });

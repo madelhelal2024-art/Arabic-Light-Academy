@@ -5961,3 +5961,16 @@ html[data-theme="dark"] form:fullscreen, html[data-theme="dark"] .exam-run:fulls
 .cr-links { gap: 8px; flex-wrap: wrap; }
 .parents-join { align-items: flex-start; gap: 12px; cursor: pointer; }
 .parents-join span { display: grid; gap: 2px; }
+/* A teacher's exam results by level */
+.lc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.lc-card { display: grid; gap: 12px; padding: 16px; border-radius: 18px; border: 1px solid #ece4dc; background: #fff; text-align: start; font: inherit; cursor: pointer; transition: transform .18s, box-shadow .18s, border-color .18s; }
+.lc-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px #a6532420; border-color: #d7b9a2; }
+.lc-top { display: flex; gap: 12px; align-items: center; }
+.lc-top i { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #fbf1e9; color: #a65324; flex: none; }
+.lc-top span { display: grid; } .lc-top small { color: #6b7280; }
+.lc-figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lc-figures span { display: grid; text-align: center; padding: 8px; border-radius: 12px; background: #fcf8f4; }
+.lc-figures b { font-size: 20px; } .lc-figures small { color: #6b7280; font-size: 12px; }
+.lc-wait { justify-self: start; padding: 3px 10px; border-radius: 999px; background: #fff7ed; color: #c2410c; font-size: 13px; font-weight: 700; }
+.lc-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+.mark-open { text-decoration: underline dotted; cursor: pointer; }

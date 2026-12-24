@@ -17,6 +17,7 @@ import {
   Clock,
   BarChart3,
   ArrowRight,
+  ClipboardList,
   Plus,
   CircleCheck,
   CircleX,
@@ -2444,12 +2445,17 @@ export function LevelResults({
   users,
   me,
   staff,
+  only,
+  openAttempt,
 }: {
   rows: Row[];
   attempts: Row[];
   users: { id: string; name: string; role: string }[];
   me: { id: string };
   staff: boolean;
+  // One level only (opened from its card), and opening an attempt.
+  only?: string;
+  openAttempt?: (r: Row) => void;
 }) {
   const all = useMemo(
     () => [...rows.filter((r) => r.kind !== "submission"), ...attempts],
@@ -2462,7 +2468,7 @@ export function LevelResults({
       rows.some((q) => q.kind === "quiz" && q.course === r.id && !q.archived),
   );
   const [course, setCourse] = useState("");
-  const chosen = courses.find((c) => c.id === course) || courses[0];
+  const chosen = courses.find((c) => c.id === (only || course)) || (only ? undefined : courses[0]);
   if (!chosen) return null;
   const learners = staff
     ? [
@@ -2483,7 +2489,7 @@ export function LevelResults({
     <section className="panel stack level-results">
       <div className="row between">
         <h2>{tx("Level results")}</h2>
-        {courses.length > 1 && (
+        {courses.length > 1 && !only && (
           <select
             value={chosen.id}
             onChange={(e) => setCourse(e.target.value)}
@@ -2526,6 +2532,20 @@ export function LevelResults({
                     <td key={x.quiz.id}>
                       {x.mark == null ? (
                         <small>{tx("Not taken")}</small>
+                      ) : openAttempt ? (
+                        <button
+                          type="button"
+                          className="plain mark-open"
+                          title={tx("Open the attempt")}
+                          onClick={() => {
+                            const a = all
+                              .filter((y) => y.kind === "submission" && y.ref === x.quiz.id && y.student === r.id && !y.archived)
+                              .sort((m, n) => n.created.localeCompare(m.created))[0];
+                            if (a) openAttempt(a);
+                          }}
+                        >
+                          <b>{x.mark} / 100</b>
+                        </button>
                       ) : (
                         <b>{x.mark} / 100</b>
                       )}
@@ -2546,6 +2566,80 @@ export function LevelResults({
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+// A teacher's exam results: a card per level (course) with its exams, the
+// learners who took them, the average and what waits for grading; a card
+// opens the level's results per learner and exam.
+export function LevelCards({
+  rows,
+  attempts,
+  users,
+  me,
+  openAttempt,
+}: {
+  rows: Row[];
+  attempts: Row[];
+  users: { id: string; name: string; role: string }[];
+  me: { id: string };
+  openAttempt: (r: Row) => void;
+}) {
+  const [open, setOpen] = useState("");
+  const all = useMemo(() => [...rows.filter((r) => r.kind !== "submission"), ...attempts], [rows, attempts]);
+  const courses = rows.filter((r) => r.kind === "course" && !r.archived && rows.some((q) => q.kind === "quiz" && q.course === r.id && !q.archived));
+  if (!courses.length) return <p className="empty panel">{tx("No exam results yet.")}</p>;
+  if (open)
+    return (
+      <div className="stack">
+        <button type="button" className="lc-back" onClick={() => setOpen("")}>
+          <ArrowRight /> {tx("All levels")}
+        </button>
+        <LevelResults rows={rows} attempts={attempts} users={users} me={me} staff only={open} openAttempt={openAttempt} />
+      </div>
+    );
+  return (
+    <section className="lc-grid">
+      {courses.map((c) => {
+        const quizzes = all.filter((q) => q.kind === "quiz" && q.course === c.id && !q.archived && q.status !== "Draft");
+        const ids = new Set(quizzes.map((q) => q.id));
+        const subs = all.filter((x) => x.kind === "submission" && ids.has(x.ref!) && !x.archived);
+        const learners = [...new Set(subs.map((x) => x.student!))];
+        const totals = learners.map((id) => levelResult(all, c.id, id).total).filter((x): x is number => x != null);
+        const average = totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : null;
+        const waiting = subs.filter((x) => x.status === "Submitted").length;
+        const last = subs.map((x) => x.created).sort().pop();
+        return (
+          <button key={c.id} type="button" className="lc-card" onClick={() => setOpen(c.id)}>
+            <span className="lc-top">
+              <i>
+                <ClipboardList />
+              </i>
+              <span>
+                <b dir="auto">{c.title}</b>
+                <small>{[tx(c.program || ""), c.level ? tx(c.level) : ""].filter(Boolean).join(" · ")}</small>
+              </span>
+            </span>
+            <span className="lc-figures">
+              <span>
+                <b>{quizzes.length}</b>
+                <small>{tx("exams")}</small>
+              </span>
+              <span>
+                <b>{learners.length}</b>
+                <small>{tx("learners took them")}</small>
+              </span>
+              <span>
+                <b>{average == null ? "—" : average + "%"}</b>
+                <small>{tx("Average")}</small>
+              </span>
+            </span>
+            {waiting > 0 && <span className="lc-wait">{waiting} {tx("waiting for grading")}</span>}
+            {last && <small className="muted">{tx("Last attempt")}: {new Date(last).toLocaleDateString()}</small>}
+          </button>
+        );
+      })}
     </section>
   );
 }

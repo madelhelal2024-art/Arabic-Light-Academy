@@ -116,6 +116,7 @@ const ProctoringManager = later(() => import("./QuizAdmin").then((m) => m.Procto
 const QuizView = later(() => import("./QuizAdmin").then((m) => m.QuizView));
 const QuizzesManager = later(() => import("./QuizAdmin").then((m) => m.QuizzesManager));
 const LevelResults = later(() => import("./QuizAdmin").then((m) => m.LevelResults));
+const LevelCards = later(() => import("./QuizAdmin").then((m) => m.LevelCards));
 const QuestionBank = later(() => import("./QuestionBank").then((m) => m.default));
 const MyCourses = later(() => import("./Learn").then((m) => m.MyCourses));
 const CoursePlayer = later(() => import("./Learn").then((m) => m.CoursePlayer));
@@ -173,7 +174,7 @@ const NOTICE_PAGES: [RegExp, string[], string][] = [
   [/^(New review|Reply to your review)/i, ["Reviews"], "Open the reviews"],
   [/^Payout request/i, ["Earnings", "Payments"], "Open the payout requests"],
   [/^(Absence|Absent|Attendance)/i, ["Attendance"], "Open the attendance"],
-  [/^(Quiz completed|Quiz needs grading)/i, ["Quiz attempts", "Quizzes"], "Open the exam attempts"],
+  [/^(Quiz completed|Quiz needs grading)/i, ["Quiz attempts", "Reports", "Quizzes"], "Open the exam attempts"],
   [/^(Quiz result|Exam|Result)/i, ["Quizzes", "Courses"], "Open the exam"],
 ];
 const nav: Record<Role, Section[]> = {
@@ -2244,13 +2245,18 @@ export default function Portal({
   );
   const reports = (
     <div className="stack">
-      <LevelResults
-        rows={rows}
-        attempts={quizAttempts.rows}
-        users={users}
-        me={me}
-        staff={staff}
-      />
+      {teacher ? (
+        // A teacher's results: a card per level, opening its learners' marks.
+        <LevelCards rows={rows} attempts={quizAttempts.rows} users={users} me={me} openAttempt={(a) => show("details", a)} />
+      ) : (
+        <LevelResults
+          rows={rows}
+          attempts={quizAttempts.rows}
+          users={users}
+          me={me}
+          staff={staff}
+        />
+      )}
       {staff && (
         <section className="panel stack">
           <h2>{tx("Teaching hours")}</h2>
