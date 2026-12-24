@@ -261,3 +261,10 @@
 .bd-explain, .bd-explain-open { flex: none; }
 .bd-explain { width: min(900px, calc(100% - 24px)); }
 .bd-explain p { color: var(--ink, #1f2937); }
+/* A picture or PDF page under the drawing */
+.bd-bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.bd-file { display: flex !important; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: 1px dashed var(--line); border-radius: 8px; cursor: pointer; color: var(--ink) !important; font-size: 13px; background: #fff; }
+.bd-file:hover { border-color: #a65324; }
+.bd-side form.bd-row input { flex: 1; min-width: 0; }
+.bd-side .bd-file input { display: none !important; }
+.bd-sheet:has(> .bd-bgimg) { background: #fff; }

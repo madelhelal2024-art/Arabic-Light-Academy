@@ -10,6 +10,28 @@ import type { InkTool, Stroke } from "./Ink";
 import { LETTERS, forms, madd, tanween, vowels, type Cell } from "../letters";
 import "../board.css";
 import { api } from "../../ui/api";
+import { pdfjs } from "../../ui/PdfView";
+
+const ownFile = (u?: string) => (u && /^\/api\/files\/[A-Za-z0-9_-]{1,80}$/.test(u) ? u : "");
+// A picture as a JPEG small enough to upload (at most 2000px wide).
+async function toJpeg(source: CanvasImageSource & { width: number; height: number }, max = 2000): Promise<Blob> {
+  const k = Math.min(1, max / Math.max(source.width, source.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(source.width * k);
+  c.height = Math.round(source.height * k);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(source, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("empty"))), "image/jpeg", 0.86));
+}
+async function uploadPicture(blob: Blob, name: string): Promise<string> {
+  const form = new FormData();
+  form.append("file", new File([blob], name, { type: "image/jpeg" }));
+  form.append("level", "Board");
+  const d = await api(form);
+  return "/api/files/" + d.fileId;
+}
 import { useRecite } from "./Recite";
 import Madani, { loadPageFont } from "./Madani";
 import type { MPage, MWord } from "../../lib/mushaf";
@@ -45,6 +67,9 @@ type Surface = {
   marks: Record<string, "hl" | "hide">;
   notes?: Note[];
   bg?: Background;
+  // A picture under the drawing (an uploaded image or a page of a PDF):
+  // only the academy's own files are drawn.
+  img?: string;
   // When it last changed (ms): the newer copy wins between device and server.
   t?: number;
 };
@@ -177,6 +202,16 @@ const words: Record<string, [string, string]> = {
   hideExplain: ["إخفاء", "Hide"],
   sources: ["المصادر", "Sources"],
   zoomLabel: ["نسبة التكبير", "Zoom"],
+  media: ["صور وملفات", "Pictures and files"],
+  uploadImage: ["رفع صورة", "Upload a picture"],
+  uploadPdf: ["رفع ملف PDF للكتابة عليه", "Upload a PDF to write on"],
+  removeImage: ["إزالة الصورة من الصفحة", "Remove the picture"],
+  googleSearch: ["بحث صور Google", "Search Google Images"],
+  searchHint: ["ابحث عن صورة…", "Search for a picture…"],
+  pasteHint: ["يفتح البحث في نافذة جديدة؛ انسخ الصورة ثم الصقها هنا (Ctrl+V) أو ارفعها.", "Search opens in a new tab; copy a picture and paste it here (Ctrl+V), or upload it."],
+  uploading: ["جارٍ الرفع…", "Uploading…"],
+  uploadFailed: ["تعذّر الرفع. أعد المحاولة.", "The upload failed. Try again."],
+  pdfFirst: ["أُضيفت أول ٤٠ صفحة من الملف.", "The file's first 40 pages were added."],
   english: ["الإنجليزية", "English"],
   french: ["الفرنسية", "French"],
   german: ["الألمانية", "German"],
@@ -596,19 +631,80 @@ export default function Board({
     return () => ro.disconnect();
   }, [mode]);
 
-  const change = (next: (s: Surface) => Surface) => {
+  const changeAt = (at: string, next: (s: Surface) => Surface) => {
     setSurfaces((all) => {
-      const before = all[key] || { strokes: [], marks: {} };
-      const h = (history.current[key] ||= { past: [], future: [] });
+      const before = all[at] || { strokes: [], marks: {} };
+      const h = (history.current[at] ||= { past: [], future: [] });
       h.past.push(before);
       if (h.past.length > 100) h.past.shift();
       h.future = [];
-      return { ...all, [key]: { ...next(before), t: Date.now() } };
+      return { ...all, [at]: { ...next(before), t: Date.now() } };
     });
-    dirty.current.add(key);
+    dirty.current.add(at);
     schedule();
     tick((n) => n + 1);
   };
+  const change = (next: (s: Surface) => Surface) => changeAt(key, next);
+  // Pictures and PDFs on the board: an image on this page, or each PDF page
+  // on a new page after the last one.
+  const [busy, setBusy] = useState("");
+  const [search, setSearch] = useState("");
+  const putImage = async (file: Blob, name = "board.jpg") => {
+    setBusy(t("uploading"));
+    setNotice("");
+    try {
+      const bmp = await createImageBitmap(file);
+      const url = await uploadPicture(await toJpeg(bmp), name.replace(/\.[^.]+$/, "") + ".jpg");
+      change((s) => ({ ...s, img: url }));
+    } catch (e: any) {
+      setNotice(e?.message || t("uploadFailed"));
+    } finally {
+      setBusy("");
+    }
+  };
+  const putPdf = async (file: File) => {
+    setNotice("");
+    try {
+      const lib = await pdfjs();
+      const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const count = Math.min(doc.numPages, 40);
+      const first = blankCount + 1;
+      for (let n = 1; n <= count; n++) {
+        setBusy(t("uploading") + " " + n + "/" + count);
+        const pg = await doc.getPage(n);
+        const vp0 = pg.getViewport({ scale: 1 });
+        const vp = pg.getViewport({ scale: Math.min(3, 1800 / Math.max(vp0.width, vp0.height)) });
+        const c = document.createElement("canvas");
+        c.width = Math.round(vp.width);
+        c.height = Math.round(vp.height);
+        await pg.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
+        const url = await uploadPicture(await toJpeg(c), file.name.replace(/\.pdf$/i, "") + "-" + n + ".jpg");
+        changeAt("b" + (first + n - 1), (s) => ({ ...s, img: url }));
+        setBlankCount(first + n - 1);
+      }
+      setMode("blank");
+      setBlank(first);
+      if (doc.numPages > count) setNotice(t("pdfFirst"));
+    } catch (e: any) {
+      setNotice(e?.message || t("uploadFailed"));
+    } finally {
+      setBusy("");
+    }
+  };
+  // Paste a picture (copied from a browser or a screenshot) onto the board.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (mode !== "blank" || (e.target as HTMLElement)?.closest?.("input, textarea, [contenteditable]")) return;
+      const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+      const f = item?.getAsFile();
+      if (!f) return;
+      e.preventDefault();
+      putImage(f, "pasted.jpg");
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, key]);
   const step = (dir: "undo" | "redo") => {
     const h = history.current[key];
     if (!h) return;
@@ -1480,6 +1576,53 @@ export default function Board({
                     </button>
                   ))}
                 </div>
+                <h2>{t("media")}</h2>
+                <form
+                  className="bd-row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (search.trim())
+                      window.open("https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(search.trim()), "_blank", "noopener,noreferrer");
+                  }}
+                >
+                  <input aria-label={t("googleSearch")} placeholder={t("searchHint")} value={search} onChange={(e) => setSearch(e.target.value)} />
+                  <button type="submit" title={t("googleSearch")}>Google</button>
+                </form>
+                <p className="bd-small">{t("pasteHint")}</p>
+                <label className="bd-file">
+                  🖼 {t("uploadImage")}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    hidden
+                    disabled={!!busy}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) putImage(f, f.name);
+                    }}
+                  />
+                </label>
+                <label className="bd-file">
+                  📄 {t("uploadPdf")}
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    hidden
+                    disabled={!!busy}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) putPdf(f);
+                    }}
+                  />
+                </label>
+                {busy && <p className="bd-small" role="status">{busy}</p>}
+                {ownFile(current.img) && (
+                  <button type="button" onClick={() => change((s) => ({ ...s, img: undefined }))}>
+                    {t("removeImage")}
+                  </button>
+                )}
                 <div className="bd-pages">
                   {Array.from({ length: blankCount }, (_, i) => (
                     <button key={i} type="button" className={blank === i + 1 ? "on" : ""} onClick={() => setBlank(i + 1)}>
@@ -1552,6 +1695,9 @@ export default function Board({
               className={"bd-sheet bg-" + (mode === "blank" ? bg : "plain") + " tool-" + tool}
               style={{ width: WIDTH, height, transform: `scale(${zoom})` }}
             >
+              {mode === "blank" && ownFile(current.img) && (
+                <img className="bd-bgimg" src={ownFile(current.img)} alt="" draggable={false} />
+              )}
               <div ref={sheet} className="bd-content">
                 {mode === "quran" &&
                   (failed ? (

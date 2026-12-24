@@ -9,7 +9,7 @@ import { tx } from "./i18n";
 type Pdf = { numPages: number; getPage: (n: number) => Promise<any>; destroy?: () => void };
 
 let lib: Promise<any> | null = null;
-function pdfjs() {
+export function pdfjs() {
   if (!lib) {
     const src = "/pdfjs/pdf.min.mjs";
     lib = import(/* webpackIgnore: true */ /* turbopackIgnore: true */ src).then((m) => {

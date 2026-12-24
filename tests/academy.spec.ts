@@ -4039,6 +4039,38 @@ test("Lesson board: tajweed mushaf, tafsir and translation, typed zoom, options 
   await page.evaluate(() => localStorage.setItem("ala-board-layout", "madani"));
 });
 
+test("Lesson board: a PDF becomes board pages to write on; pictures are the academy's files", async ({ page }) => {
+  test.setTimeout(90_000);
+  await sign(page, "teacher");
+  await page.goto("/board");
+  await page.locator(".bd-lang").click();
+  await page.getByRole("button", { name: "سبورة", exact: true }).click();
+  const before = await page.locator(".bd-pages button").count();
+  await page.locator(".bd-file").filter({ hasText: "PDF" }).locator("input").setInputFiles("public/samples/ala-practice.pdf");
+  await expect(page.locator(".bd-bgimg")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator(".bd-bgimg")).toHaveAttribute("src", /^\/api\/files\/[A-Za-z0-9_-]+$/);
+  // One new page per PDF page, after the last one.
+  await expect(page.locator(".bd-pages button")).toHaveCount(before + 1);
+  // The picture is a real JPEG the teacher can open.
+  const src = (await page.locator(".bd-bgimg").getAttribute("src"))!;
+  const r = await page.request.get(src);
+  expect(r.status()).toBe(200);
+  expect(r.headers()["content-type"]).toContain("image/jpeg");
+  // Google image search opens in a new tab (answered here, not by Google).
+  let asked = "";
+  await page.context().route("https://www.google.com/**", (route) => {
+    asked = route.request().url();
+    return route.fulfill({ body: "ok", contentType: "text/plain" });
+  });
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("textbox", { name: "بحث صور Google" }).fill("قطة");
+  await page.getByRole("button", { name: "Google" }).click();
+  await (await popup).waitForLoadState();
+  expect(asked).toContain("google.com/search?tbm=isch&q=%D9%82%D8%B7%D8%A9");
+  await page.getByRole("button", { name: "إزالة الصورة من الصفحة" }).click();
+  await expect(page.locator(".bd-bgimg")).toHaveCount(0);
+});
+
 test("Lesson board: the printed Madani mushaf, two facing pages with tappable words", async ({ page }) => {
   test.setTimeout(90_000);
   await sign(page, "teacher");
