@@ -494,4 +494,10 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .menu-items li{border:1px solid #3b3241;background:#1e2127}
 :where(html[data-theme="dark"]) .menu-items .num{background:#271c13;color:#d99670}
 :where(html[data-theme="dark"]) .footer-pick i.fp span{background:#1e212740}
+:where(html[data-theme="dark"]) .integrations h3 svg{color:#d99670}
+:where(html[data-theme="dark"]) .check-line small.ok{color:#64e2bf}
+:where(html[data-theme="dark"]) .check-line small.bad{color:#d58078}
+:where(html[data-theme="dark"]) .int-status li{border:1px solid #3b3241}
+:where(html[data-theme="dark"]) .int-status li svg{color:#d99670}
+:where(html[data-theme="dark"]) .integrations .notice.soft{background:#16211b;border-color:#2e503f;color:#ced8d4}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

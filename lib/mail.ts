@@ -1,7 +1,9 @@
 // Transactional email through Resend's HTTP API. Without RESEND_API_KEY and
 // EMAIL_FROM nothing is sent: the message is logged with its recipient and
 // subject only, never its links.
-const env = process.env;
+import { secret } from "./secrets.ts";
+// Keys from the Integrations page win over the environment.
+const env = new Proxy({} as Record<string, string | undefined>, { get: (_, k: string) => secret(k) });
 
 export type Mail = {
   to: string;

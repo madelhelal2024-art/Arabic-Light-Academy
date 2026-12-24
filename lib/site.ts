@@ -1159,3 +1159,26 @@ export function maintenancePage(st: SiteSettings, lang: Locale) {
     '<p><a href="/login">' + (ar ? "دخول المنصة" : "Platform sign-in") + "</a></p></main></body></html>"
   );
 }
+
+// Google Analytics, Meta Pixel and AdSense on the website's pages, from the
+// Integrations page. Each ID is checked again here before use.
+export function analyticsTags(ids: { ga?: string; pixel?: string; adsense?: string }, nonce: string) {
+  const n = nonce ? ' nonce="' + nonce + '"' : "";
+  const ga = ids.ga && /^G-[A-Z0-9]{4,14}$/.test(ids.ga) ? ids.ga : "";
+  const px = ids.pixel && /^\d{8,20}$/.test(ids.pixel) ? ids.pixel : "";
+  const ad = ids.adsense && /^ca-pub-\d{10,20}$/.test(ids.adsense) ? ids.adsense : "";
+  return (
+    (ga
+      ? '<script async src="https://www.googletagmanager.com/gtag/js?id=' + ga + '"' + n + "></script><script" + n +
+        ">window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','" + ga + "');</script>"
+      : "") +
+    (px
+      ? "<script" + n +
+        ">!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','" +
+        px + "');fbq('track','PageView');</script>"
+      : "") +
+    (ad
+      ? '<meta name="google-adsense-account" content="' + ad + '"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ad + '" crossorigin="anonymous"' + n + "></script>"
+      : "")
+  );
+}

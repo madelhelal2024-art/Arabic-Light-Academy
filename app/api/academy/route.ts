@@ -18,6 +18,7 @@ import {
 } from "../../../lib/server";
 import {
   sendMail,
+  mailConfigured,
   payslipMail,
   receiptMail,
   resetMail,
@@ -48,6 +49,7 @@ import {
   touchPresence,
   PAY_CURRENCY,
 } from "../../../lib/domain";
+import { SECRET_NAMES, PUBLIC_NAMES, canStoreSecrets, fromPage, seal, secret } from "../../../lib/secrets";
 import { NextRequest, after } from "next/server";
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -214,6 +216,54 @@ export async function POST(req: NextRequest) {
       await login(s, { email: u.email, password: p.password });
       return Response.json({ ok: true });
     }
+    // The Integrations page: what is set (never the keys themselves), and a
+    // check that a key works.
+    if (p.action === "integrationStatus") {
+      check(u.role === "admin", "Access denied", 403);
+      const env = (k: string) => !!process.env[k];
+      return Response.json(
+        {
+          canStore: canStoreSecrets(),
+          inUse: Object.fromEntries([...SECRET_NAMES, ...PUBLIC_NAMES].map((k) => [k, fromPage(k) ? "page" : env(k) ? "env" : ""])),
+          payments: {
+            xpay: env("XPAY_SECRET_KEY") && env("XPAY_WEBHOOK_SECRET"),
+            paypal: env("PAYPAL_CLIENT_ID") && env("PAYPAL_CLIENT_SECRET"),
+            paypalLive: process.env.PAYPAL_ENV === "live",
+          },
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    if (p.action === "testIntegration") {
+      check(u.role === "admin", "Access denied", 403);
+      const what = String(p.what || "");
+      const ok = (detail: string) => Response.json({ ok: true, detail });
+      const bad = (detail: string) => Response.json({ ok: false, detail });
+      if (what === "email") {
+        if (!mailConfigured()) return bad("Email is not set: add the Resend key and the sender address.");
+        const sent = await sendMail({
+          to: u.email,
+          subject: "Test email · Arabic Light Academy",
+          text: "This test email confirms that the academy can send emails.",
+          html: "<p>This test email confirms that the academy can send emails.</p>",
+        }).catch(() => false);
+        return sent ? ok("A test email was sent to " + u.email) : bad("The email service refused the message. Check the key and the sender's domain in Resend.");
+      }
+      const tests: Record<string, () => Promise<Response>> = {
+        claude: () => fetch("https://api.anthropic.com/v1/models?limit=1", { headers: { "x-api-key": secret("ANTHROPIC_API_KEY") || "", "anthropic-version": "2023-06-01" } }),
+        gemini: () => fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers: { "x-goog-api-key": secret("GEMINI_API_KEY") || "" } }),
+        openai: () => fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + (secret("OPENAI_API_KEY") || "") } }),
+      };
+      const names: Record<string, string> = { claude: "ANTHROPIC_API_KEY", gemini: "GEMINI_API_KEY", openai: "OPENAI_API_KEY" };
+      check(Object.hasOwn(tests, what), "Unknown check", 400);
+      if (!secret(names[what])) return bad("No key is set.");
+      try {
+        const r = await tests[what]();
+        return r.ok ? ok("The key works.") : bad(r.status === 401 || r.status === 403 ? "The key was refused." : "The service answered " + r.status + ".");
+      } catch {
+        return bad("The service could not be reached.");
+      }
+    }
     if (p.action === "adminStats")
       return Response.json(adminStats(s, u), {
         headers: { "Cache-Control": "private, no-store" },
@@ -300,6 +350,26 @@ export async function POST(req: NextRequest) {
         check(put.ok, "Storage did not take the file", 502);
       }
       imported = { id, size: bytes.length, name };
+    }
+    // New secret keys are sealed here, once, before anything is saved; the
+    // record never holds a key in the clear.
+    if (p.action === "saveIntegrations" && !fileMode) {
+      check(u.role === "admin", "Access denied", 403);
+      const sealed: Record<string, { blob: string; hint: string } | null> = {};
+      for (const [k, v] of Object.entries((p.secrets || {}) as Record<string, unknown>)) {
+        check((SECRET_NAMES as readonly string[]).includes(k), "Unknown key", 400);
+        if (v === null) {
+          sealed[k] = null;
+          continue;
+        }
+        const key = String(v ?? "").trim();
+        if (!key) continue;
+        check(key.length >= 10 && key.length <= 400 && !/\s/.test(key), "Check the key: paste it without spaces", 400);
+        check(canStoreSecrets(), "The server has no encryption key for saving keys", 503);
+        sealed[k] = { blob: seal(key), hint: key.slice(-4) };
+      }
+      p.sealed = sealed;
+      delete p.secrets;
     }
     const mails: (() => Promise<unknown>)[] = [];
     // An upload's form is read once, and its file stored once, so a save that

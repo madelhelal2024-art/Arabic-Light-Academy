@@ -1,3 +1,4 @@
+import { applyIntegrations } from "./secrets";
 import { gateway } from "../scripts/bridge.mjs";
 import { createClient } from "@supabase/supabase-js";
 
@@ -63,6 +64,12 @@ function demo(): State {
 // current is exact; asking for the revision is far smaller than the snapshot.
 let held: { version: number; state: State } | undefined;
 export async function load(): Promise<Snapshot> {
+  const snap = await loadState();
+  // Keys set on the Integrations page, for email and AI.
+  applyIntegrations(snap.state);
+  return snap;
+}
+async function loadState(): Promise<Snapshot> {
   if (hosted) {
     if (held) {
       const revision = await gateway("revision").catch(() => null);

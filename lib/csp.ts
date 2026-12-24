@@ -8,6 +8,11 @@
 // vercel.json keeps applying meanwhile).
 import { embedHosts } from "./embed";
 
+const adHosts = {
+  connect:
+    "https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.facebook.com https://connect.facebook.net https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.adtrafficquality.google https://*.doubleclick.net",
+  frame: "https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.googlesyndication.com https://www.google.com https://*.adtrafficquality.google",
+};
 export const cspEnforced = () => process.env.CSP_ENFORCE === "1";
 export const cspHeaderName = () =>
   cspEnforced() ? "content-security-policy" : "content-security-policy-report-only";
@@ -30,8 +35,10 @@ export function strictCsp(nonce: string) {
     // The lesson board's mushaf fonts (King Fahd Complex, from Quran.com's
     // host); fetched too when a board page is downloaded as a picture.
     "font-src 'self' data: https://verses.quran.com",
-    "connect-src 'self' https://verses.quran.com" + (supabase ? " " + supabase : ""),
-    "frame-src 'self' " + embedHosts.join(" "),
+    // Google Analytics, Meta Pixel and AdSense, when set on the Integrations
+    // page (their scripts load through 'strict-dynamic').
+    "connect-src 'self' https://verses.quran.com" + (supabase ? " " + supabase : "") + " " + adHosts.connect,
+    "frame-src 'self' " + embedHosts.join(" ") + " " + adHosts.frame,
     "worker-src 'self' blob:",
     "form-action 'self'",
     "frame-ancestors 'self'",

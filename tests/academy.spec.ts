@@ -35,6 +35,12 @@ const sign = async (page: Page, role: string) => {
   await expect(page).toHaveURL(new RegExp("/lms/" + role + "$"));
   await expect(page.locator("h1")).toHaveText("Dashboard");
 };
+// Opens a dashboard page from the sidebar, as a person does.
+const openFromMenu = async (page: Page, group: string, item: string) => {
+  const target = page.locator("aside nav").getByRole("button", { name: item, exact: true });
+  if (!(await target.isVisible())) await page.locator("aside nav").getByRole("button", { name: group, exact: true }).click();
+  await target.click();
+};
 test("Public V18 pages, plans, 6 placement fields, Arabic and mobile menu", async ({
   page,
 }) => {
@@ -4135,8 +4141,8 @@ test("Website identity: one set of colours and fonts for every page", async ({ p
   }
   expect(await (await page.request.get("/ar")).text()).toContain('font-family:"Tahoma"');
   // The dashboard page shows the saved identity.
-  await page.goto("/lms/admin#Design%20%26%20appearance");
-  await page.reload();
+  await page.goto("/lms/admin");
+  await openFromMenu(page, "Site Builder", "Design & appearance");
   await expect(page.getByLabel("Main colour (HEX)")).toHaveValue("#1f6f78");
   await expect(page.locator(".brand-preview iframe")).toBeVisible();
   // Back to the approved identity: nothing is added to the pages.
@@ -4190,8 +4196,7 @@ test("Visual editor (Puck): edit one text, the rest of the page is kept, then pu
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await sign(page, "admin");
-  await page.goto("/lms/admin#Website%20Studio");
-  await page.reload();
+  await openFromMenu(page, "Site Builder", "Website Studio");
   await page.getByRole("button", { name: "New page" }).click();
   await page.locator("[name=title]").fill("Visual QA");
   await page.locator("[name=slug]").fill("visual-qa");
@@ -4250,8 +4255,8 @@ test("Site settings: contact, social links, search codes, footer, mode and maint
   expect(html).toContain(".qa-extra{color:red}");
   expect(html).toContain("t='dark'");
   // The settings page shows what is saved.
-  await page.goto("/lms/admin#Site%20settings");
-  await page.reload();
+  await page.goto("/lms/admin");
+  await openFromMenu(page, "Site Builder", "Site settings");
   await expect(page.getByLabel("WhatsApp number")).toHaveValue("201000000001");
   // Maintenance: visitors get the notice, the administration the site.
   await act(page, { action: "saveSiteSettings", settings: { ...settings, maintenance: true, maintenanceText: "Back at noon." } });
@@ -4270,8 +4275,7 @@ test("Site settings: contact, social links, search codes, footer, mode and maint
 test("Menus & navigation: rename, add and publish the main menu", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await sign(page, "admin");
-  await page.goto("/lms/admin#Menus%20%26%20navigation");
-  await page.reload();
+  await openFromMenu(page, "Site Builder", "Menus & navigation");
   const editor = page.locator(".menu-editor");
   const items = editor.locator(".menu-items li");
   await expect(items.first()).toBeVisible();
@@ -4291,4 +4295,37 @@ test("Menus & navigation: rename, add and publish the main menu", async ({ page 
   expect(html).toContain("Our programs");
   expect(html).toContain(">Questions</a>");
   expect(await (await page.request.get("/ar")).text()).toContain(">الأسئلة</a>");
+});
+
+test("Integrations: keys sealed and never shown, analytics on the website, payments status", async ({ page }) => {
+  await sign(page, "admin");
+  const key = "re_test_Q7x2LmN8pR4sT6vW";
+  await act(page, { action: "saveIntegrations", public: { GA_ID: "UA-1" }, secrets: {} }, 400);
+  await act(page, { action: "saveIntegrations", public: { GA_ID: "G-TEST12345", PIXEL_ID: "123456789012345" }, secrets: { OPENAI_API_KEY: key } });
+  const raw = await (await page.request.get("/api/academy")).text();
+  expect(raw).not.toContain(key);
+  expect(raw).not.toContain('"blob"');
+  const rec = JSON.parse(raw).rows.find((r: any) => r.kind === "integrations");
+  expect(rec.integrations.secrets.OPENAI_API_KEY).toMatchObject({ hint: "sT6vW".slice(-4), set: true });
+  // The page sees where each key comes from.
+  const status = await (
+    await page.request.post("/api/academy", { headers: { Origin: base, "X-Academy": "1", "Content-Type": "application/json" }, data: { action: "integrationStatus" } })
+  ).json();
+  expect(status.canStore).toBe(true);
+  expect(status.inUse.OPENAI_API_KEY).toBe("page");
+  expect(status.inUse.GA_ID).toBe("page");
+  expect(JSON.stringify(status)).not.toContain(key);
+  // Analytics on the website, with the page's nonce.
+  const html = await (await page.request.get("/")).text();
+  expect(html).toContain("googletagmanager.com/gtag/js?id=G-TEST12345");
+  expect(html).toContain("fbq('init','123456789012345')");
+  // The dashboard page shows only the last four characters.
+  await page.goto("/lms/admin");
+  await openFromMenu(page, "Platform Settings", "Integrations");
+  await expect(page.locator(".integrations input[type=password]").nth(3)).toHaveAttribute("placeholder", /6vW|T6vW/);
+  // Removed: back to nothing, and no analytics.
+  await act(page, { action: "saveIntegrations", public: {}, secrets: { OPENAI_API_KEY: null } });
+  const after = JSON.parse(await (await page.request.get("/api/academy")).text()).rows.find((r: any) => r.kind === "integrations");
+  expect(after.integrations.secrets.OPENAI_API_KEY).toBeUndefined();
+  expect(await (await page.request.get("/")).text()).not.toContain("googletagmanager");
 });

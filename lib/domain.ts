@@ -37,6 +37,12 @@ export type Row = {
   // The website's settings: contact, social links, search, header and
   // footer, maintenance and extra style.
   settings?: SiteSettings;
+  // The Integrations page: public IDs, and secret keys sealed by the server
+  // (never sent to the browser; see lib/secrets.ts).
+  integrations?: {
+    public: Record<string, string>;
+    secrets: Record<string, { blob?: string; hint: string; set: boolean; at?: string }>;
+  };
   // A catalogue entry's number of lessons.
   lessonCount?: number;
   // A quiz built from a question bank keeps the bank it came from.
@@ -1088,7 +1094,8 @@ export function view(s: State, u: User) {
             Date.parse(r.start) > Date.now()
           ? { ...r, questions: undefined }
           : r,
-    );
+    )
+    .map(withoutSealed);
   // People who wrote in a course's discussions or reviews are named there.
   const named = new Set(peers);
   for (const r of rows)
@@ -2711,6 +2718,40 @@ export function operate(s: State, u: User, p: any) {
     placeAt(learner.id, ref, Math.trunc(Number(p.page)));
     return;
   }
+  if (p.action === "saveIntegrations") {
+    // The route seals new secret keys before this runs; plain keys are refused.
+    check(admin);
+    const row = s.rows.find((r) => r.kind === "integrations");
+    const old = row?.integrations || { public: {}, secrets: {} };
+    const pub = p.public || {};
+    const id = (k: string, re: RegExp, label: string) => {
+      const v = str(pub[k], 200).trim();
+      check(!v || re.test(v), label, 400);
+      return v;
+    };
+    const next = {
+      public: {
+        EMAIL_FROM: id("EMAIL_FROM", /^([^<>"]{1,80}\s)?<?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>?$/, "Check the sender address"),
+        EMAIL_REPLY_TO: id("EMAIL_REPLY_TO", /^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Check the reply address"),
+        AI_PROVIDER: id("AI_PROVIDER", /^(claude|gemini|openai)$/, "Choose the AI provider"),
+        GA_ID: id("GA_ID", /^G-[A-Z0-9]{4,14}$/, "Check the Google Analytics ID (G-…)"),
+        PIXEL_ID: id("PIXEL_ID", /^\d{8,20}$/, "Check the Meta Pixel ID (digits)"),
+        ADSENSE_ID: id("ADSENSE_ID", /^ca-pub-\d{10,20}$/, "Check the AdSense ID (ca-pub-…)"),
+      },
+      secrets: { ...old.secrets },
+    };
+    for (const [k, v] of Object.entries((p.sealed || {}) as Record<string, any>)) {
+      check(SECRET_KEYS.includes(k), "Unknown key", 400);
+      if (v === null) delete next.secrets[k];
+      else {
+        check(typeof v?.blob === "string" && v.blob.startsWith("v1.") && v.blob.length < 2000, "Keys must be sealed by the server", 400);
+        next.secrets[k] = { blob: v.blob, hint: str(v.hint, 4), set: true, at: new Date().toISOString() };
+      }
+    }
+    if (row) patch(row, { integrations: next });
+    else add("integrations", "Integrations", "Active", { integrations: next });
+    return;
+  }
   if (p.action === "saveSiteSettings") {
     check(admin);
     const v = p.settings || {};
@@ -3808,4 +3849,21 @@ export type SiteSettings = {
 };
 export function siteSettings(s: State): SiteSettings | undefined {
   return s.rows.find((r) => r.kind === "sitesettings" && r.status === "Published")?.settings;
+}
+
+export const SECRET_KEYS = ["RESEND_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"];
+
+// The Integrations record as the browser sees it: whether each key is set and
+// its last four characters, never the sealed key itself.
+export function withoutSealed(r: Row): Row {
+  if (r.kind !== "integrations" || !r.integrations) return r;
+  return {
+    ...r,
+    integrations: {
+      public: r.integrations.public,
+      secrets: Object.fromEntries(
+        Object.entries(r.integrations.secrets || {}).map(([k, v]) => [k, { hint: v.hint, set: !!v.set, at: v.at }]),
+      ),
+    },
+  };
 }

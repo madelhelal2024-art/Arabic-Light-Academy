@@ -6,6 +6,7 @@
 // GEMINI_MODEL and OPENAI_MODEL choose those providers' models.
 import Anthropic from "@anthropic-ai/sdk";
 import { Failure } from "./domain.ts";
+import { secret } from "./secrets.ts";
 
 export type Provider = "claude" | "gemini" | "openai";
 const claudeModel = "claude-opus-5-5";
@@ -17,9 +18,9 @@ const keys: Record<Provider, string> = {
 
 export function providers(): Provider[] {
   const ready = (Object.keys(keys) as Provider[]).filter(
-    (p) => process.env[keys[p]],
+    (p) => secret(keys[p]),
   );
-  const first = process.env.AI_PROVIDER as Provider;
+  const first = secret("AI_PROVIDER") as Provider;
   return ready.includes(first)
     ? [first, ...ready.filter((p) => p !== first)]
     : ready;
@@ -94,7 +95,7 @@ const tooLong = (a: Ask) =>
   new Failure(a.tooLong || "The answer was too long. Ask for less.", 422);
 
 async function claude(a: Ask) {
-  const client = new Anthropic();
+  const client = new Anthropic({ apiKey: secret("ANTHROPIC_API_KEY") });
   const content: any[] = [];
   if (a.pdf)
     content.push({
@@ -171,7 +172,7 @@ async function gemini(a: Ask) {
   parts.push({ text: a.text });
   const r = await post(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    { "x-goog-api-key": process.env.GEMINI_API_KEY! },
+    { "x-goog-api-key": secret("GEMINI_API_KEY")! },
     {
       system_instruction: { parts: [{ text: a.system }] },
       contents: [{ role: "user", parts }],
@@ -202,7 +203,7 @@ async function openai(a: Ask) {
   content.push({ type: "input_text", text: a.text });
   const r = await post(
     "https://api.openai.com/v1/responses",
-    { authorization: "Bearer " + process.env.OPENAI_API_KEY },
+    { authorization: "Bearer " + secret("OPENAI_API_KEY") },
     {
       model,
       instructions: a.system,

@@ -85,6 +85,7 @@ const Loading = () => (
   </div>
 );
 const later = <T,>(load: () => Promise<T>) => dynamic(load as any, { loading: Loading, ssr: false }) as T;
+const Integrations = later(() => import("./Integrations").then((m) => m.default));
 const MenuEditor = later(() => import("./MenuEditor").then((m) => m.default));
 const SiteSettings = later(() => import("./SiteSettings").then((m) => m.default));
 const BrandStudio = later(() => import("./BrandStudio").then((m) => m.default));
@@ -217,7 +218,7 @@ const nav: Record<Role, Section[]> = {
       ],
     ],
     ["Reports & Analytics", BarChart3, ["Reports", "Audit log"]],
-    ["Platform Settings", Settings, ["Roles & Permissions", "Settings"]],
+    ["Platform Settings", Settings, ["Roles & Permissions", "Integrations", "Settings"]],
   ],
   teacher: [
     [
@@ -2900,6 +2901,8 @@ export default function Portal({
               />
             ) : page === "Dashboard" ? (
               dashboard
+            ) : page === "Integrations" && admin ? (
+              <Integrations rows={rows} update={update} />
             ) : page === "Menus & navigation" && admin ? (
               <MenuEditor rows={rows} update={update} />
             ) : page === "Site settings" && admin ? (
