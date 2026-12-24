@@ -152,6 +152,27 @@ type Data = {
   blocked: string[];
 };
 type Section = [string, any, string[]];
+// Where a notice leads: the page it is about, from its kind of title (so
+// notices sent before this existed lead there too). The first page of the
+// list that the reader's menu has is used.
+const NOTICE_PAGES: [RegExp, string[], string][] = [
+  [/· (Absent|Late|Present|Excused)$/i, ["Attendance"], "Open the attendance"],
+  [/^(Class link|New classes?|Rescheduled|New time|Enrolled|Scheduled|Cancelled)\b/i, ["Class schedule"], "Open the class schedule"],
+  [/^Pay statement/i, ["Earnings"], "Open your earnings"],
+  [/^(Course assigned|You were added to a course|New learner)\b/i, ["Courses", "My courses", "Live courses", "Enrollments"], "Open the course"],
+  [/^Class recording/i, ["Recordings"], "Open the recordings"],
+  [/^Certificate/i, ["Certificates"], "Open your certificates"],
+  [/community|on your post|on a post/i, ["Community feed"], "Open the community"],
+  [/^Payment confirmed/i, ["Payments"], "Open your payments"],
+  [/^Feedback/i, ["Evaluations"], "Open the evaluation"],
+  [/^Submission/i, ["Submissions"], "Open the submissions"],
+  [/^(New discussion|New reply)/i, ["Discussions"], "Open the discussion"],
+  [/^(New review|Reply to your review)/i, ["Reviews"], "Open the reviews"],
+  [/^Payout request/i, ["Earnings", "Payments"], "Open the payout requests"],
+  [/^(Absence|Absent|Attendance)/i, ["Attendance"], "Open the attendance"],
+  [/^(Quiz completed|Quiz needs grading)/i, ["Quiz attempts", "Quizzes"], "Open the exam attempts"],
+  [/^(Quiz result|Exam|Result)/i, ["Quizzes", "Courses"], "Open the exam"],
+];
 const nav: Record<Role, Section[]> = {
   admin: [
     [
@@ -1332,6 +1353,17 @@ export default function Portal({
       document.removeEventListener("keydown", key);
     };
   }, [headerMenu]);
+  // A notice opened from the bell or the list: its card, with where it leads.
+  const [openNotice, setOpenNotice] = useState<Row | null>(null);
+  const myPages = new Set(nav[me.role].flatMap((x) => x[2]));
+  const noticeGoes = (n: Row) => {
+    for (const [re, pages, label] of NOTICE_PAGES)
+      if (re.test(n.title)) {
+        const page = pages.find((x) => myPages.has(x));
+        if (page) return { page, label };
+      }
+    return null;
+  };
   const alerts = by("notice").filter(
     (x) => x.ref === me.id && x.status === "Unread",
   );
@@ -2420,7 +2452,13 @@ export default function Portal({
                   </td>
                   <td>{loaded ? dt(r.start || r.updated) : ""}</td>
                   <td>
-                    <button onClick={() => show("details", r)}>
+                    <button
+                      onClick={() => {
+                        if (r.kind !== "notice") return show("details", r);
+                        if (r.status === "Unread") send({ action: "read", id: r.id });
+                        setOpenNotice(r);
+                      }}
+                    >
                       {tx("View")}
                     </button>
                     {admin && r.kind === "course" && (
@@ -2737,10 +2775,11 @@ export default function Portal({
                               "alert-item" +
                               (n.status === "Unread" ? " unread" : "")
                             }
-                            onClick={() =>
-                              n.status === "Unread" &&
-                              send({ action: "read", id: n.id })
-                            }
+                            onClick={() => {
+                              if (n.status === "Unread") send({ action: "read", id: n.id });
+                              openMenu("");
+                              setOpenNotice(n);
+                            }}
                           >
                             <span dir="auto">{n.title}</span>
                             {n.body && <small dir="auto">{n.body}</small>}
@@ -3456,6 +3495,43 @@ export default function Portal({
             )}
           </main>
         </div>
+        {openNotice && (
+          <div className="shade" onClick={() => setOpenNotice(null)}>
+            <section className="dialog notice-card" role="dialog" aria-modal="true" aria-labelledby="notice-card-title" onClick={(e) => e.stopPropagation()}>
+              <header className="row between">
+                <span className="notice-card-ic">
+                  <Bell />
+                </span>
+                <button type="button" className="icon" aria-label={tx("Close")} onClick={() => setOpenNotice(null)}>
+                  <X />
+                </button>
+              </header>
+              <h2 id="notice-card-title" dir="auto">{tx(openNotice.title.split(" · ")[0])}{openNotice.title.includes(" · ") ? " · " + openNotice.title.split(" · ").slice(1).join(" · ") : ""}</h2>
+              {openNotice.body && <p dir="auto">{openNotice.body}</p>}
+              <small className="muted">{dt(openNotice.created)}</small>
+              <div className="row">
+                {noticeGoes(openNotice) ? (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => {
+                      const g = noticeGoes(openNotice)!;
+                      setOpenNotice(null);
+                      go(g.page);
+                    }}
+                  >
+                    {tx(noticeGoes(openNotice)!.label)} <ArrowUpRight />
+                  </button>
+                ) : (
+                  <small className="muted">{tx("This notice is for your information; nothing to do.")}</small>
+                )}
+                <button type="button" onClick={() => setOpenNotice(null)}>
+                  {tx("Close")}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
         {modal && (
           <div className="shade" onClick={() => leaveOk() && dialog("")}>
             <section

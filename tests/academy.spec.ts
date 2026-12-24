@@ -4756,6 +4756,24 @@ test("Announcements to the academy and to a course, and the community feed", asy
   await act(st, { action: "feedRemove", id: row.id });
 });
 
+test("Notifications: a notice opens as a card that says what it is about and leads there", async ({ page, browser }) => {
+  await sign(page, "student");
+  await act(page, { action: "feedPost", body: "<p>Notice test post</p>", program: "Arabic Language" });
+  const t = await (await browser.newContext({ baseURL: base })).newPage();
+  await sign(t, "teacher");
+  const post = (await (await t.request.get("/api/academy")).json()).rows.find((r: any) => r.kind === "feedpost" && r.title === "Notice test post");
+  await act(t, { action: "feedComment", id: post.id, body: "<p>Great!</p>" });
+  await page.reload();
+  await page.locator("button[aria-haspopup]").filter({ has: page.locator("svg.lucide-bell") }).click();
+  await page.locator(".alert-item").filter({ hasText: "New comment on your post" }).first().click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("Great!");
+  await card.getByRole("button", { name: /Open the community/ }).click();
+  await expect(page).toHaveURL(/#Community%20feed$/);
+  await expect(page.locator(".feed")).toBeVisible();
+  await act(page, { action: "feedRemove", id: post.id });
+});
+
 test("Visual editor, phase three: save a section and reuse it, search the drawer, icons and QR codes", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1600, height: 1000 });

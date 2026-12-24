@@ -5907,3 +5907,10 @@ html[data-theme="dark"] form:fullscreen, html[data-theme="dark"] .exam-run:fulls
 .feed-level input { width: 180px !important; }
 .feed-post-level { margin: 8px 0; max-width: 280px; }
 .feed-tag { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; background: #fbf1e9; color: #a65324; font-size: 12px; font-weight: 700; }
+/* A notice opened from the bell */
+.notice-card { max-width: 460px; display: grid; gap: 12px; }
+.notice-card h2 { margin: 0; font-size: 20px; }
+.notice-card p { margin: 0; line-height: 1.8; color: #374151; }
+.notice-card-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: #fbf1e9; color: #a65324; }
+.alert-item { cursor: pointer; transition: background .15s; }
+.alert-item:hover { background: #fbf6f1; }
