@@ -98,7 +98,7 @@ export const builtins: Record<string, { cls: string; layers: string[] }> = {
     layers: model.pages.blog.layers.filter((k: string) => k !== "blog-1"),
   },
 };
-const templates: Record<string, Template> = model.templates;
+export const templates: Record<string, Template> = model.templates;
 export const extras: Record<string, string> = {
   text: "Text",
   article: "Article section",
@@ -122,7 +122,7 @@ export const extras: Record<string, string> = {
   "about-3": "Academy values",
   "methodology-2": "Learning cycle",
 };
-const dict: Record<string, string> = dictionary;
+export const dict: Record<string, string> = dictionary;
 // The main menu, in the original academy site's order.
 const initialMenu = [
   ["Home", "الرئيسية", "/"],
@@ -667,18 +667,15 @@ export function adsenseClient() {
   const id = process.env.ADSENSE_CLIENT || "";
   return /^ca-pub-\d{10,20}$/.test(id) ? id : "";
 }
-export function render(
-  page: Page,
-  layout: Page,
-  lang: Locale,
-  member: boolean,
-  editing = false,
-  more = "",
-  dates?: { published: string; updated: string },
+// One section's HTML, as the site shows it: used by the page renderer and by
+// the visual editor, so both always look the same.
+export function blockHtml(
+  b: Block,
+  i: number,
+  o: { lang: Locale; layout: Page; slug: string; member: boolean; editing: boolean; selectable: boolean },
 ) {
-  const rtl = lang === "ar",
-    slug = page.slug;
-  const html = (b: Block, i: number, selectable = false) => {
+  const { lang, layout, slug, member, editing, selectable } = o;
+  const rtl = lang === "ar";
     let style = b.style || {},
       hide = style.hide || [];
     if (
@@ -862,7 +859,21 @@ export function render(
       "</style>" +
       content.replace(/^<([a-z]+)/, "<$1" + attrs)
     );
-  };
+  }
+
+export function render(
+  page: Page,
+  layout: Page,
+  lang: Locale,
+  member: boolean,
+  editing = false,
+  more = "",
+  dates?: { published: string; updated: string },
+) {
+  const rtl = lang === "ar",
+    slug = page.slug;
+  const html = (b: Block, i: number, selectable = false) =>
+    blockHtml(b, i, { lang, layout, slug, member, editing, selectable });
   const prefix = layout.blocks
     .map((b, i) =>
       b.type === "footer" ? "" : html(b, i, page.slug === "layout"),

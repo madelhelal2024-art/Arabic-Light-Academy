@@ -24,6 +24,9 @@ import {
 } from "lucide-react";
 import ArticleWriter from "./ArticleWriter";
 import PostEditor from "./PostEditor";
+import dynamic from "next/dynamic";
+// The visual editor loads only when a page is opened in it.
+const PuckStudio = dynamic(() => import("./PuckStudio"), { ssr: false, loading: () => <p className="empty">…</p> });
 import {
   builtins,
   initialPage,
@@ -59,7 +62,8 @@ export default function Builder({ rows, update, posts }: Props) {
     [filter, filterBy] = useState("All"),
     [create, creating] = useState(false),
     [writer, writing] = useState(false),
-    [designer, setDesigner] = useState(false);
+    [designer, setDesigner] = useState(false),
+    [visual, setVisual] = useState(true);
   const iframe = useRef<HTMLIFrameElement>(null),
     canvas = useRef<HTMLDivElement>(null);
   const docs = rows.filter((x) => x.page),
@@ -396,12 +400,30 @@ export default function Builder({ rows, update, posts }: Props) {
   const title = lang === "ar" ? "arTitle" : "title",
     desc = lang === "ar" ? "arDescription" : "description";
   const history = docs.filter((x) => x.slug === p.slug);
+  if (!p.post && visual)
+    return (
+      <PuckStudio
+        key={p.slug}
+        page={p}
+        layout={layout}
+        brand={rows.find((r) => r.kind === "sitebrand" && r.status === "Published")?.brand}
+        busy={busy}
+        message={err}
+        save={(action, next) => save(action, next)}
+        back={back}
+        classic={() => setVisual(false)}
+        changed={() => dirty(true)}
+      />
+    );
   return (
     <div className="studio">
       <div className="editorTop row">
         <button onClick={back}>
           <ArrowLeft /> {tx("Pages")}
         </button>
+        {!p.post && (
+          <button onClick={() => setVisual(true)}>{tx("Visual editor")}</button>
+        )}
         <b>{p.title}</b>
         <div className="row tight">
           {(["en", "ar"] as Locale[]).map((l) => (

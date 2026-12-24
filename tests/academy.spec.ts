@@ -80,6 +80,8 @@ test("Admin sign in, builder, draft isolation, publication and history", async (
     .getByRole("button", { name: "Arabic Light Academy", exact: true })
     .first()
     .click();
+  // Pages open in the visual editor; this test checks the classic one.
+  await page.getByRole("button", { name: "Classic editor" }).click();
   await expect(page.locator(".studio")).toBeVisible();
   await expect(page.frameLocator("iframe").locator("h1")).toBeVisible();
   await page.screenshot({ path: "test-results/editor.png" });
@@ -454,6 +456,7 @@ test("Header menu, file protection, drag and drop and undoable archiving", async
   await sign(page, "admin");
   await page.goto("/lms/admin#Website%20Studio");
   await page.getByText("Header & footer", { exact: true }).click();
+  await page.getByRole("button", { name: "Classic editor" }).click();
   await page.getByText("Menu", { exact: true }).click();
   await page.getByText("Add link", { exact: true }).click();
   const fields = page.locator(".inspector.left .box").last().locator("input");
@@ -4181,4 +4184,48 @@ test("Library admin: a series opens with its lessons beside the reader", async (
   await expect(dialog.locator(".series-view iframe")).toBeVisible();
   await dialog.locator(".series-shelf button").nth(1).click();
   await expect(dialog.locator(".series-shelf button").nth(1)).toHaveAttribute("aria-current", "true");
+});
+
+test("Visual editor (Puck): edit one text, the rest of the page is kept, then publish", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await sign(page, "admin");
+  await page.goto("/lms/admin#Website%20Studio");
+  await page.reload();
+  await page.getByRole("button", { name: "New page" }).click();
+  await page.locator("[name=title]").fill("Visual QA");
+  await page.locator("[name=slug]").fill("visual-qa");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  const studio = page.locator(".pk-studio");
+  await expect(studio).toBeVisible({ timeout: 20000 });
+  const frame = page.frameLocator(".pk-studio iframe");
+  await expect(frame.locator(".pk-section").first()).toBeVisible({ timeout: 20000 });
+  const before = await page.evaluate(async () => {
+    const d = await (await fetch("/api/academy")).json();
+    return d.rows.find((r: any) => r.slug === "visual-qa" && ["publication", "draft"].includes(r.kind))?.page || null;
+  });
+  await frame.locator(".pk-section").first().click();
+  const field = studio.locator("input, textarea").filter({ hasNot: page.locator("[type=file]") }).first();
+  await studio.getByRole("button", { name: "English" }).click();
+  await frame.locator(".pk-section").first().click();
+  const first = studio.locator('input[name="en_0"]:visible').first();
+  await expect(first).toBeVisible();
+  await first.fill("About the academy (edited)");
+  await studio.getByRole("button", { name: "Save draft" }).click();
+  await expect(studio.locator(".pk-msg")).toContainText(/Draft saved/);
+  const after = await page.evaluate(async () => {
+    const d = await (await fetch("/api/academy")).json();
+    return d.rows.find((r: any) => r.slug === "visual-qa" && r.kind === "draft").page;
+  });
+  expect(after.blocks[0].en[0]).toBe("About the academy (edited)");
+  if (before) {
+    // Everything else is exactly as it was.
+    const strip = (p: any) => JSON.stringify(p.blocks.map((b: any, i: number) => (i === 0 ? { ...b, en: b.en.slice(1) } : b)));
+    expect(strip(after)).toBe(strip(before));
+    expect(after.blocks.length).toBe(before.blocks.length);
+  }
+  await studio.getByRole("button", { name: "Publish" }).click();
+  await expect(studio.locator(".pk-msg")).toContainText(/Published/);
+  expect(await (await page.request.get("/visual-qa")).text()).toContain("About the academy (edited)");
+  void field;
 });
