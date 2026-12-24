@@ -7,7 +7,7 @@ function tell(){try{parent.postMessage({type:'ala-lesson',sections:labels,curren
 function go(i){i=Math.max(0,Math.min(secs.length-1,i));cur=i;secs.forEach((s,k)=>s.classList.toggle('on',k===i));tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);if(k===i){t.classList.add('seen');t.scrollIntoView({block:'nearest',inline:'center'});}});window.scrollTo({top:0});tell();}
 tabs.forEach((t,k)=>t.addEventListener('click',()=>go(k)));
 document.addEventListener('click',e=>{if(e.target.closest('[data-next]'))go(cur+1);if(e.target.closest('[data-prev]'))go(cur-1);});
-addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.type==='ala-go')go(+e.data.index||0);});
+addEventListener('message',e=>{if(e.source!==parent||!e.data)return;if(e.data.type==='ala-go')go(+e.data.index||0);if(e.data.type==='ala-host')document.body.classList.add('hosted');if(e.data.type==='ala-hello')tell();});
 go(0);
 // Recitation: Mohamed Siddiq Al-Minshawi (Murattal), the whole surah in one
 // file, played by verse or by word from its word timings.

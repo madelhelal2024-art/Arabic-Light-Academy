@@ -507,7 +507,65 @@
       ol.append(li);
     });
     index.hidden = false;
+    // The same list drops down at the side; the lesson then hides its own
+    // row of sections.
+    const toc = rx.querySelector("[data-toc]");
+    if (toc) {
+      const list = toc.querySelector(".rx-toc-list"),
+        btn = toc.querySelector(".rx-toc-btn");
+      list.textContent = "";
+      // In Arabic, the usual section names in Arabic.
+      const name = (t) => {
+        t = String(t).slice(0, 80);
+        if (document.documentElement.lang !== "ar") return t;
+        const words = { Introduction: "مقدمة السورة", Review: "مراجعة", "Final quiz": "الاختبار النهائي", "How to use": "طريقة الاستخدام", "How to read": "طريقة القراءة", "Grammar review": "مراجعة النحو", "Answer key": "مفتاح الإجابات", "Final assessment": "التقييم النهائي", "Integrated practice": "تدريب شامل" };
+        const v = t.match(/^Verse (\d+)$/);
+        return v ? "الآية " + Number(v[1]).toLocaleString("ar-EG") : words[t] || t;
+      };
+      d.sections.slice(0, 60).forEach((label, i) => {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = name(label);
+        if (i === d.current) b.setAttribute("aria-current", "true");
+        b.addEventListener("click", () => {
+          frame.contentWindow.postMessage({ type: "ala-go", index: i }, "*");
+          list.hidden = true;
+          btn.setAttribute("aria-expanded", "false");
+        });
+        li.append(b);
+        list.append(li);
+      });
+      toc.querySelector("[data-toc-now]").textContent = name(d.sections[d.current] || "");
+      if (toc.hidden) {
+        toc.hidden = false;
+        btn.addEventListener("click", () => {
+          list.hidden = !list.hidden;
+          btn.setAttribute("aria-expanded", String(!list.hidden));
+          if (!list.hidden) list.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+        });
+        document.addEventListener("click", (ev) => {
+          if (!toc.contains(ev.target)) {
+            list.hidden = true;
+            btn.setAttribute("aria-expanded", "false");
+          }
+        });
+        addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape") {
+            list.hidden = true;
+            btn.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+      frame.contentWindow.postMessage({ type: "ala-host" }, "*");
+    }
   });
+  // The lesson may have sent its contents before this page listened: ask.
+  if (frame) {
+    const hello = () => frame.contentWindow?.postMessage({ type: "ala-hello" }, "*");
+    frame.addEventListener("load", hello);
+    hello();
+  }
 })();
 
 // A lesson's exercise results (sent by the lesson inside the reader) are

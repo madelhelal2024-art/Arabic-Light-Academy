@@ -146,3 +146,6 @@ details.model p{margin:6px 0;padding:10px 12px;border-radius:10px;background:#f1
 .model-ayah figcaption{padding:8px;color:var(--muted);font-size:.9rem}
 footer{max-width:1060px;margin:0 auto 30px;padding:0 20px;color:var(--muted);font-size:.8rem}
 @media(max-width:700px){.hero{gap:14px;padding:16px}.seal{width:84px;height:84px;border-radius:16px}.seal span{font-size:1.7rem;margin:0}.seal small{display:none}.hero .sub{display:none}.opts,.mcq.row .opts{grid-template-columns:1fr}.chips{top:50px}.tile{min-width:96px}}
+
+/* In the platform's reader the contents are at its side, so the row of sections hides. */
+body.hosted nav.tabs{display:none}

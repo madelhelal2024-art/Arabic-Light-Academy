@@ -344,4 +344,10 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .app-name{color:#d99670;border-inline-start:1px solid #4e3c2b}
 :where(html[data-theme="dark"]) .app-links a{color:#c9cdd4}
 :where(html[data-theme="dark"]) .app-links a:hover{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) .rx-toc-btn{border:1px solid #55412e;background:#1e2127;color:#dadada}
+:where(html[data-theme="dark"]) .rx-toc-btn small{color:#d99670}
+:where(html[data-theme="dark"]) .rx-toc-ic{background:#271c13;color:#d99670}
+:where(html[data-theme="dark"]) .rx-toc-list{background:#1e2127;border:1px solid #55412e}
+:where(html[data-theme="dark"]) .rx-toc-list button{color:#dadada}
+:where(html[data-theme="dark"]) .rx-toc-list button:hover{background:#271c13}
 /* Hand-written dark-theme rules for the website (appended to public/dark-site.css). */

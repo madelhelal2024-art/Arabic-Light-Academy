@@ -1737,3 +1737,14 @@ body[data-reader-app] { background: #f6f2ee; }
 body[data-reader-app] .rx-main { padding-top: 10px; }
 body[data-reader-app] .reader-frame { height: calc(100vh - 150px); }
 body[data-reader-app] .help-fab, body[data-reader-app] .ala-assistant { display: none !important; }
+/* The lesson's contents: a list that drops down at the side of the reader. */
+.rx-toc { position: fixed; inset-inline-end: 14px; top: 132px; z-index: 950; max-width: min(300px, 80vw); }
+.rx-toc-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 14px; border: 1px solid #e5d6c8; border-radius: 16px; background: #fff; color: #2b2b2b; box-shadow: 0 10px 26px #a6532426; cursor: pointer; font: inherit; text-align: start; }
+.rx-toc-btn small { display: block; color: #a65324; font-weight: 700; font-size: 12px; }
+.rx-toc-btn b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.rx-toc-ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #fbf1e9; color: #a65324; flex: none; }
+.rx-toc-list { list-style: none; margin: 8px 0 0; padding: 6px; max-height: min(60vh, 460px); overflow-y: auto; background: #fff; border: 1px solid #e5d6c8; border-radius: 16px; box-shadow: 0 18px 40px #0000001f; animation: promo-fade .18s ease; }
+.rx-toc-list button { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: none; font: inherit; text-align: start; cursor: pointer; color: #2b2b2b; }
+.rx-toc-list button:hover { background: #fbf1e9; }
+.rx-toc-list button[aria-current] { background: #0e4f55; color: #fff; font-weight: 700; }
+@media (max-width: 700px) { .rx-toc { top: auto; bottom: 16px; inset-inline-end: 12px; } .rx-toc-list { position: absolute; bottom: 100%; inset-inline-end: 0; width: min(300px, 80vw); margin: 0 0 8px; } }

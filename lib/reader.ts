@@ -446,7 +446,11 @@ export function readerPage(
           '<div class="book-pages" data-pdf="' + img(l.pdf) + '"><p class="book-wait">' +
           (ar ? "جارٍ تحميل صفحات الكتاب…" : "Loading the book pages…") +
           '</p><noscript><a class="btn" href="' + img(l.pdf) + '">' + (ar ? "افتح ملف PDF" : "Open the PDF") + "</a></noscript></div>"
-        : '<div class="reader-frame"><iframe title="' + esc(title(l, ar)) + '" src="' + img(l.file) +
+        : // The lesson's contents, as a list that drops down at the side.
+          '<div class="rx-toc" data-toc hidden><button type="button" class="rx-toc-btn" aria-expanded="false" aria-controls="rx-toc-list">' +
+          '<span class="rx-toc-ic" aria-hidden="true">☰</span><span><small>' + (ar ? "فهرس الآيات" : "Verses") + '</small><b data-toc-now></b></span><span aria-hidden="true">▾</span></button>' +
+          '<ol class="rx-toc-list" id="rx-toc-list" hidden></ol></div>' +
+          '<div class="reader-frame"><iframe title="' + esc(title(l, ar)) + '" src="' + img(l.file) +
           '" sandbox="allow-scripts allow-forms allow-popups allow-modals" allow="fullscreen; autoplay" allowfullscreen></iframe></div>') +
       (user
         ? ""
