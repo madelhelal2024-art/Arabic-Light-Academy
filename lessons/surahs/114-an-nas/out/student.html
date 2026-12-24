@@ -186,7 +186,9 @@ document.addEventListener('click',async e=>{
  if(!e.target.closest('.say-word,.say-verse,[data-surah]'))return;
  try{await timings();}catch(x){alert('The recitation needs an internet connection.');return;}
  const w=e.target.closest('.say-word');
- if(w){const v=+w.dataset.v,i=+w.dataset.i,s=T.v[v]&&T.v[v][2][i-1];if(!s)return;play(s[1],s[2]+150,null,false);w.classList.add('live');$$('[data-verse-box="'+v+'"] .w[data-i="'+i+'"]').forEach(x=>x.classList.add('live'));return;}
+ // A tapped word recites its whole verse (single-word cuts are not clean),
+ // the words lighting up as they are read; tapping again stops.
+ if(w){const v=+w.dataset.v;if(!T.v[v])return;if(btn===w){stop();return;}play(T.v[v][0],T.v[v][1],w,true);return;}
  const vb=e.target.closest('.say-verse');
  if(vb){const v=+vb.dataset.v;if(btn===vb){stop();return;}play(T.v[v][0],T.v[v][1],vb,true);return;}
  const sb=e.target.closest('[data-surah]');
