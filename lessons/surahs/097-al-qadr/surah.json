@@ -1,0 +1,40 @@
+{
+ "number": 97,
+ "lesson": 18,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Al-Qadr",
+ "name_ar": "سُورَةُ الْقَدْرِ",
+ "seal_ar": "الْقَدْر",
+ "title_en": "Surah Al-Qadr",
+ "title_ar": "سورة القدر",
+ "verses": [
+  [
+   "إِنَّآ أَنزَلْنَٰهُ فِى لَيْلَةِ ٱلْقَدْرِ",
+   "Indeed, We sent it down on the Night of Decree."
+  ],
+  [
+   "وَمَآ أَدْرَىٰكَ مَا لَيْلَةُ ٱلْقَدْرِ",
+   "And what could make you know what the Night of Decree is?"
+  ],
+  [
+   "لَيْلَةُ ٱلْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ",
+   "The Night of Decree is better than a thousand months."
+  ],
+  [
+   "تَنَزَّلُ ٱلْمَلَٰٓئِكَةُ وَٱلرُّوحُ فِيهَا بِإِذْنِ رَبِّهِم مِّن كُلِّ أَمْرٍ",
+   "The angels and the Spirit descend therein by permission of their Lord, concerning every matter."
+  ],
+  [
+   "سَلَٰمٌ هِىَ حَتَّىٰ مَطْلَعِ ٱلْفَجْرِ",
+   "It is peace until the rising of dawn."
+  ]
+ ],
+ "videos": {},
+ "slug": "al-qadr",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

@@ -1,0 +1,64 @@
+{
+ "number": 93,
+ "lesson": 22,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Ad-Duha",
+ "name_ar": "سُورَةُ الضُّحَىٰ",
+ "seal_ar": "الضُّحَىٰ",
+ "title_en": "Surah Ad-Duha",
+ "title_ar": "سورة الضحى",
+ "verses": [
+  [
+   "وَٱلضُّحَىٰ",
+   "By the morning brightness."
+  ],
+  [
+   "وَٱلَّيْلِ إِذَا سَجَىٰ",
+   "And by the night when it grows still."
+  ],
+  [
+   "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ",
+   "Your Lord has not left you, nor has He turned away from you."
+  ],
+  [
+   "وَلَلْـَٔاخِرَةُ خَيْرٌ لَّكَ مِنَ ٱلْأُولَىٰ",
+   "And the life to come is certainly better for you than the first life."
+  ],
+  [
+   "وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰٓ",
+   "And your Lord will surely give to you, and you will be pleased."
+  ],
+  [
+   "أَلَمْ يَجِدْكَ يَتِيمًا فَـَٔاوَىٰ",
+   "Did He not find you an orphan and give you shelter?"
+  ],
+  [
+   "وَوَجَدَكَ ضَآلًّا فَهَدَىٰ",
+   "And He found you seeking the way, then guided you."
+  ],
+  [
+   "وَوَجَدَكَ عَآئِلًا فَأَغْنَىٰ",
+   "And He found you in need, then granted you sufficiency."
+  ],
+  [
+   "فَأَمَّا ٱلْيَتِيمَ فَلَا تَقْهَرْ",
+   "So as for the orphan, do not treat them harshly."
+  ],
+  [
+   "وَأَمَّا ٱلسَّآئِلَ فَلَا تَنْهَرْ",
+   "And as for the one who asks, do not rebuke them."
+  ],
+  [
+   "وَأَمَّا بِنِعْمَةِ رَبِّكَ فَحَدِّثْ",
+   "And as for the favour of your Lord, speak of it."
+  ]
+ ],
+ "videos": {},
+ "slug": "ad-duha",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

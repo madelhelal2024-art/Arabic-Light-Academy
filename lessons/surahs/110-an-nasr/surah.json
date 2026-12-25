@@ -1,0 +1,32 @@
+{
+ "number": 110,
+ "lesson": 5,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "An-Nasr",
+ "name_ar": "سُورَةُ النَّصْرِ",
+ "seal_ar": "النَّصْر",
+ "title_en": "Surah An-Nasr",
+ "title_ar": "سورة النصر",
+ "verses": [
+  [
+   "إِذَا جَآءَ نَصْرُ ٱللَّهِ وَٱلْفَتْحُ",
+   "When Allah’s help and the victory come,"
+  ],
+  [
+   "وَرَأَيْتَ ٱلنَّاسَ يَدْخُلُونَ فِى دِينِ ٱللَّهِ أَفْوَاجًا",
+   "And you see the people entering Allah’s religion in crowds,"
+  ],
+  [
+   "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَٱسْتَغْفِرْهُۚ إِنَّهُۥ كَانَ تَوَّابًۢا",
+   "Then glorify your Lord with praise and seek His forgiveness; truly, He is ever accepting of repentance."
+  ]
+ ],
+ "videos": {},
+ "slug": "an-nasr",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

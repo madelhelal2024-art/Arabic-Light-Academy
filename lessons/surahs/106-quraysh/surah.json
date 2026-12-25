@@ -1,0 +1,36 @@
+{
+ "number": 106,
+ "lesson": 9,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Quraysh",
+ "name_ar": "سُورَةُ قُرَيْشٍ",
+ "seal_ar": "قُرَيْش",
+ "title_en": "Surah Quraysh",
+ "title_ar": "سورة قريش",
+ "verses": [
+  [
+   "لِإِيلَٰفِ قُرَيْشٍ",
+   "For the accustomed security and familiarity of Quraysh,"
+  ],
+  [
+   "إِۦلَٰفِهِمْ رِحْلَةَ ٱلشِّتَآءِ وَٱلصَّيْفِ",
+   "Their accustomed arrangement for the winter and summer journeys,"
+  ],
+  [
+   "فَلْيَعْبُدُوا۟ رَبَّ هَٰذَا ٱلْبَيْتِ",
+   "So let them worship the Lord of this House,"
+  ],
+  [
+   "ٱلَّذِىٓ أَطْعَمَهُم مِّن جُوعٍ وَءَامَنَهُم مِّنْ خَوْفٍۭ",
+   "Who fed them against hunger and gave them safety against fear."
+  ]
+ ],
+ "videos": {},
+ "slug": "quraysh",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

@@ -1,0 +1,52 @@
+{
+ "number": 102,
+ "lesson": 13,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "At-Takathur",
+ "name_ar": "سُورَةُ التَّكَاثُرِ",
+ "seal_ar": "التَّكَاثُر",
+ "title_en": "Surah At-Takathur",
+ "title_ar": "سورة التكاثر",
+ "verses": [
+  [
+   "أَلْهَىٰكُمُ ٱلتَّكَاثُرُ",
+   "The rivalry to have more has distracted you."
+  ],
+  [
+   "حَتَّىٰ زُرْتُمُ ٱلْمَقَابِرَ",
+   "Until you came to the graves."
+  ],
+  [
+   "كَلَّا سَوْفَ تَعْلَمُونَ",
+   "No indeed! You will come to know."
+  ],
+  [
+   "ثُمَّ كَلَّا سَوْفَ تَعْلَمُونَ",
+   "Then, no indeed! You will come to know."
+  ],
+  [
+   "كَلَّا لَوْ تَعْلَمُونَ عِلْمَ ٱلْيَقِينِ",
+   "No indeed! If only you knew with certain knowledge!"
+  ],
+  [
+   "لَتَرَوُنَّ ٱلْجَحِيمَ",
+   "You will certainly see the Blazing Fire."
+  ],
+  [
+   "ثُمَّ لَتَرَوُنَّهَا عَيْنَ ٱلْيَقِينِ",
+   "Then you will certainly see it with the eye of certainty."
+  ],
+  [
+   "ثُمَّ لَتُسْـَٔلُنَّ يَوْمَئِذٍ عَنِ ٱلنَّعِيمِ",
+   "Then, on that day, you will certainly be questioned about the blessings."
+  ]
+ ],
+ "videos": {},
+ "slug": "at-takathur",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

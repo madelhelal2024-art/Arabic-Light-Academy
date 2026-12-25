@@ -1,0 +1,40 @@
+{
+ "number": 105,
+ "lesson": 10,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Al-Fil",
+ "name_ar": "سُورَةُ الْفِيلِ",
+ "seal_ar": "الْفِيل",
+ "title_en": "Surah Al-Fil",
+ "title_ar": "سورة الفيل",
+ "verses": [
+  [
+   "أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَٰبِ ٱلْفِيلِ",
+   "Have you not considered how your Lord dealt with the people of the elephant?"
+  ],
+  [
+   "أَلَمْ يَجْعَلْ كَيْدَهُمْ فِى تَضْلِيلٍ",
+   "Did He not cause their plot to fail?"
+  ],
+  [
+   "وَأَرْسَلَ عَلَيْهِمْ طَيْرًا أَبَابِيلَ",
+   "And He sent against them birds in successive flocks,"
+  ],
+  [
+   "تَرْمِيهِم بِحِجَارَةٍ مِّن سِجِّيلٍ",
+   "Striking them with stones of baked clay,"
+  ],
+  [
+   "فَجَعَلَهُمْ كَعَصْفٍ مَّأْكُولٍۭ",
+   "So He left them like eaten, broken straw."
+  ]
+ ],
+ "videos": {},
+ "slug": "al-fil",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

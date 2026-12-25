@@ -1,0 +1,44 @@
+{
+ "number": 109,
+ "lesson": 6,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Al-Kafirun",
+ "name_ar": "سُورَةُ الْكَافِرُونَ",
+ "seal_ar": "الْكَافِرُونَ",
+ "title_en": "Surah Al-Kafirun",
+ "title_ar": "سورة الكافرون",
+ "verses": [
+  [
+   "قُلْ يَٰٓأَيُّهَا ٱلْكَٰفِرُونَ",
+   "Say, O disbelievers,"
+  ],
+  [
+   "لَآ أَعْبُدُ مَا تَعْبُدُونَ",
+   "I do not worship what you worship."
+  ],
+  [
+   "وَلَآ أَنتُمْ عَٰبِدُونَ مَآ أَعْبُدُ",
+   "Nor are you worshippers of what I worship."
+  ],
+  [
+   "وَلَآ أَنَا۠ عَابِدٌ مَّا عَبَدتُّمْ",
+   "Nor am I a worshipper of what you have worshipped."
+  ],
+  [
+   "وَلَآ أَنتُمْ عَٰبِدُونَ مَآ أَعْبُدُ",
+   "Nor are you worshippers of what I worship."
+  ],
+  [
+   "لَكُمْ دِينُكُمْ وَلِىَ دِينِ",
+   "For you is your religion, and for me is my religion."
+  ]
+ ],
+ "videos": {},
+ "slug": "al-kafirun",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

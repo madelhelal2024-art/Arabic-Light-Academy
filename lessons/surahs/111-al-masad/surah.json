@@ -1,0 +1,40 @@
+{
+ "number": 111,
+ "lesson": 4,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Al-Masad",
+ "name_ar": "سُورَةُ الْمَسَدِ",
+ "seal_ar": "الْمَسَد",
+ "title_en": "Surah Al-Masad",
+ "title_ar": "سورة المسد",
+ "verses": [
+  [
+   "تَبَّتْ يَدَآ أَبِى لَهَبٍ وَتَبَّ",
+   "May the hands of Abu Lahab perish, and he has perished."
+  ],
+  [
+   "مَآ أَغْنَىٰ عَنْهُ مَالُهُۥ وَمَا كَسَبَ",
+   "His wealth and what he earned did not avail him."
+  ],
+  [
+   "سَيَصْلَىٰ نَارًا ذَاتَ لَهَبٍ",
+   "He will burn in a Fire of blazing flame."
+  ],
+  [
+   "وَٱمْرَأَتُهُۥ حَمَّالَةَ ٱلْحَطَبِ",
+   "And his wife, the carrier of firewood."
+  ],
+  [
+   "فِى جِيدِهَا حَبْلٌ مِّن مَّسَدٍۭ",
+   "Around her neck is a rope of twisted fiber."
+  ]
+ ],
+ "videos": {},
+ "slug": "al-masad",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

@@ -1,0 +1,52 @@
+{
+ "number": 99,
+ "lesson": 16,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Az-Zalzalah",
+ "name_ar": "سُورَةُ الزَّلْزَلَةِ",
+ "seal_ar": "الزَّلْزَلَة",
+ "title_en": "Surah Az-Zalzalah",
+ "title_ar": "سورة الزلزلة",
+ "verses": [
+  [
+   "إِذَا زُلْزِلَتِ ٱلْأَرْضُ زِلْزَالَهَا",
+   "When the earth is shaken with its mighty shaking,"
+  ],
+  [
+   "وَأَخْرَجَتِ ٱلْأَرْضُ أَثْقَالَهَا",
+   "And the earth brings out its burdens,"
+  ],
+  [
+   "وَقَالَ ٱلْإِنسَٰنُ مَا لَهَا",
+   "And the human being says, “What is happening to it?”"
+  ],
+  [
+   "يَوْمَئِذٍ تُحَدِّثُ أَخْبَارَهَا",
+   "On that Day, it will tell its news,"
+  ],
+  [
+   "بِأَنَّ رَبَّكَ أَوْحَىٰ لَهَا",
+   "Because your Lord has inspired it to do so."
+  ],
+  [
+   "يَوْمَئِذٍ يَصْدُرُ ٱلنَّاسُ أَشْتَاتًا لِّيُرَوْا۟ أَعْمَٰلَهُمْ",
+   "On that Day people will come forth in scattered groups to be shown their deeds."
+  ],
+  [
+   "فَمَن يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًا يَرَهُۥ",
+   "So whoever does an atom’s weight of good will see it."
+  ],
+  [
+   "وَمَن يَعْمَلْ مِثْقَالَ ذَرَّةٍ شَرًّا يَرَهُۥ",
+   "And whoever does an atom’s weight of evil will see it."
+  ]
+ ],
+ "videos": {},
+ "slug": "az-zalzalah",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

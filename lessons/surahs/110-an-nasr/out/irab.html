@@ -1,0 +1,230 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Lesson 05 · Surah An-Nasr · Iʿrāb Book</title><link rel="preconnect" href="https://fonts.googleapis.com"/><link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&display=swap" rel="stylesheet"/><style>:root{--ivory:#FBF7EF;--paper:#fffdf8;--teal:#0E4F55;--teal2:#0a3d42;--turq:#1FA2A6;--gold:#C9A24A;--char:#2B2B2B;--muted:#5f6b6b;--line:#e8dfcd;--ok:#1f7a3d;--bad:#b3261e;--verb:#0E4F55;--noun:#A87720;--particle:#7a4fa0}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:110px}
+body{margin:0;background:var(--ivory);color:var(--char);font:16px/1.65 Arial,Helvetica,sans-serif}
+.ar{font-family:Arial,Helvetica,sans-serif;font-size:1.05em;unicode-bidi:isolate}
+button{font-family:inherit}
+/* Hero */
+.hero{position:relative;overflow:hidden;background:radial-gradient(120% 140% at 85% 0%,#14646b 0%,var(--teal) 45%,var(--teal2) 100%);color:#fff;padding:24px clamp(18px,4vw,44px);display:flex;gap:26px;align-items:center}
+.hero::after{content:"";position:absolute;inset:0;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.2'%3E%3Cpath d='M30 4l7.6 18.4L56 30l-18.4 7.6L30 56l-7.6-18.4L4 30l18.4-7.6z'/%3E%3Ccircle cx='30' cy='30' r='9'/%3E%3C/g%3E%3C/svg%3E");pointer-events:none}
+.seal{position:relative;z-index:1;flex:none;width:140px;height:140px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(160deg,#f6ead0,#e3cb94);box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 0 0 6px rgba(255,255,255,.35)}
+.seal span{font-family:"Amiri Quran","Amiri",serif;font-size:2.8rem;color:var(--teal2);line-height:1;margin-top:-14px}
+.seal small{position:absolute;bottom:14px;font-size:.68rem;letter-spacing:.16em;color:var(--teal);font-weight:700}
+.hero-text{position:relative;z-index:1}
+.hero .brand{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:#cfe9ea}
+.hero h1{margin:6px 0 4px;font-size:clamp(1.4rem,3vw,2rem)}
+.hero h1 .ar{color:#f3e3b8}
+.hero .facts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hero .facts span{padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.13);font-size:.85rem}
+.hero .facts .book{background:var(--gold);color:var(--teal2);font-weight:700}
+.hero .sub{margin:10px 0 0;color:#cfe9ea;font-size:.88rem}
+/* Tabs */
+nav.tabs{position:sticky;top:0;z-index:20;display:flex;gap:4px;overflow-x:auto;padding:8px clamp(12px,3vw,40px);background:rgba(255,253,248,.97);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);box-shadow:0 4px 14px rgba(14,79,85,.05);scrollbar-width:thin}
+nav.tabs button{flex:none;border:0;background:none;padding:9px 15px;border-radius:99px;font-size:.92rem;color:var(--char);cursor:pointer;white-space:nowrap}
+nav.tabs button:hover{background:#f1ebdd}
+nav.tabs button.on{background:var(--teal);color:#fff}
+nav.tabs button.seen:not(.on)::after{content:" ✓";color:var(--turq)}
+main{max-width:1060px;margin:0 auto;padding:22px clamp(12px,3vw,28px) 40px}
+main section{display:none;animation:in .25s ease}
+main section.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h2{margin:6px 0 16px;color:var(--teal);font-size:1.45rem}
+h3{margin:26px 0 10px;color:var(--teal2);font-size:1.1rem}
+h2 .sep,h3 .sep{color:var(--gold)}
+/* Verse */
+.verse{margin:0 0 14px;border-radius:20px;background:#fff;border:1px solid var(--line);box-shadow:0 8px 24px rgba(14,79,85,.06);overflow:hidden}
+.ayah{padding:24px 20px 16px;text-align:center;font-family:"Amiri Quran","Amiri",serif;font-size:clamp(1.9rem,4.5vw,2.7rem);line-height:2.2;color:var(--teal2);background:linear-gradient(180deg,#fffdf8,#f8f1e1)}
+.ayah .w,.ayah .end{font:inherit;color:inherit;background:none;border:0;padding:0 3px;border-radius:10px;cursor:pointer;transition:background .15s,color .15s}
+.ayah .w:hover{background:#f3e3b8}
+.ayah .w.live{background:var(--gold);color:#fff}
+.ayah .end{color:var(--gold);font-size:.72em}
+.ayah .end:hover{color:var(--teal)}
+.verse .trans{margin:0;padding:12px 20px;background:var(--teal);color:#e9f4f4;text-align:center;font-size:1.04rem}
+.audio-row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#fbf8f1}
+.audio-row small{color:var(--muted)}
+.surah-bar{border-radius:14px;margin:0 0 12px;border:1px solid var(--line)}
+button.play,.btn,.check,.check-fill,.show-fill,.reset{font-size:.9rem;padding:7px 14px;border-radius:99px;border:1px solid var(--teal);background:#fff;color:var(--teal);cursor:pointer}
+button.play:hover,.btn:hover,.check:hover,.check-fill:hover,.show-fill:hover,.reset:hover{background:var(--teal);color:#fff}
+button.play.playing{background:var(--turq);border-color:var(--turq);color:#fff}
+.chips{position:sticky;top:52px;z-index:10;display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px;padding:8px 0;background:var(--ivory)}
+.chips a{padding:6px 12px;border-radius:99px;background:#fff;border:1px solid var(--line);color:var(--teal);text-decoration:none;font-size:.85rem}
+.chips a:hover{border-color:var(--turq);background:#eef7f7}
+.video{margin:16px 0;border-radius:18px;overflow:hidden;background:#0a3d42;aspect-ratio:16/9;max-height:460px;width:100%}
+.video iframe,.video video{width:100%;height:100%;border:0;display:block}
+.video:has(.video-soon){aspect-ratio:auto;height:170px}
+.video-soon{height:100%;display:grid;place-content:center;justify-items:center;gap:6px;color:#cfe9ea}
+.video-soon span{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);font-size:1.4rem}
+.video-soon b{color:#fff}
+/* Tables */
+.tbl{overflow-x:auto;margin:8px 0 16px;border-radius:16px;border:1px solid var(--line);background:#fff}
+table{width:100%;border-collapse:collapse}
+th{background:var(--teal);color:#fff;text-align:start;padding:11px 14px;font-size:.88rem;font-weight:600}
+td{padding:11px 14px;border-top:1px solid var(--line);vertical-align:middle}
+tbody tr:nth-child(even) td{background:#fcfaf5}
+tbody tr:hover td{background:#fdf3d7}
+.qw{font-family:"Amiri Quran","Amiri",serif;font-size:1.55rem;color:var(--teal2);background:none;border:0;padding:2px 8px;border-radius:10px;line-height:1.7}
+button.qw{cursor:pointer}
+button.qw:hover{background:#f3e3b8}
+button.qw::after{content:" 🔊";font-size:.5em;opacity:.45;font-family:Arial}
+button.qw.live{background:var(--gold);color:#fff}
+/* Cards */
+.card-x{margin:14px 0;padding:16px 18px;border-radius:16px;background:#fff;border:1px solid var(--line);border-inline-start:5px solid var(--gold);scroll-margin-top:110px}
+.card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card-h h3{margin:0;flex:1}
+.card-h .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#f3e3b8;color:var(--teal2)}
+.card-x p{margin:10px 0 0}
+.speak{border:1px solid var(--line);background:#fbf8f1;border-radius:99px;padding:5px 12px;font-size:.82rem;cursor:pointer;color:var(--teal)}
+.speak:hover,.speak.on{background:var(--teal);color:#fff}
+/* Word map */
+.wordmap{margin:10px 0 18px;padding:16px;border-radius:18px;background:#fff;border:1px solid var(--line)}
+.tiles{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.tile{min-width:124px;padding:10px 12px 12px;border-radius:16px;text-align:center;display:grid;gap:3px;border:2px solid;background:#fff}
+.tile.verb{border-color:var(--verb);background:#eaf3f3}
+.tile.noun{border-color:var(--noun);background:#fbf4e4}
+.tile.particle{border-color:var(--particle);background:#f3edf8}
+.tile .qw.big{font-size:1.9rem;padding:0 6px}
+.tile .kind{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.tile.verb .kind{color:var(--verb)}.tile.noun .kind{color:var(--noun)}.tile.particle .kind{color:var(--particle)}
+.tile .role{font-size:.95rem}
+.tile .role-en{font-size:.78rem;color:var(--muted)}
+.legend{display:flex;gap:14px;justify-content:center;margin:12px 0 4px;font-size:.8rem;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
+.legend .verb::before{background:var(--verb)}.legend .noun::before{background:var(--noun)}.legend .particle::before{background:var(--particle)}
+.relations{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.relations li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:12px;background:#fbf8f1;margin:0}
+.relations .rel-a,.relations .rel-b{font-family:"Amiri Quran","Amiri",serif;font-size:1.3rem;color:var(--teal2)}
+.relations .arrow{color:var(--gold);font-weight:700}
+.relations small{color:var(--muted);font-size:.86rem}
+ul{padding-inline-start:22px}
+li{margin:4px 0}
+.note{margin:12px 0;padding:12px 14px;border-radius:12px;background:#eef7f7;border-inline-start:4px solid var(--turq)}
+.note b{color:var(--teal)}
+.lead{font-size:1.04rem}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:26px}
+/* Exercises */
+.mcq{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.mcq .q{margin:0 0 10px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mcq.row .opts{grid-template-columns:repeat(3,1fr)}
+.opt{font-size:1rem;text-align:start;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:#fbf8f1;cursor:pointer}
+.opt:hover{border-color:var(--turq)}
+.opt.right{background:#e6f4ea;border-color:var(--ok)}
+.opt.wrong{background:#fbe9e7;border-color:var(--bad)}
+.opt:disabled{cursor:default}
+.fb{margin:8px 0 0;font-weight:600;min-height:1em}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.score{position:sticky;bottom:10px;margin-top:16px;padding:12px 16px;border-radius:14px;background:var(--teal);color:#fff;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.score .reset{border-color:#fff;color:#fff;background:transparent}
+.written{margin:14px 0}
+.written .q{margin:0 0 6px}
+textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;resize:vertical}
+details.model{margin-top:6px}
+details.model summary{cursor:pointer;color:var(--teal);font-weight:600}
+details.model p{margin:6px 0;padding:10px 12px;border-radius:10px;background:#f1f8f1}
+.classify{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;align-items:center}
+.cls-row{padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;display:flex;gap:8px;align-items:center}
+.cls-row .qw{font-size:1.3rem}
+.cls-row select{margin-inline-start:auto;font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line)}
+.classify .check{grid-column:1/-1;justify-self:start}
+.mark{font-weight:700;margin-inline-start:4px}
+.mark.ok{color:var(--ok)}.mark.no{color:var(--bad)}
+.fill input{width:100%;font:inherit;font-size:1.1rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.card{perspective:800px;height:110px;cursor:pointer;border:0;background:none;padding:0;font:inherit}
+.card .in{position:relative;display:block;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}
+.card.flip .in{transform:rotateY(180deg)}
+.card .f,.card .b{position:absolute;inset:0;display:grid;place-items:center;border-radius:14px;backface-visibility:hidden;padding:8px;text-align:center}
+.card .f{background:#fff;border:1px solid var(--line);font-family:"Amiri Quran","Amiri",serif;font-size:1.7rem;color:var(--teal2)}
+.card .b{background:var(--teal);color:#fff;transform:rotateY(180deg)}
+.check-list label{display:block;padding:6px 0}
+.refs a{color:var(--teal);word-break:break-all}
+.toggle{display:block;margin:6px 0 12px}
+.hide-irab .irab{filter:blur(6px);cursor:pointer}
+.hide-irab .irab.show{filter:none}
+.model-ayah{margin:0 0 14px;border-radius:18px;overflow:hidden;background:#fff;border:1px solid var(--line);text-align:center}
+.model-ayah .ayah{font-size:clamp(1.7rem,4vw,2.3rem)}
+.model-ayah figcaption{padding:8px;color:var(--muted);font-size:.9rem}
+footer{max-width:1060px;margin:0 auto 30px;padding:0 20px;color:var(--muted);font-size:.8rem}
+@media(max-width:700px){.hero{gap:14px;padding:16px}.seal{width:84px;height:84px;border-radius:16px}.seal span{font-size:1.7rem;margin:0}.seal small{display:none}.hero .sub{display:none}.opts,.mcq.row .opts{grid-template-columns:1fr}.chips{top:50px}.tile{min-width:96px}}
+
+/* In the platform's reader the contents are at its side, so the row of sections hides. */
+body.hosted nav.tabs{display:none}
+</style></head><body><header class="hero"><div class="seal" aria-hidden="true"><span>النَّصْر</span><small>LESSON 05</small></div><div class="hero-text"><div class="brand">Arabic Light Academy · Qur'anic Arabic · Juzʾ ʿAmma</div><h1>Lesson 05 · Surah An-Nasr <span class="ar" dir="rtl" lang="ar">سُورَةُ النَّصْرِ</span></h1><div class="facts"><span>Surah 110</span><span>3 verses</span><span>Juzʾ 30</span><span class="book">Iʿrāb Book · <span class="ar" dir="rtl" lang="ar">كِتَابُ الْإِعْرَابِ</span></span></div><p class="sub">Detailed word-by-word grammatical analysis • الإِعْرَابُ التَّفْصِيلِيُّ</p></div></header><nav class="tabs" aria-label="Lesson sections"><button type="button">How to Read the Analyses</button><button type="button">Verse 1</button><button type="button">Verse 2</button><button type="button">Verse 3</button><button type="button">Grammar Roadmap and Notes</button></nav><main><section><h2>How to Read the Analyses <span class="sep">|</span> <span class="ar" dir="rtl" lang="ar">مُقَدِّمَةٌ إِلَى الْإِعْرَابِ</span></h2><div class="audio-row surah-bar"><button type="button" class="play" data-surah="1">▷ Recite the whole surah</button><small>Mohamed Siddiq Al-Minshawi · محمد صديق المنشاوي · Murattal</small></div><figure class="verse" data-verse-box="all"><div class="ayah" dir="rtl" lang="ar"><span data-verse-box="1"><button type="button" class="w say-word" data-v="1" data-i="1">إِذَا</button> <button type="button" class="w say-word" data-v="1" data-i="2">جَآءَ</button> <button type="button" class="w say-word" data-v="1" data-i="3">نَصْرُ</button> <button type="button" class="w say-word" data-v="1" data-i="4">ٱللَّهِ</button> <button type="button" class="w say-word" data-v="1" data-i="5">وَٱلْفَتْحُ</button></span> <button type="button" class="end say-verse" data-v="1">﴿١﴾</button> <span data-verse-box="2"><button type="button" class="w say-word" data-v="2" data-i="1">وَرَأَيْتَ</button> <button type="button" class="w say-word" data-v="2" data-i="2">ٱلنَّاسَ</button> <button type="button" class="w say-word" data-v="2" data-i="3">يَدْخُلُونَ</button> <button type="button" class="w say-word" data-v="2" data-i="4">فِى</button> <button type="button" class="w say-word" data-v="2" data-i="5">دِينِ</button> <button type="button" class="w say-word" data-v="2" data-i="6">ٱللَّهِ</button> <button type="button" class="w say-word" data-v="2" data-i="7">أَفْوَاجًا</button></span> <button type="button" class="end say-verse" data-v="2">﴿٢﴾</button> <span data-verse-box="3"><button type="button" class="w say-word" data-v="3" data-i="1">فَسَبِّحْ</button> <button type="button" class="w say-word" data-v="3" data-i="2">بِحَمْدِ</button> <button type="button" class="w say-word" data-v="3" data-i="3">رَبِّكَ</button> <button type="button" class="w say-word" data-v="3" data-i="4">وَٱسْتَغْفِرْهُۚ</button> <button type="button" class="w say-word" data-v="3" data-i="5">إِنَّهُۥ</button> <button type="button" class="w say-word" data-v="3" data-i="6">كَانَ</button> <button type="button" class="w say-word" data-v="3" data-i="7">تَوَّابًۢا</button></span> <button type="button" class="end say-verse" data-v="3">﴿٣﴾</button></div></figure><p>This teacher-supported reference gives the grammatical role of every written word in Sūrat an-Naṣr. Arabic parsing comes first and English helps the learner decode it. The detailed analyses of <span class="ar" dir="rtl" lang="ar">إِنَّ</span>, <span class="ar" dir="rtl" lang="ar">كَانَ</span>, and circumstantial expressions do not change the two new-rule targets of the Student Book and Grammar Book.</p><div class="tbl"><table class=""><thead><tr><th>Arabic term</th><th>English guide</th></tr></thead><tbody><tr><td><span class="ar" dir="rtl" lang="ar">ظَرْفُ زَمَانٍ</span></td><td>Time adverb; points to the time or situation.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">جَوَابُ إِذَا</span></td><td>The response/apodosis completing the <span class="ar" dir="rtl" lang="ar">إِذَا</span> clause.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">فَاءُ الْجَوَابِ</span></td><td>The faʾ linking a clause to the preceding time/conditional situation.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">فِعْلٌ مَاضٍ</span></td><td>Perfect / past-form verb.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">فِعْلٌ مُضَارِعٌ</span></td><td>Imperfect verb.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">فِعْلُ أَمْرٍ</span></td><td>Command/imperative verb.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">فَاعِلٌ</span></td><td>Nominative subject/doer of a verb.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">مَفْعُولٌ بِهِ</span></td><td>Accusative direct object.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">حَالٌ</span></td><td>Circumstantial accusative: describes a state or manner.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">مُضَافٌ إِلَيْهِ</span></td><td>Genitive second member of an iḍāfah.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">حَرْفُ جَرٍّ</span></td><td>Preposition taking a genitive complement.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">اسْمُ إِنَّ وَخَبَرُهَا</span></td><td>The subject and predicate of <span class="ar" dir="rtl" lang="ar">إِنَّ</span>.</td></tr><tr><td><span class="ar" dir="rtl" lang="ar">اسْمُ كَانَ وَخَبَرُهَا</span></td><td>The subject and predicate of the defective verb <span class="ar" dir="rtl" lang="ar">كَانَ</span>.</td></tr></tbody></table></div><h3>Key orientation</h3><p><span class="ar" dir="rtl" lang="ar">إِذَا</span> begins the time/conditional setting in verse 1. <span class="ar" dir="rtl" lang="ar">وَرَأَيْتَ</span> continues that setting in verse 2. The reply appears with <span class="ar" dir="rtl" lang="ar">فَسَبِّحْ</span> in verse 3. This long-distance link is the principal new syntax in Lesson 05.</p><div class="pager"><span></span><button type="button" class="btn" data-next>Verse 1 →</button></div></section><section><h2>Verse 1 Detailed Word Analysis <span class="sep">|</span> <span class="ar" dir="rtl" lang="ar">الْآيَةُ 1</span></h2><figure class="verse" data-verse-box="1"><div class="ayah" dir="rtl" lang="ar"><button type="button" class="w say-word" data-v="1" data-i="1">إِذَا</button> <button type="button" class="w say-word" data-v="1" data-i="2">جَآءَ</button> <button type="button" class="w say-word" data-v="1" data-i="3">نَصْرُ</button> <button type="button" class="w say-word" data-v="1" data-i="4">ٱللَّهِ</button> <button type="button" class="w say-word" data-v="1" data-i="5">وَٱلْفَتْحُ</button> <button type="button" class="end say-verse" data-v="1" title="Recite the whole verse">﴿١﴾</button></div><figcaption class="trans">When Allah’s help and the victory come,</figcaption><div class="audio-row"><button type="button" class="play say-verse" data-v="1">▷ Recite the verse</button><small>Tap a word to hear it · tap the verse number for the whole verse · Al-Minshawi</small></div></figure><label class="toggle"><input type="checkbox"/> Self-test: hide the Arabic iʿrāb (tap a cell to reveal it)</label><div class="tbl"><table><thead><tr><th>Qurʾānic part</th><th>Detailed Arabic iʿrāb</th><th>English guide</th></tr></thead><tbody><tr><td><span class="qw" dir="rtl" lang="ar">إِذَا</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">ظرف لما يُستقبل من الزمان، متضمّن معنى الشرط، مبنيّ على السكون في محل نصب، متعلّق بجوابِهِ «فَسَبِّحْ».</span></td><td>Time adverb with conditional sense; linked to the later reply <span class="ar" dir="rtl" lang="ar">فَسَبِّحْ</span>.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">جَاءَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">فعل ماض مبني على الفتح؛ والجملة الفعلية بعد «إِذَا» في محل جر بالإضافة إليها عند التحليل المشهور.</span></td><td>Past-form verb; begins the clause governed by <span class="ar" dir="rtl" lang="ar">إِذَا</span>.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">نَصْرُ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">فاعل مرفوع وعلامة رفعه الضمة الظاهرة، وهو مضاف.</span></td><td>Nominative subject of <span class="ar" dir="rtl" lang="ar">جَاءَ</span> and first member of iḍāfah.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">اللَّهِ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">لفظ الجلالة مضاف إليه مجرور وعلامة جرّه الكسرة.</span></td><td>Genitive complement of <span class="ar" dir="rtl" lang="ar">نَصْرُ</span>.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">وَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">حرف عطف مبني لا محل له من الإعراب.</span></td><td>Coordinating conjunction “and”.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">الْفَتْحُ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">معطوف على «نَصْرُ» مرفوع وعلامة رفعه الضمة.</span></td><td>Nominative noun coordinated with <span class="ar" dir="rtl" lang="ar">نَصْرُ</span>.</td></tr></tbody></table></div><h3 id="v1-sentence-level-connection">Sentence-level connection</h3><p>The opening expression is not fully resolved within verse 1: the <span class="ar" dir="rtl" lang="ar">جواب</span> of <span class="ar" dir="rtl" lang="ar">إِذَا</span> is <span class="ar" dir="rtl" lang="ar">فَسَبِّحْ</span> in verse 3. Verse 2 continues the scene before that response.</p><div class="pager"><button type="button" class="btn" data-prev>← How to Read the Analyses</button><button type="button" class="btn" data-next>Verse 2 →</button></div></section><section><h2>Verse 2 Detailed Word Analysis <span class="sep">|</span> <span class="ar" dir="rtl" lang="ar">الْآيَةُ 2</span></h2><figure class="verse" data-verse-box="2"><div class="ayah" dir="rtl" lang="ar"><button type="button" class="w say-word" data-v="2" data-i="1">وَرَأَيْتَ</button> <button type="button" class="w say-word" data-v="2" data-i="2">ٱلنَّاسَ</button> <button type="button" class="w say-word" data-v="2" data-i="3">يَدْخُلُونَ</button> <button type="button" class="w say-word" data-v="2" data-i="4">فِى</button> <button type="button" class="w say-word" data-v="2" data-i="5">دِينِ</button> <button type="button" class="w say-word" data-v="2" data-i="6">ٱللَّهِ</button> <button type="button" class="w say-word" data-v="2" data-i="7">أَفْوَاجًا</button> <button type="button" class="end say-verse" data-v="2" title="Recite the whole verse">﴿٢﴾</button></div><figcaption class="trans">And you see the people entering Allah’s religion in crowds,</figcaption><div class="audio-row"><button type="button" class="play say-verse" data-v="2">▷ Recite the verse</button><small>Tap a word to hear it · tap the verse number for the whole verse · Al-Minshawi</small></div></figure><label class="toggle"><input type="checkbox"/> Self-test: hide the Arabic iʿrāb (tap a cell to reveal it)</label><div class="tbl"><table><thead><tr><th>Qurʾānic part</th><th>Detailed Arabic iʿrāb</th><th>English guide</th></tr></thead><tbody><tr><td><span class="qw" dir="rtl" lang="ar">وَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">حرف عطف؛ عطف جملة «رَأَيْتَ» على جملة «جَاءَ» داخل ما تتناوله «إِذَا».</span></td><td>Conjunction adding the observed scene to the earlier situation.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">رَأَيْتَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">«رَأَى» فعل ماضٍ مبني على السكون لاتصاله بتاء الفاعل، والتاء ضمير في محل رفع فاعل. والرؤية هنا بصرية في الوجه التعليمي.</span></td><td>Past verb with attached subject pronoun <span class="ar" dir="rtl" lang="ar">تَ</span> (“you”).</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">النَّاسَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">مفعول به منصوب وعلامة نصبه الفتحة الظاهرة.</span></td><td>Accusative direct object of <span class="ar" dir="rtl" lang="ar">رَأَيْتَ</span>.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">يَدْخُلُونَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">فعل مضارع مرفوع بثبوت النون؛ لأنه من الأفعال الخمسة. الواو ضمير متصل في محل رفع فاعل. والجملة الفعلية في محل نصب حال من «النَّاسَ» في الوجه المشهور للرؤية البصرية.</span></td><td>Nominative imperfect; plural wāw is subject; verbal clause serves as a circumstance of the people.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">فِي</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">حرف جر مبني على السكون لا محل له من الإعراب.</span></td><td>Preposition “into/in”.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">دِينِ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">اسم مجرور بـ«فِي» وعلامة جرّه الكسرة، وهو مضاف.</span></td><td>Genitive noun after <span class="ar" dir="rtl" lang="ar">فِي</span>; first member of iḍāfah.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">اللَّهِ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">لفظ الجلالة مضاف إليه مجرور بالكسرة.</span></td><td>Genitive complement of <span class="ar" dir="rtl" lang="ar">دِينِ</span>.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">أَفْوَاجًا</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">حال منصوب بالفتحة، يبيّن هيئة الدخول جماعاتٍ؛ ومن الأوجه تعلقه بواو «يَدْخُلُونَ» أو بـ«النَّاسَ».</span></td><td>Accusative circumstance meaning “in groups”; alternative attachment choices exist.</td></tr></tbody></table></div><h3 id="v2-alternative-grammatical-attachments">Alternative grammatical attachments</h3><p>In the standard visual-perception reading of <span class="ar" dir="rtl" lang="ar">رَأَيْتَ</span>, the phrase <span class="ar" dir="rtl" lang="ar">يَدْخُلُونَ</span> ... is a ḥāl clause describing <span class="ar" dir="rtl" lang="ar">النَّاسَ</span>. <span class="ar" dir="rtl" lang="ar">أَفْوَاجًا</span> also specifies manner or state; grammarians may attach the ḥāl to the plural subject of <span class="ar" dir="rtl" lang="ar">يَدْخُلُونَ</span> or to the people. Both record the groups entering.</p><div class="pager"><button type="button" class="btn" data-prev>← Verse 1</button><button type="button" class="btn" data-next>Verse 3 →</button></div></section><section><h2>Verse 3 Detailed Word Analysis <span class="sep">|</span> <span class="ar" dir="rtl" lang="ar">الْآيَةُ 3</span></h2><figure class="verse" data-verse-box="3"><div class="ayah" dir="rtl" lang="ar"><button type="button" class="w say-word" data-v="3" data-i="1">فَسَبِّحْ</button> <button type="button" class="w say-word" data-v="3" data-i="2">بِحَمْدِ</button> <button type="button" class="w say-word" data-v="3" data-i="3">رَبِّكَ</button> <button type="button" class="w say-word" data-v="3" data-i="4">وَٱسْتَغْفِرْهُۚ</button> <button type="button" class="w say-word" data-v="3" data-i="5">إِنَّهُۥ</button> <button type="button" class="w say-word" data-v="3" data-i="6">كَانَ</button> <button type="button" class="w say-word" data-v="3" data-i="7">تَوَّابًۢا</button> <button type="button" class="end say-verse" data-v="3" title="Recite the whole verse">﴿٣﴾</button></div><figcaption class="trans">Then glorify your Lord with praise and seek His forgiveness; truly, He is ever accepting of repentance.</figcaption><div class="audio-row"><button type="button" class="play say-verse" data-v="3">▷ Recite the verse</button><small>Tap a word to hear it · tap the verse number for the whole verse · Al-Minshawi</small></div></figure><label class="toggle"><input type="checkbox"/> Self-test: hide the Arabic iʿrāb (tap a cell to reveal it)</label><div class="tbl"><table><thead><tr><th>Qurʾānic part</th><th>Detailed Arabic iʿrāb</th><th>English guide</th></tr></thead><tbody><tr><td><span class="qw" dir="rtl" lang="ar">فَـ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">الفاء واقعة في جواب «إِذَا»، وهي التي تربط الأمر بما تقدّم من الشرط الزماني.</span></td><td>Response/result particle introducing the answer to <span class="ar" dir="rtl" lang="ar">إِذَا</span>.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">سَبِّحْ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">فعل أمر مبني على السكون، وفاعله ضمير مستتر وجوبًا تقديره «أَنْتَ».</span></td><td>Imperative verb with understood second-person subject.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">بِحَمْدِ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">الباء حرف جر؛ «حَمْدِ» اسم مجرور بالباء وعلامة جرّه الكسرة، وهو مضاف؛ والجار والمجرور متعلقان بـ«سَبِّحْ».</span></td><td>Preposition <span class="ar" dir="rtl" lang="ar">بِـ</span> plus genitive noun; linked to the command.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">رَبِّكَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">«رَبِّ» مضاف إليه مجرور بالكسرة، وهو مضاف؛ والكاف ضمير متصل في محل جر مضاف إليه.</span></td><td>Genitive possessive complement with attached “your” pronoun.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">وَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">حرف عطف مبني لا محل له من الإعراب.</span></td><td>Coordinating conjunction.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">اسْتَغْفِرْهُ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">«اسْتَغْفِرْ» فعل أمر مبني على السكون، وفاعله ضمير مستتر تقديره «أَنْتَ»؛ والهاء ضمير متصل في محل نصب مفعول به.</span></td><td>Imperative verb; <span class="ar" dir="rtl" lang="ar">ـهُ</span> is its accusative object pronoun referring to Allah.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">إِنَّهُ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">«إِنَّ» حرف توكيد ونصب، والهاء ضمير متصل مبني في محل نصب اسم «إِنَّ».</span></td><td>Emphatic particle <span class="ar" dir="rtl" lang="ar">إِنَّ</span> with attached subject pronoun.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">كَانَ</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">فعل ماض ناقص مبني على الفتح، واسمه ضمير مستتر تقديره «هُوَ». وجملة «كَانَ تَوَّابًا» في محل رفع خبر «إِنَّ».</span></td><td>Defective past-form verb, with understood subject; clause is predicate of <span class="ar" dir="rtl" lang="ar">إِنَّ</span>.</td></tr><tr><td><span class="qw" dir="rtl" lang="ar">تَوَّابًا</span></td><td class="irab" dir="rtl" lang="ar"><span class="ar">خبر «كَانَ» منصوب بالفتحة الظاهرة، وهو صيغة مبالغة من التوبة.</span></td><td>Accusative predicate of <span class="ar" dir="rtl" lang="ar">كَانَ</span>; an intensive adjective.</td></tr></tbody></table></div><h3 id="v3-how-the-sentence-concludes">How the sentence concludes</h3><p>The <span class="ar" dir="rtl" lang="ar">فَـ</span> begins the response to the opening. Two commands are coordinated. The final <span class="ar" dir="rtl" lang="ar">إِنَّهُ كَانَ تَوَّابًا</span> explains why seeking forgiveness is fitting; the full rules of <span class="ar" dir="rtl" lang="ar">إِنَّ</span> and <span class="ar" dir="rtl" lang="ar">كَانَ</span> are detailed here for reference but are not the Student Book’s new learning units.</p><div class="pager"><button type="button" class="btn" data-prev>← Verse 2</button><button type="button" class="btn" data-next>Grammar Roadmap and Notes →</button></div></section><section><h2>Grammar Roadmap and Notes <span class="sep">|</span> <span class="ar" dir="rtl" lang="ar">مُلَاحَظَاتٌ إِعْرَابِيَّةٌ</span></h2><div class="tbl"><table class=""><thead><tr><th>Student-level target</th><th>Advanced analysis available here</th></tr></thead><tbody><tr><td><span class="ar" dir="rtl" lang="ar">إِذَا</span> and the <span class="ar" dir="rtl" lang="ar">فَـ</span> answer</td><td><span class="ar" dir="rtl" lang="ar">إِذَا</span> is temporal and conditional; the response particle in <span class="ar" dir="rtl" lang="ar">فَسَبِّحْ</span> links across verses.</td></tr><tr><td>Order of verb actions</td><td><span class="ar" dir="rtl" lang="ar">جَاءَ</span>, <span class="ar" dir="rtl" lang="ar">رَأَيْتَ</span>, <span class="ar" dir="rtl" lang="ar">يَدْخُلُونَ</span>, <span class="ar" dir="rtl" lang="ar">سَبِّحْ</span>, <span class="ar" dir="rtl" lang="ar">اسْتَغْفِرْ</span> each contributes a distinct stage.</td></tr><tr><td>Review of cases and phrases</td><td>The iḍāfah in <span class="ar" dir="rtl" lang="ar">نَصْرُ اللَّهِ</span>, the genitive <span class="ar" dir="rtl" lang="ar">فِي دِينِ</span>, and the direct object <span class="ar" dir="rtl" lang="ar">النَّاسَ</span>.</td></tr><tr><td>Beyond this lesson’s new-rule map</td><td><span class="ar" dir="rtl" lang="ar">الإِعْرَابُ</span> of <span class="ar" dir="rtl" lang="ar">إِنَّ</span>, <span class="ar" dir="rtl" lang="ar">كَانَ</span>, <span class="ar" dir="rtl" lang="ar">أَفْوَاجًا</span>, and the attached pronouns.</td></tr></tbody></table></div><div class="pager"><button type="button" class="btn" data-prev>← Verse 3</button><span></span></div></section></main><footer>© Arabic Light Academy · Qur'anic Arabic · Lesson 05. The Qur'anic text is primary; English translations, examples and explanations are original educational wording. Recitation: Mohamed Siddiq Al-Minshawi (Murattal), with word timings from the Quran.com audio service; an internet connection is required.</footer><script>(()=>{
+const $=(s,el=document)=>el.querySelector(s),$$=(s,el=document)=>[...el.querySelectorAll(s)];
+// Sections: tabs at the top; the platform's reader shows the same list.
+const secs=$$('main section'),tabs=$$('nav.tabs button'),labels=tabs.map(t=>t.textContent);
+let cur=0;
+function tell(){try{parent.postMessage({type:'ala-lesson',sections:labels,current:cur},'*');}catch(e){}}
+function go(i){i=Math.max(0,Math.min(secs.length-1,i));cur=i;secs.forEach((s,k)=>s.classList.toggle('on',k===i));tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);if(k===i){t.classList.add('seen');t.scrollIntoView({block:'nearest',inline:'center'});}});window.scrollTo({top:0});tell();}
+tabs.forEach((t,k)=>t.addEventListener('click',()=>go(k)));
+document.addEventListener('click',e=>{if(e.target.closest('[data-next]'))go(cur+1);if(e.target.closest('[data-prev]'))go(cur-1);});
+addEventListener('message',e=>{if(e.source!==parent||!e.data)return;if(e.data.type==='ala-go')go(+e.data.index||0);if(e.data.type==='ala-host')document.body.classList.add('hosted');if(e.data.type==='ala-hello')tell();});
+go(0);
+// Recitation: Mohamed Siddiq Al-Minshawi (Murattal), the whole surah in one
+// file, played by verse or by word from its word timings.
+// Word timings come with the lesson; a lesson built offline fetches them
+// from the Quran.com audio service (reciter 9: Al-Minshawi, Murattal).
+let T={"url": "https://download.quranicaudio.com/qdc/siddiq_minshawi/murattal/110.mp3", "v": {"1": [0, 7030, [[1, 0, 1040], [2, 1040, 3450], [3, 3450, 4510], [4, 4510, 5300], [5, 5300, 6605]]], "2": [7030, 16750, [[1, 7030, 8700], [2, 8700, 10200], [3, 10200, 11850], [4, 11850, 12460], [5, 12460, 13200], [6, 13200, 14350], [7, 14350, 15965]]], "3": [16750, 28270, [[1, 16750, 18300], [2, 18300, 19400], [3, 19400, 20500], [4, 20500, 22180], [5, 22200, 24840], [6, 24840, 25640], [7, 25640, 27365]]]}};
+const audio=new Audio();audio.preload='none';
+function useTimings(t){T=t;audio.src=T.url;}
+if(T)useTimings(T);
+async function timings(){
+ if(T)return T;
+ const r=await fetch('https://api.qurancdn.com/api/qdc/audio/reciters/9/audio_files?chapter=110&segments=true');
+ const f=(await r.json()).audio_files[0],v={};
+ for(const x of f.verse_timings){v[+x.verse_key.split(':')[1]]=[x.timestamp_from,x.timestamp_to,x.segments.map(s=>[+s[0],+s[1],+s[2]])];}
+ useTimings({url:f.audio_url,v});return T;}
+let stopAt=0,raf=0,btn=null,follow=false;
+function clear(){$$('.live').forEach(x=>x.classList.remove('live'));if(btn)btn.classList.remove('playing');}
+function stop(){audio.pause();cancelAnimationFrame(raf);clear();btn=null;follow=false;}
+// While a verse or the surah plays, the word being recited lights up.
+function tick(){const ms=audio.currentTime*1000;
+ if(follow&&T)for(const v in T.v){const now=T.v[v][2].filter(s=>ms>=s[1]&&ms<s[2]).map(s=>''+s[0]);$$('[data-verse-box="'+v+'"] .w').forEach(w=>w.classList.toggle('live',now.includes(w.dataset.i)));}
+ if(ms>=stopAt){stop();return;}
+ raf=requestAnimationFrame(tick);}
+function play(from,to,b,f){stop();btn=b||null;if(btn)btn.classList.add('playing');follow=!!f;stopAt=to;
+ const start=()=>{audio.currentTime=from/1000;audio.play().then(()=>{raf=requestAnimationFrame(tick);}).catch(()=>{stop();alert('The recitation needs an internet connection.');});};
+ if(audio.readyState>=1)start();else{audio.addEventListener('loadedmetadata',start,{once:true});audio.load();}}
+document.addEventListener('click',async e=>{
+ if(!e.target.closest('.say-word,.say-verse,[data-surah]'))return;
+ try{await timings();}catch(x){alert('The recitation needs an internet connection.');return;}
+ const w=e.target.closest('.say-word');
+ // A tapped word recites its whole verse (single-word cuts are not clean),
+ // the words lighting up as they are read; tapping again stops.
+ if(w){const v=+w.dataset.v;if(!T.v[v])return;if(btn===w){stop();return;}play(T.v[v][0],T.v[v][1],w,true);return;}
+ const vb=e.target.closest('.say-verse');
+ if(vb){const v=+vb.dataset.v;if(btn===vb){stop();return;}play(T.v[v][0],T.v[v][1],vb,true);return;}
+ const sb=e.target.closest('[data-surah]');
+ if(sb){if(btn===sb){stop();return;}const last=Math.max(...Object.keys(T.v).map(Number));play(0,T.v[last][1],sb,true);}
+});
+// Listening to an explanation, in the device's own voice: English and
+// Arabic parts each in their language.
+const synth=window.speechSynthesis;
+if(!synth)$$('.speak').forEach(b=>b.remove());
+document.addEventListener('click',e=>{const b=e.target.closest('.speak');if(!b||!synth)return;
+ if(b.classList.contains('on')){synth.cancel();b.classList.remove('on');return;}
+ synth.cancel();$$('.speak.on').forEach(x=>x.classList.remove('on'));
+ const parts=b.dataset.say.match(/[\u0600-\u06FF][\u0600-\u06FF\s،]*|[^\u0600-\u06FF]+/g)||[];
+ const said=parts.map(t=>t.trim()).filter(t=>/[\p{L}\p{N}]/u.test(t));
+ if(!said.length)return;b.classList.add('on');
+ said.forEach((t,i)=>{const u=new SpeechSynthesisUtterance(t);u.lang=/[\u0600-\u06FF]/.test(t)?'ar-SA':'en-GB';u.rate=.95;if(i===said.length-1){u.onend=()=>b.classList.remove('on');u.onerror=u.onend;}synth.speak(u);});});
+// Multiple choice with instant feedback and a score per quiz.
+function score(q){if(!q)return;const all=$$('.mcq',q),done=all.filter(m=>m.dataset.done),ok=done.filter(m=>m.dataset.done==='ok');$('.got',q).textContent=ok.length;$('.of',q).textContent=all.length;}
+$$('.quiz').forEach(score);
+document.addEventListener('click',e=>{const o=e.target.closest('.opt');if(!o)return;const m=o.closest('.mcq');if(m.dataset.done)return;const a=+m.dataset.answer,i=+o.dataset.i;const opts=$$('.opt',m);opts.forEach(x=>x.disabled=true);opts[a].classList.add('right');const fb=$('.fb',m);if(i===a){m.dataset.done='ok';fb.textContent='✓ Correct';fb.className='fb ok';}else{o.classList.add('wrong');m.dataset.done='no';fb.textContent='✗ Not quite. The correct answer is highlighted.';fb.className='fb no';}score(m.closest('.quiz'));});
+document.addEventListener('click',e=>{const r=e.target.closest('.reset');if(!r)return;const q=r.closest('.quiz');$$('.mcq',q).forEach(m=>{delete m.dataset.done;$$('.opt',m).forEach(x=>{x.disabled=false;x.classList.remove('right','wrong');});const fb=$('.fb',m);fb.textContent='';fb.className='fb';});score(q);q.scrollIntoView({behavior:'smooth'});});
+// Classification and fill-in exercises.
+const norm=s=>s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[ٱأإآ]/g,'ا').replace(/ى/g,'ي').trim();
+document.addEventListener('click',e=>{const c=e.target.closest('.classify .check');if(!c)return;const box=c.closest('.classify');let ok=0;const rows=$$('.cls-row',box);rows.forEach(r=>{const v=$('select',r).value,m=$('.mark',r);if(v===r.dataset.key){ok++;m.textContent='✓';m.className='mark ok';}else{const o=[...$('select',r).options].find(x=>x.value===r.dataset.key);m.textContent='✗ '+(o?o.textContent:r.dataset.key);m.className='mark no';}$('select',r).disabled=true;});c.disabled=true;c.hidden=true;$('.cls-score',box).textContent=ok+' / '+rows.length;});
+document.addEventListener('click',e=>{const c=e.target.closest('.check-fill,.show-fill');if(!c)return;const box=c.closest('.fill');$$('input',box).forEach(i=>{const m=i.nextElementSibling;if(c.classList.contains('show-fill')){i.value=i.dataset.key;m.textContent='';return;}const ok=norm(i.value)===norm(i.dataset.key);m.textContent=ok?'✓':'✗ '+i.dataset.key;m.className='mark '+(ok?'ok':'no');i.disabled=true;});c.disabled=true;c.hidden=true;});
+// Results go to the reader page around the lesson (when there is one), which
+// keeps them for the learner, their teacher and their parent.
+const report=(part,got,of)=>{try{if(window.parent!==window)window.parent.postMessage({ala:'score',part,got,of},'*');}catch(x){}};
+document.addEventListener('click',e=>{const o=e.target.closest('.opt');if(!o)return;const q=o.closest('.quiz');if(!q)return;const all=$$('.mcq',q),done=all.filter(m=>m.dataset.done);if(all.length&&done.length===all.length)report('quiz'+$$('.quiz').indexOf(q),done.filter(m=>m.dataset.done==='ok').length,all.length);});
+document.addEventListener('click',e=>{const c=e.target.closest('.classify .check');if(!c)return;const box=c.closest('.classify'),rows=$$('.cls-row',box);report('cls'+$$('.classify').indexOf(box),rows.filter(r=>$('.mark',r).classList.contains('ok')).length,rows.length);});
+document.addEventListener('click',e=>{const c=e.target.closest('.check-fill');if(!c)return;const box=c.closest('.fill'),ins=$$('input',box);report('fill'+$$('.fill').indexOf(box),ins.filter(i=>i.nextElementSibling&&i.nextElementSibling.classList.contains('ok')).length,ins.length);});
+// Flash cards and the i'rab self-test.
+document.addEventListener('click',e=>{const c=e.target.closest('.card');if(c)c.classList.toggle('flip');const ir=e.target.closest('.hide-irab .irab');if(ir)ir.classList.toggle('show');});
+$$('.toggle input').forEach(t=>t.addEventListener('change',()=>{const s=t.closest('section');s.classList.toggle('hide-irab',t.checked);$$('.irab',s).forEach(x=>x.classList.remove('show'));}));
+})();
+</script></body></html>

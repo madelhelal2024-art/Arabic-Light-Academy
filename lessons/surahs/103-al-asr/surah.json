@@ -1,0 +1,32 @@
+{
+ "number": 103,
+ "lesson": 12,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Al-'Asr",
+ "name_ar": "سُورَةُ الْعَصْرِ",
+ "seal_ar": "الْعَصْر",
+ "title_en": "Surah Al-'Asr",
+ "title_ar": "سورة العصر",
+ "verses": [
+  [
+   "وَٱلْعَصْرِ",
+   "By time!"
+  ],
+  [
+   "إِنَّ ٱلْإِنسَٰنَ لَفِى خُسْرٍ",
+   "Indeed, humankind is surely in loss,"
+  ],
+  [
+   "إِلَّا ٱلَّذِينَ ءَامَنُوا۟ وَعَمِلُوا۟ ٱلصَّٰلِحَٰتِ وَتَوَاصَوْا۟ بِٱلْحَقِّ وَتَوَاصَوْا۟ بِٱلصَّبْرِ",
+   "Except those who believe, do righteous deeds, urge one another to the truth, and urge one another to patience."
+  ]
+ ],
+ "videos": {},
+ "slug": "al-asr",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

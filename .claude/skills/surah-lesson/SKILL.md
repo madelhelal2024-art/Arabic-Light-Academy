@@ -42,6 +42,11 @@ root, or the root of this skill's package).
    - `status`: `"Published"` (or `"Draft"` to check before showing).
    - `videos`: `{"1": "https://…"}` when the user gives explanation videos (a
      YouTube/Vimeo/muse.ai link or an .mp4 URL); otherwise `{}`.
+   **Books in the standard Word layout (Lessons 02-37):** instead of step 3, name
+   them `student.docx`, `workbook.docx`, `grammar.docx`, `irab.docx` in one folder
+   and run `python3 lessons/import_docx.py <docx folder> <surah folder>`. It writes
+   `content.json`, fills `verses` from the verified Mushaf text, and lists
+   questions the books leave without an answer (report them). Then go to step 4.
 3. **Write the four book files** `student.py`, `workbook.py`, `grammar.py`,
    `irab.py`. Start from An-Nās's files and replace the content section by
    section with the new books' content:

@@ -14,6 +14,7 @@ lessons/
     grammar.py     محتوى كتاب القواعد
     irab.py        محتوى كتاب الإعراب
     out/           الناتج: الملفات الأربعة + صورة السورة + صفحات الكتاب (PDF)
+  import_docx.py   يحوّل كتب الوورد الأربعة إلى content.json (بديل عن كتابة ملفات .py)
   build.py         يبني الملفات الأربعة ويفحصها
   tools.js         صورة السورة، فحص التمارين، الرفع على المنصة
 ```
@@ -60,6 +61,7 @@ lessons/
 ## أوامر للفنيين
 
 ```bash
+python3 lessons/import_docx.py <فولدر الوورد> lessons/surahs/113-al-falaq   # student/workbook/grammar/irab.docx
 python3 lessons/build.py lessons/surahs/113-al-falaq          # بناء وفحص سريع
 node lessons/tools.js check   lessons/surahs/113-al-falaq     # فحص كل التمارين في متصفح
 node lessons/tools.js picture lessons/surahs/113-al-falaq     # صورة السورة

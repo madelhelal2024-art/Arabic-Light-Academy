@@ -1,0 +1,52 @@
+{
+ "number": 95,
+ "lesson": 20,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "At-Tin",
+ "name_ar": "سُورَةُ التِّينِ",
+ "seal_ar": "التِّين",
+ "title_en": "Surah At-Tin",
+ "title_ar": "سورة التين",
+ "verses": [
+  [
+   "وَٱلتِّينِ وَٱلزَّيْتُونِ",
+   "By the fig and the olive."
+  ],
+  [
+   "وَطُورِ سِينِينَ",
+   "And by Mount Sinai."
+  ],
+  [
+   "وَهَٰذَا ٱلْبَلَدِ ٱلْأَمِينِ",
+   "And by this secure city."
+  ],
+  [
+   "لَقَدْ خَلَقْنَا ٱلْإِنسَٰنَ فِىٓ أَحْسَنِ تَقْوِيمٍ",
+   "We have certainly created the human being in the best form."
+  ],
+  [
+   "ثُمَّ رَدَدْنَٰهُ أَسْفَلَ سَٰفِلِينَ",
+   "Then We brought him down to the lowest state."
+  ],
+  [
+   "إِلَّا ٱلَّذِينَ ءَامَنُوا۟ وَعَمِلُوا۟ ٱلصَّٰلِحَٰتِ فَلَهُمْ أَجْرٌ غَيْرُ مَمْنُونٍ",
+   "Except those who believe and do good deeds: they will have a reward without end."
+  ],
+  [
+   "فَمَا يُكَذِّبُكَ بَعْدُ بِٱلدِّينِ",
+   "So what makes you deny the Judgment after this?"
+  ],
+  [
+   "أَلَيْسَ ٱللَّهُ بِأَحْكَمِ ٱلْحَٰكِمِينَ",
+   "Is Allah not the wisest and most just of judges?"
+  ]
+ ],
+ "videos": {},
+ "slug": "at-tin",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

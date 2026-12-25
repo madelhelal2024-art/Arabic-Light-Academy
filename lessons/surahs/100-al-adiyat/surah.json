@@ -1,0 +1,64 @@
+{
+ "number": 100,
+ "lesson": 15,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Al-'Adiyat",
+ "name_ar": "سُورَةُ الْعَادِيَاتِ",
+ "seal_ar": "الْعَادِيَات",
+ "title_en": "Surah Al-'Adiyat",
+ "title_ar": "سورة العاديات",
+ "verses": [
+  [
+   "وَٱلْعَٰدِيَٰتِ ضَبْحًا",
+   "By the swiftly running, panting horses,"
+  ],
+  [
+   "فَٱلْمُورِيَٰتِ قَدْحًا",
+   "Then those striking sparks with their hooves,"
+  ],
+  [
+   "فَٱلْمُغِيرَٰتِ صُبْحًا",
+   "Then those charging at dawn,"
+  ],
+  [
+   "فَأَثَرْنَ بِهِۦ نَقْعًا",
+   "And then they raise clouds of dust thereby,"
+  ],
+  [
+   "فَوَسَطْنَ بِهِۦ جَمْعًا",
+   "And then penetrate the midst of a gathering thereby."
+  ],
+  [
+   "إِنَّ ٱلْإِنسَٰنَ لِرَبِّهِۦ لَكَنُودٌ",
+   "Truly the human being is ungrateful to their Lord."
+  ],
+  [
+   "وَإِنَّهُۥ عَلَىٰ ذَٰلِكَ لَشَهِيدٌ",
+   "And indeed, he is surely a witness to that."
+  ],
+  [
+   "وَإِنَّهُۥ لِحُبِّ ٱلْخَيْرِ لَشَدِيدٌ",
+   "And he is indeed intense in love of worldly wealth."
+  ],
+  [
+   "۞أَفَلَا يَعْلَمُ إِذَا بُعْثِرَ مَا فِى ٱلْقُبُورِ",
+   "Does he not know that when what is in the graves is scattered out,"
+  ],
+  [
+   "وَحُصِّلَ مَا فِى ٱلصُّدُورِ",
+   "And what is in hearts is gathered and laid bare,"
+  ],
+  [
+   "إِنَّ رَبَّهُم بِهِمْ يَوْمَئِذٍ لَّخَبِيرٌۢ",
+   "Surely their Lord will be fully aware of them on that Day."
+  ]
+ ],
+ "videos": {},
+ "slug": "al-adiyat",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

@@ -240,6 +240,12 @@ CSS = open(os.path.join(HERE, "lesson.css")).read()
 JS = open(os.path.join(HERE, "lesson.js")).read()
 
 
+def _seal_size():
+    """Long names are set smaller to stay inside the seal."""
+    n = len(norm(META.get("seal_ar") or META["name_ar"]))
+    return "" if n < 6 else ' style="white-space:nowrap;transform:scale(%s)"' % (".86" if n == 6 else ".74" if n == 7 else ".64")
+
+
 def page(book_en, book_ar, subtitle, sections, foot):
     """sections: list of (tab label, html). Builds the whole lesson file."""
     tabs = "".join('<button type="button">' + e(lbl) + "</button>" for lbl, _ in sections)
@@ -257,7 +263,7 @@ def page(book_en, book_ar, subtitle, sections, foot):
         '<link rel="preconnect" href="https://fonts.googleapis.com"/>'
         '<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&display=swap" rel="stylesheet"/>'
         "<style>" + CSS + "</style></head><body>"
-        '<header class="hero"><div class="seal" aria-hidden="true"><span>' + e(META.get("seal_ar") or META["name_ar"]) + "</span><small>LESSON " + LESSON + "</small></div>"
+        '<header class="hero"><div class="seal" aria-hidden="true"><span' + _seal_size() + '>' + e(META.get("seal_ar") or META["name_ar"]) + "</span><small>LESSON " + LESSON + "</small></div>"
         '<div class="hero-text"><div class="brand">Arabic Light Academy · Qur\'anic Arabic · ' + e(META.get("juz_name_en", "")) + "</div>"
         "<h1>Lesson " + LESSON + " · " + e(META["title_en"]) + " " + ar(META["name_ar"]) + "</h1>"
         '<div class="facts"><span>Surah ' + str(NUM) + "</span><span>" + str(COUNT) + (" verse" if COUNT == 1 else " verses") + "</span>"

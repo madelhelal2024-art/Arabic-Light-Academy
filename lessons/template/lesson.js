@@ -28,7 +28,7 @@ function clear(){$$('.live').forEach(x=>x.classList.remove('live'));if(btn)btn.c
 function stop(){audio.pause();cancelAnimationFrame(raf);clear();btn=null;follow=false;}
 // While a verse or the surah plays, the word being recited lights up.
 function tick(){const ms=audio.currentTime*1000;
- if(follow&&T)for(const v in T.v){T.v[v][2].forEach((s,i)=>{const on=ms>=s[1]&&ms<s[2];$$('[data-verse-box="'+v+'"] .w[data-i="'+(i+1)+'"]').forEach(w=>w.classList.toggle('live',on));});}
+ if(follow&&T)for(const v in T.v){const now=T.v[v][2].filter(s=>ms>=s[1]&&ms<s[2]).map(s=>''+s[0]);$$('[data-verse-box="'+v+'"] .w').forEach(w=>w.classList.toggle('live',now.includes(w.dataset.i)));}
  if(ms>=stopAt){stop();return;}
  raf=requestAnimationFrame(tick);}
 function play(from,to,b,f){stop();btn=b||null;if(btn)btn.classList.add('playing');follow=!!f;stopAt=to;

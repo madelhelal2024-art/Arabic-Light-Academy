@@ -1,0 +1,40 @@
+{
+ "number": 113,
+ "lesson": 2,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Al-Falaq",
+ "name_ar": "سُورَةُ الْفَلَقِ",
+ "seal_ar": "الْفَلَق",
+ "title_en": "Surah Al-Falaq",
+ "title_ar": "سورة الفلق",
+ "verses": [
+  [
+   "قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ",
+   "Say: I seek protection with the Lord of daybreak."
+  ],
+  [
+   "مِن شَرِّ مَا خَلَقَ",
+   "From the harm of what He has created."
+  ],
+  [
+   "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ",
+   "And from the harm of darkness when it settles."
+  ],
+  [
+   "وَمِن شَرِّ ٱلنَّفَّٰثَٰتِ فِى ٱلْعُقَدِ",
+   "And from the harm of those who blow upon knots."
+  ],
+  [
+   "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ",
+   "And from the harm of an envier when he envies."
+  ]
+ ],
+ "videos": {},
+ "slug": "al-falaq",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

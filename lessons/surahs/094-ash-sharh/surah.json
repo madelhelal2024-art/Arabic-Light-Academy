@@ -1,0 +1,52 @@
+{
+ "number": 94,
+ "lesson": 21,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Ash-Sharh",
+ "name_ar": "سُورَةُ الشَّرْحِ",
+ "seal_ar": "الشَّرْح",
+ "title_en": "Surah Ash-Sharh",
+ "title_ar": "سورة الشرح",
+ "verses": [
+  [
+   "أَلَمْ نَشْرَحْ لَكَ صَدْرَكَ",
+   "Have We not opened your heart for you?"
+  ],
+  [
+   "وَوَضَعْنَا عَنكَ وِزْرَكَ",
+   "And We relieved you of your burden."
+  ],
+  [
+   "ٱلَّذِىٓ أَنقَضَ ظَهْرَكَ",
+   "Which weighed heavily upon your back."
+  ],
+  [
+   "وَرَفَعْنَا لَكَ ذِكْرَكَ",
+   "And We raised your renown for you."
+  ],
+  [
+   "فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا",
+   "So surely, alongside hardship there is ease."
+  ],
+  [
+   "إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا",
+   "Indeed, alongside hardship there is ease."
+  ],
+  [
+   "فَإِذَا فَرَغْتَ فَٱنصَبْ",
+   "So when you finish, devote yourself earnestly."
+  ],
+  [
+   "وَإِلَىٰ رَبِّكَ فَٱرْغَب",
+   "And turn your longing and hope to your Lord."
+  ]
+ ],
+ "videos": {},
+ "slug": "ash-sharh",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

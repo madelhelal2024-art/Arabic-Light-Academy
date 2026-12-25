@@ -1,0 +1,188 @@
+{
+ "number": 80,
+ "lesson": 35,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "'Abasa",
+ "name_ar": "سُورَةُ عَبَسَ",
+ "seal_ar": "عَبَسَ",
+ "title_en": "Surah 'Abasa",
+ "title_ar": "سورة عبس",
+ "verses": [
+  [
+   "عَبَسَ وَتَوَلَّىٰٓ",
+   "He frowned and turned away."
+  ],
+  [
+   "أَن جَآءَهُ ٱلْأَعْمَىٰ",
+   "Because the blind man had come to him."
+  ],
+  [
+   "وَمَا يُدْرِيكَ لَعَلَّهُۥ يَزَّكَّىٰٓ",
+   "And what could make you know? Perhaps he might purify himself."
+  ],
+  [
+   "أَوْ يَذَّكَّرُ فَتَنفَعَهُ ٱلذِّكْرَىٰٓ",
+   "Or perhaps he will take heed, so the reminder may benefit him."
+  ],
+  [
+   "أَمَّا مَنِ ٱسْتَغْنَىٰ",
+   "As for the one who considered himself self-sufficient,"
+  ],
+  [
+   "فَأَنتَ لَهُۥ تَصَدَّىٰ",
+   "You devote your attention to him."
+  ],
+  [
+   "وَمَا عَلَيْكَ أَلَّا يَزَّكَّىٰ",
+   "Yet you are not responsible if he does not purify himself."
+  ],
+  [
+   "وَأَمَّا مَن جَآءَكَ يَسْعَىٰ",
+   "But as for the one who came to you striving,"
+  ],
+  [
+   "وَهُوَ يَخْشَىٰ",
+   "And he is inwardly reverent."
+  ],
+  [
+   "فَأَنتَ عَنْهُ تَلَهَّىٰ",
+   "You nevertheless turn your attention away from him."
+  ],
+  [
+   "كَلَّآ إِنَّهَا تَذْكِرَةٌ",
+   "No indeed; this is a reminder."
+  ],
+  [
+   "فَمَن شَآءَ ذَكَرَهُۥ",
+   "Whoever wishes may remember it."
+  ],
+  [
+   "فِى صُحُفٍ مُّكَرَّمَةٍ",
+   "It is in honored pages."
+  ],
+  [
+   "مَّرْفُوعَةٍ مُّطَهَّرَةٍۭ",
+   "Exalted and purified."
+  ],
+  [
+   "بِأَيْدِى سَفَرَةٍ",
+   "In the hands of scribes or noble messengers."
+  ],
+  [
+   "كِرَامٍۭ بَرَرَةٍ",
+   "Honorable and righteous."
+  ],
+  [
+   "قُتِلَ ٱلْإِنسَٰنُ مَآ أَكْفَرَهُۥ",
+   "May man be rebuked! How profoundly ungrateful he is!"
+  ],
+  [
+   "مِنْ أَىِّ شَىْءٍ خَلَقَهُۥ",
+   "From what substance did He create him?"
+  ],
+  [
+   "مِن نُّطْفَةٍ خَلَقَهُۥ فَقَدَّرَهُۥ",
+   "From a drop He created him, then determined his measure."
+  ],
+  [
+   "ثُمَّ ٱلسَّبِيلَ يَسَّرَهُۥ",
+   "Then He made the path easy for him."
+  ],
+  [
+   "ثُمَّ أَمَاتَهُۥ فَأَقْبَرَهُۥ",
+   "Then He caused his death and provided him a grave."
+  ],
+  [
+   "ثُمَّ إِذَا شَآءَ أَنشَرَهُۥ",
+   "Then, when He wills, He will raise him again."
+  ],
+  [
+   "كَلَّا لَمَّا يَقْضِ مَآ أَمَرَهُۥ",
+   "No indeed; he has not yet fulfilled what He commanded him."
+  ],
+  [
+   "فَلْيَنظُرِ ٱلْإِنسَٰنُ إِلَىٰ طَعَامِهِۦٓ",
+   "Then let the human being consider his food."
+  ],
+  [
+   "أَنَّا صَبَبْنَا ٱلْمَآءَ صَبًّا",
+   "That We poured down water abundantly."
+  ],
+  [
+   "ثُمَّ شَقَقْنَا ٱلْأَرْضَ شَقًّا",
+   "Then We split the earth open."
+  ],
+  [
+   "فَأَنۢبَتْنَا فِيهَا حَبًّا",
+   "And We caused grain to grow there."
+  ],
+  [
+   "وَعِنَبًا وَقَضْبًا",
+   "And grapes and tender forage plants."
+  ],
+  [
+   "وَزَيْتُونًا وَنَخْلًا",
+   "And olive trees and date palms."
+  ],
+  [
+   "وَحَدَآئِقَ غُلْبًا",
+   "And thickly planted gardens."
+  ],
+  [
+   "وَفَٰكِهَةً وَأَبًّا",
+   "And fruit and pasture."
+  ],
+  [
+   "مَّتَٰعًا لَّكُمْ وَلِأَنْعَٰمِكُمْ",
+   "As provision for you and your livestock."
+  ],
+  [
+   "فَإِذَا جَآءَتِ ٱلصَّآخَّةُ",
+   "But when the overwhelming blast comes,"
+  ],
+  [
+   "يَوْمَ يَفِرُّ ٱلْمَرْءُ مِنْ أَخِيهِ",
+   "On the Day a person flees from his brother,"
+  ],
+  [
+   "وَأُمِّهِۦ وَأَبِيهِ",
+   "And from his mother and father,"
+  ],
+  [
+   "وَصَٰحِبَتِهِۦ وَبَنِيهِ",
+   "And from his spouse and children."
+  ],
+  [
+   "لِكُلِّ ٱمْرِئٍ مِّنْهُمْ يَوْمَئِذٍ شَأْنٌ يُغْنِيهِ",
+   "Each person that Day has enough concern of his own."
+  ],
+  [
+   "وُجُوهٌ يَوْمَئِذٍ مُّسْفِرَةٌ",
+   "Some faces that Day will be radiant,"
+  ],
+  [
+   "ضَاحِكَةٌ مُّسْتَبْشِرَةٌ",
+   "Smiling, full of glad expectation."
+  ],
+  [
+   "وَوُجُوهٌ يَوْمَئِذٍ عَلَيْهَا غَبَرَةٌ",
+   "Other faces that Day will be covered with dust."
+  ],
+  [
+   "تَرْهَقُهَا قَتَرَةٌ",
+   "Gloom will envelop them."
+  ],
+  [
+   "أُو۟لَٰٓئِكَ هُمُ ٱلْكَفَرَةُ ٱلْفَجَرَةُ",
+   "Those are the disbelievers, the defiantly wicked."
+  ]
+ ],
+ "videos": {},
+ "slug": "abasa",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}

@@ -4,7 +4,8 @@
     python3 lessons/build.py lessons/surahs/113-al-falaq
 
 Reads <folder>/surah.json and the four book files (student.py, workbook.py,
-grammar.py, irab.py; any that exist), and writes <folder>/out/<book>.html.
+grammar.py, irab.py; any that exist) or, for books imported from Word with
+import_docx.py, its content.json, and writes <folder>/out/<book>.html.
 With internet access it saves Al-Minshawi's word timings for the surah to
 <folder>/timings.json first; without it the lessons fetch them when opened.
 Then it checks each file: size under 4 MB, every multiple-choice answer key in
@@ -22,7 +23,8 @@ def fetch_timings(folder, number):
         return "kept"
     url = "https://api.qurancdn.com/api/qdc/audio/reciters/9/audio_files?chapter=%d&segments=true" % number
     try:
-        with urllib.request.urlopen(url, timeout=20) as r:
+        with urllib.request.urlopen(
+            urllib.request.Request(url, headers={"User-Agent": "lesson-builder/1.0"}), timeout=20) as r:
             f = json.load(r)["audio_files"][0]
     except Exception as e:  # offline: the lesson fetches them itself
         return "not saved (%s); the lessons will fetch them when opened" % e.__class__.__name__
@@ -66,13 +68,19 @@ def main():
     os.makedirs(os.path.join(folder, "out"), exist_ok=True)
     env = dict(os.environ, SURAH_DIR=folder, PYTHONPATH=os.path.join(HERE, "template"))
     failed = False
+    imported = os.path.join(folder, "content.json")
+    imported = json.load(open(imported, encoding="utf-8")) if os.path.exists(imported) else {}
     for book in BOOKS:
         src = os.path.join(folder, book + ".py")
-        if not os.path.exists(src):
+        out = os.path.join(folder, "out", book + ".html")
+        if os.path.exists(src):
+            command = [src, out]
+        elif book in imported:
+            command = [os.path.join(HERE, "template", "docx_book.py"), book, out]
+        else:
             print("  %-9s skipped (no %s.py)" % (book, book))
             continue
-        out = os.path.join(folder, "out", book + ".html")
-        run = subprocess.run([sys.executable, src, out], cwd=folder, env=env, capture_output=True, text=True)
+        run = subprocess.run([sys.executable, *command], cwd=folder, env=env, capture_output=True, text=True)
         if run.returncode:
             failed = True
             print("  %-9s FAILED\n%s" % (book, run.stderr[-3000:]))

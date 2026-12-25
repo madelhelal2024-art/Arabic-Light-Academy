@@ -1,0 +1,32 @@
+{
+ "number": 108,
+ "lesson": 7,
+ "juz": 30,
+ "juz_name_en": "Juzʾ ʿAmma",
+ "juz_name_ar": "جزء عمّ",
+ "name_en": "Al-Kawthar",
+ "name_ar": "سُورَةُ الْكَوْثَرِ",
+ "seal_ar": "الْكَوْثَر",
+ "title_en": "Surah Al-Kawthar",
+ "title_ar": "سورة الكوثر",
+ "verses": [
+  [
+   "إِنَّآ أَعْطَيْنَٰكَ ٱلْكَوْثَرَ",
+   "Indeed, We have granted you abundant good (al-Kawthar)."
+  ],
+  [
+   "فَصَلِّ لِرَبِّكَ وَٱنْحَرْ",
+   "So pray to your Lord and sacrifice."
+  ],
+  [
+   "إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ",
+   "Indeed, the one who hates you is the one cut off."
+  ]
+ ],
+ "videos": {},
+ "slug": "al-kawthar",
+ "series": "Qur'anic Arabic",
+ "volume_part": "Juz 'Amma",
+ "free": false,
+ "status": "Published"
+}
