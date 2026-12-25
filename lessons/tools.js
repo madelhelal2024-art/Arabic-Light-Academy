@@ -84,7 +84,9 @@ async function check(b) {
 async function upload(b) {
   const password = process.env.ADMIN_PASSWORD;
   if (!site || !email || !password) throw new Error("Give the site, the admin email and ADMIN_PASSWORD");
-  const ctx = await b.newContext({ baseURL: site });
+  // Direct requests do not read the machine's proxy setting by themselves.
+  const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
+  const ctx = await b.newContext({ baseURL: site, proxy });
   const p = await ctx.newPage();
   if (process.env.SHARE) await p.goto("/?_vercel_share=" + process.env.SHARE);
   await p.goto("/login");
@@ -93,30 +95,47 @@ async function upload(b) {
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await p.waitForURL(/\/lms\/admin/, { timeout: 30000 });
   const H = { Origin: new URL(site).origin, "X-Academy": "1" };
+  // 409: someone else saved at the same moment; 503: the database is busy.
+  // Nothing was written in either case, so wait and send again. Upload surahs
+  // one after the other: several at once slow the site down for everybody.
+  const post = async (options) => {
+    for (let n = 0; ; n++) {
+      const r = await p.request.post("/api/academy", { headers: H, ...options });
+      if (![409, 503].includes(r.status()) || n === 6) return r;
+      await new Promise((done) => setTimeout(done, r.status() === 503 ? 5000 : 1000));
+    }
+  };
   const act = async (d) => {
-    const r = await p.request.post("/api/academy", { headers: H, data: d });
+    const r = await post({ data: d });
     const j = await r.json();
     if (r.status() !== 200) throw new Error(d.action + ": " + JSON.stringify(j));
     return j;
   };
   const send = async (file, type) => {
-    const r = await p.request.post("/api/academy", {
-      headers: H,
+    const r = await post({
       multipart: { file: { name: path.basename(file), mimeType: type, buffer: fs.readFileSync(file) } },
     });
     if (r.status() !== 200) throw new Error("upload " + file + ": " + r.status() + " " + (await r.text()));
     return (await r.json()).fileId;
   };
-  const rows = async () => (await (await p.request.get("/api/academy")).json()).rows;
+  const rows = async () => {
+    for (let n = 0; ; n++) {
+      const r = await p.request.get("/api/academy");
+      if (r.status() === 200) return (await r.json()).rows;
+      if (n === 6) throw new Error("Reading the library: " + r.status());
+      await new Promise((done) => setTimeout(done, 5000));
+    }
+  };
   const series = meta.series || "Qur'anic Arabic";
   const part = meta.volume_part || "Juz 'Amma";
-  const vol = (await rows()).find(
+  const all = await rows();
+  const vol = all.find(
     (r) => r.kind === "book" && r.format === "series" && r.bookSeries === series && r.part === part,
   );
   if (!vol) throw new Error("No series volume " + series + " · " + part + " (create it in Library first)");
   const position = Number(meta.lesson);
   const picture = fs.existsSync(out("surah.jpg")) ? await send(out("surah.jpg"), "image/jpeg") : undefined;
-  const have = (await rows()).filter((r) => r.kind === "readlesson" && r.ref === vol.id);
+  const have = all.filter((r) => r.kind === "readlesson" && r.ref === vol.id);
   for (const [book, name] of BOOKS) {
     if (!fs.existsSync(out(book + ".html"))) continue;
     const shelf = (vol.shelves || []).findIndex((s) => s.en.toLowerCase() === name.toLowerCase());
