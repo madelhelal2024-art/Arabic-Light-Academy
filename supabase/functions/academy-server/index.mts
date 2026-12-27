@@ -6,6 +6,7 @@ const bytes=(v:string)=>Uint8Array.from(atob(v),c=>c.charCodeAt(0))
 const keys=await Promise.all([
  'MCowBQYDK2VwAyEA3Qcse5oVllArRvpb6MkZFx0ILbcJDJd5BWt6OO0UOss=', // arabic-light-academy-studio-preview
  'MCowBQYDK2VwAyEAYbWTCWvSOy3oLRG05UolFpiMnOqW6xB1V2NmAPeUyqc=', // arabic-light-academy-new
+ 'MCowBQYDK2VwAyEAnrMYkzaL275r6CMeSMGAx2IlChG0c+iYtQ1OlUHNKVg=', // portal.arabiclightacademy.com (MonsterASP)
 ].map(k=>crypto.subtle.importKey('spki',bytes(k),{name:'Ed25519'},false,['verify'])))
 const signed=async(auth:string,text:string)=>{
  for(const key of keys)if(await crypto.subtle.verify({name:'Ed25519'},key,bytes(auth),new TextEncoder().encode(text)))return true

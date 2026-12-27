@@ -27,7 +27,7 @@ if (!existsSync(join(site, "server.js"))) throw Error("The standalone build is m
 cpSync(join(root, ".next/static"), join(site, ".next/static"), { recursive: true });
 cpSync(join(root, "public"), join(site, "public"), { recursive: true });
 cpSync(join(here, "start.js"), join(site, "start.js"));
-writeFileSync(join(site, "web.config"), readFileSync(join(here, "web.config"), "utf8").replace("__STAGE__", stage));
+writeFileSync(join(site, "web.config"), readFileSync(join(here, "web.config"), "utf8").replace("__STAGE__", stage).replace("__SITE__", stage === "production" ? "https://arabiclightacademy.com" : "https://portal.arabiclightacademy.com"));
 mkdirSync(join(site, "logs"), { recursive: true });
 writeFileSync(join(site, "logs/readme.txt"), "Node.js output goes here when stdoutLogEnabled is true in web.config.\n");
 
