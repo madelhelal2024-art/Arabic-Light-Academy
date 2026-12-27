@@ -7,9 +7,10 @@
 // brand colours keep their hue but are lightened enough to read on dark.
 // Runs before every build (npm run build); run it by hand with
 // `node scripts/dark-css.mjs`.
+import { fileURLToPath } from "node:url";
 import { readFileSync, writeFileSync } from "node:fs";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (p) => readFileSync(ROOT + p, "utf8");
 
 // ---- colours -------------------------------------------------------------

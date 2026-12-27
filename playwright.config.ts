@@ -15,7 +15,8 @@ export default defineConfig({
   testMatch: "**/*.spec.ts",
   workers: 1,
   timeout: 32000,
-  reporter: "line",
+  // On GitHub a failed test is named on the run's page.
+  reporter: process.env.CI ? [["github"], ["line"]] : "line",
   use: {
     actionTimeout: 8000,
     baseURL: "http://127.0.0.1:3215",

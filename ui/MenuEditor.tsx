@@ -15,6 +15,7 @@ const special: [string, string, string][] = [
   ["/library/courses", "Courses", "الدورات"],
   ["/blog", "Blog", "المدونة"],
   ["/placement", "Placement test", "اختبار تحديد المستوى"],
+  ["/book-class", "Book a live class", "احجز حصة مباشرة"],
   ["/contact", "Contact", "تواصل معنا"],
   ["/signup", "Sign up", "إنشاء حساب"],
   ["/login", "Sign in", "تسجيل الدخول"],
@@ -35,6 +36,7 @@ export default function MenuEditor({ rows, update }: { rows: Row[]; update: (d: 
   const key = JSON.stringify(siteMenu(layout));
   useEffect(() => {
     if (!touched) setItems(start());
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when the saved menu changes, never over edits here
   }, [key]);
   const set = (list: MenuItem[]) => {
     touch(true);

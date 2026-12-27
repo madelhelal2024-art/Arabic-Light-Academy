@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { record, view, operate, publicRequest } from "../lib/domain.ts";
+import { record, view, operate, publicRequest, zonedInstant } from "../lib/domain.ts";
 const users = ["admin", "student", "teacher", "student", "teacher"].map(
   (role, i) => ({
     id: crypto.randomUUID(),
@@ -819,9 +819,11 @@ test("Notices and audit entries live apart from the snapshot and load per user",
 test("Old sessions and attendance move to the archive with running totals", async () => {
   const { baseline, delta } = await import("../lib/delta.ts");
   const [admin, s1, teacher, s2] = users.map((x) => ({ ...x, enabled: true }));
+  // One clock reading, so a class lasts exactly its minutes on a slow machine.
   const day = 864e5,
+    now = Date.now(),
     at = (days, minutes = 0) =>
-      new Date(Date.now() + days * day + minutes * 60e3).toISOString();
+      new Date(now + days * day + minutes * 60e3).toISOString();
   const courseA = record("course", "A", "Published", admin.id, {
     teacher: teacher.id,
   });
@@ -1308,4 +1310,46 @@ test("Academy emails escape user text and stay silent without a provider", async
   ]);
   assert(!alert.html.includes("<script>") && !alert.text.includes("Country"));
   assert.equal(await mail.sendMail(r), false, "nothing is sent without a key");
+});
+
+test("Live class booking: the visitor's own clock, limits, privacy and status", () => {
+  // Cairo is UTC+2 in winter and UTC+3 in summer; New York changes on 14 March 2027.
+  const at = (d, t, z) => zonedInstant(d, t, z).toISOString();
+  assert.equal(at("2027-01-10", "18:00", "Africa/Cairo"), "2027-01-10T16:00:00.000Z");
+  assert.equal(at("2027-07-10", "18:00", "Africa/Cairo"), "2027-07-10T15:00:00.000Z");
+  assert.equal(at("2027-03-14", "01:30", "America/New_York"), "2027-03-14T06:30:00.000Z");
+  assert.equal(at("2027-03-14", "03:30", "America/New_York"), "2027-03-14T07:30:00.000Z");
+  assert.equal(at("2027-01-10", "00:15", "Asia/Kolkata"), "2027-01-09T18:45:00.000Z");
+  for (const bad of [["2027-02-31", "10:00", "UTC"], ["2027-01-10", "25:00", "UTC"], ["2027-01-10", "10:00", "invented"]])
+    assert.throws(() => at(...bad));
+  const data = structuredClone(state),
+    day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10),
+    p = {
+      kind: "booking",
+      name: "Booker",
+      email: "booker@example.test",
+      learner: "Child",
+      program: "Arabic Language",
+      zone: "Africa/Cairo",
+      date: day(3),
+      time: "18:00",
+    };
+  publicRequest(data, p);
+  const row = data.rows.find((r) => r.kind === "booking");
+  assert.equal(row.start, zonedInstant(p.date, p.time, p.zone).toISOString());
+  assert.equal(row.audience, "Child");
+  assert.throws(() => publicRequest(data, p), (e) => e.status === 429);
+  const refuse = (more) =>
+    assert.throws(() => publicRequest(data, { ...p, email: "z@example.test", ...more }));
+  refuse({ date: day(-2) });
+  refuse({ date: day(120) });
+  refuse({ learner: "Other" });
+  refuse({ phone: "<b>1</b>" });
+  refuse({ website: "spam" });
+  for (const u of [teacher, student, outsider].map((x) => ({ ...x, enabled: true })))
+    assert(!view(data, u).rows.some((r) => r.kind === "booking"));
+  assert(view(data, admin).rows.some((r) => r.id === row.id));
+  assert.throws(() => operate(data, { ...teacher, enabled: true }, { action: "status", id: row.id, status: "Confirmed" }));
+  operate(data, admin, { action: "status", id: row.id, status: "Confirmed", level: "Agreed" });
+  assert.equal(data.rows.find((r) => r.id === row.id).status, "Confirmed");
 });

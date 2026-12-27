@@ -23,6 +23,9 @@ async function shrink(file: File): Promise<File> {
     type: "image/webp",
   });
 }
+// Groups of large records (heavyKinds in lib/domain.ts) this browser has not
+// opened yet: answers leave them out, so every load and save stays small.
+export const skipping = new Set<string>();
 export async function api(p?: any) {
   if (p instanceof FormData) {
     const f = p.get("file");
@@ -34,6 +37,7 @@ export async function api(p?: any) {
     headers: {
       ...(!form ? { "content-type": "application/json" } : {}),
       "X-Academy": "1",
+      ...(skipping.size ? { "X-Skip": [...skipping].join(",") } : {}),
     },
     body: p ? (form ? p : JSON.stringify(p)) : undefined,
     cache: "no-store",

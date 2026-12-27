@@ -206,6 +206,13 @@
     $$("input,select", catalogue).forEach((el) =>
       el.addEventListener("input", apply),
     );
+    // A search in the address (/library?q=…) is applied at once.
+    const asked = new URLSearchParams(location.search).get("q");
+    const searchBox = $("#store-search");
+    if (asked && searchBox) {
+      searchBox.value = asked.slice(0, 100);
+      apply();
+    }
     // The header's Categories menu opens the catalogue on one category.
     const category = new URLSearchParams(location.search).get("category");
     const pickCat = document.querySelector("#store-series");
@@ -220,7 +227,10 @@
   if (viewer) {
     $$(".page-thumb").forEach((b) =>
       b.addEventListener("click", () => {
-        $("img", viewer).src = $("img", b).src;
+        const small = $("img", b),
+          big = $("img", viewer) || viewer.appendChild(new Image());
+        big.src = small.src;
+        big.alt = small.alt;
         viewer.showModal();
       }),
     );
@@ -450,50 +460,42 @@
   }
 })();
 
-// Reader drawer: hidden by default, opens from the start edge or the menu
-// button, closes on leaving it, Escape or ×; the pin keeps it open.
+// The reader's menu: closed until asked for. On a wide screen it then stands
+// beside the lesson, there too in the next lesson, until it is closed; on a
+// phone it opens over the lesson and closes on a choice, a tap outside or
+// Escape.
 (() => {
   const rx = document.querySelector("[data-reader]");
   if (!rx) return;
   const drawer = rx.querySelector(".rx-drawer");
   const menu = rx.querySelector("[data-drawer-open]");
-  const pin = rx.querySelector("[data-drawer-pin]");
   const frame = rx.querySelector(".reader-frame iframe");
-  let timer = 0;
-  const key = "ala-reader-pin";
+  const key = "ala-reader-menu";
+  const beside = () => innerWidth > 1000;
   const set = (open) => {
     rx.classList.toggle("open", open);
-    if (menu) menu.setAttribute("aria-expanded", String(open || rx.classList.contains("pinned")));
+    menu?.setAttribute("aria-expanded", String(open));
   };
-  const pinned = (on) => {
-    rx.classList.toggle("pinned", on);
-    if (pin) pin.setAttribute("aria-pressed", String(on));
+  const choose = (open) => {
+    set(open);
+    if (!beside()) return;
     try {
-      localStorage.setItem(key, on ? "1" : "");
+      localStorage.setItem(key, open ? "1" : "");
     } catch {}
   };
   try {
-    if (localStorage.getItem(key) && innerWidth > 1000) pinned(true);
+    if (localStorage.getItem(key) && beside()) set(true);
   } catch {}
-  rx.querySelector("[data-drawer-edge]")?.addEventListener("mouseenter", () => set(true));
-  drawer.addEventListener("mouseenter", () => clearTimeout(timer));
-  drawer.addEventListener("mouseleave", () => {
-    timer = setTimeout(() => set(false), 350);
-  });
-  menu?.addEventListener("click", () => {
-    if (rx.classList.contains("pinned")) pinned(false);
-    set(!rx.classList.contains("open"));
-  });
-  pin?.addEventListener("click", () => {
-    pinned(!rx.classList.contains("pinned"));
-    set(false);
-  });
+  menu?.addEventListener("click", () => choose(!rx.classList.contains("open")));
   rx.querySelector("[data-drawer-close]")?.addEventListener("click", () => {
-    pinned(false);
-    set(false);
+    choose(false);
+    menu?.focus();
   });
   addEventListener("keydown", (e) => {
-    if (e.key === "Escape") set(false);
+    if (e.key === "Escape" && !beside()) set(false);
+  });
+  document.addEventListener("click", (e) => {
+    if (!beside() && rx.classList.contains("open") && !drawer.contains(e.target) && !menu?.contains(e.target)) set(false);
   });
   // The lesson sends its contents; the drawer lists them and moves the
   // lesson to a section. Only the lesson frame's own messages count.
@@ -502,6 +504,14 @@
     if (!frame || e.source !== frame.contentWindow) return;
     const d = e.data || {};
     if (d.type !== "ala-lesson" || !Array.isArray(d.sections) || !index) return;
+    // In Arabic, the usual section names in Arabic.
+    const name = (t) => {
+      t = String(t).slice(0, 80);
+      if (document.documentElement.lang !== "ar") return t;
+      const words = { Introduction: "مقدمة السورة", Review: "مراجعة", "Final quiz": "الاختبار النهائي", "How to use": "طريقة الاستخدام", "How to read": "طريقة القراءة", "Grammar review": "مراجعة النحو", "Answer key": "مفتاح الإجابات", "Final assessment": "التقييم النهائي", "Integrated practice": "تدريب شامل" };
+      const v = t.match(/^Verse (\d+)$/);
+      return v ? "الآية " + Number(v[1]).toLocaleString("ar-EG") : words[t] || t;
+    };
     const ol = index.querySelector("ol");
     ol.textContent = "";
     d.sections.slice(0, 60).forEach((label, i) => {
@@ -510,47 +520,56 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "rx-link";
-      b.textContent = String(label).slice(0, 80);
+      b.textContent = name(label);
       b.addEventListener("click", () => {
         frame.contentWindow.postMessage({ type: "ala-go", index: i }, "*");
-        if (!rx.classList.contains("pinned")) set(false);
+        if (!beside()) set(false);
       });
       li.append(b);
       ol.append(li);
     });
     index.hidden = false;
-    // The same list drops down at the side; the lesson then hides its own
-    // row of sections.
+    // The same list drops down beside the books' names, verses as a grid of
+    // numbers; the lesson then hides its own row of sections.
     const toc = rx.querySelector("[data-toc]");
     if (toc) {
       const list = toc.querySelector(".rx-toc-list"),
         btn = toc.querySelector(".rx-toc-btn");
       list.textContent = "";
-      // In Arabic, the usual section names in Arabic.
-      const name = (t) => {
-        t = String(t).slice(0, 80);
-        if (document.documentElement.lang !== "ar") return t;
-        const words = { Introduction: "مقدمة السورة", Review: "مراجعة", "Final quiz": "الاختبار النهائي", "How to use": "طريقة الاستخدام", "How to read": "طريقة القراءة", "Grammar review": "مراجعة النحو", "Answer key": "مفتاح الإجابات", "Final assessment": "التقييم النهائي", "Integrated practice": "تدريب شامل" };
-        const v = t.match(/^Verse (\d+)$/);
-        return v ? "الآية " + Number(v[1]).toLocaleString("ar-EG") : words[t] || t;
-      };
       d.sections.slice(0, 60).forEach((label, i) => {
         const li = document.createElement("li");
         const b = document.createElement("button");
         b.type = "button";
-        b.textContent = name(label);
+        const verse = String(label).match(/^Verse (\d+)$/);
+        b.textContent = verse ? (document.documentElement.lang === "ar" ? Number(verse[1]).toLocaleString("ar-EG") : verse[1]) : name(label);
+        if (verse) {
+          li.className = "verse";
+          b.setAttribute("aria-label", name(label));
+        }
         if (i === d.current) b.setAttribute("aria-current", "true");
         b.addEventListener("click", () => {
           frame.contentWindow.postMessage({ type: "ala-go", index: i }, "*");
           list.hidden = true;
           btn.setAttribute("aria-expanded", "false");
+          btn.focus();
         });
         li.append(b);
         list.append(li);
       });
       toc.querySelector("[data-toc-now]").textContent = name(d.sections[d.current] || "");
+      toc.dataset.at = String(d.current);
+      const steps = toc.querySelectorAll("[data-toc-step]");
+      steps.forEach((b) => {
+        const to = d.current + Number(b.dataset.tocStep);
+        b.disabled = to < 0 || to >= Math.min(d.sections.length, 60);
+      });
       if (toc.hidden) {
         toc.hidden = false;
+        steps.forEach((b) =>
+          b.addEventListener("click", () =>
+            frame.contentWindow.postMessage({ type: "ala-go", index: Number(toc.dataset.at) + Number(b.dataset.tocStep) }, "*"),
+          ),
+        );
         btn.addEventListener("click", () => {
           list.hidden = !list.hidden;
           btn.setAttribute("aria-expanded", String(!list.hidden));
@@ -561,6 +580,11 @@
             list.hidden = true;
             btn.setAttribute("aria-expanded", "false");
           }
+        });
+        // A click inside the lesson only takes the focus from this page.
+        addEventListener("blur", () => {
+          list.hidden = true;
+          btn.setAttribute("aria-expanded", "false");
         });
         addEventListener("keydown", (ev) => {
           if (ev.key === "Escape") {

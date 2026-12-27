@@ -2,6 +2,7 @@
 // Exam administration like the original platform: quiz management, quiz
 // details, settings, questions, attempts with question-by-question marking,
 // results and analytics, a student preview, and proctoring.
+import { personLink } from "./links";
 import { levelResult } from "../lib/levels";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -30,6 +31,8 @@ import {
   FileText,
 } from "lucide-react";
 import { activeLocale, tx } from "./i18n";
+import { CountUp, Figure } from "./CountUp";
+import { Filters, Motion } from "./Motion";
 import { api } from "./api";
 import type { Row, User } from "../lib/domain";
 import {
@@ -89,7 +92,9 @@ function Kpi({
     <div className={"kpi tone-" + tone}>
       <span>
         <small>{tx(label)}</small>
-        <b>{value}</b>
+        <b>
+          <Figure>{value}</Figure>
+        </b>
         {note && <em>{note}</em>}
       </span>
       <i>
@@ -1793,7 +1798,8 @@ function ResultsBoard({
         <h3>{tx("Results by program and level")}</h3>
         <small>{tx("Open a level to see each learner's answers.")}</small>
       </div>
-      <div className="program-tabs" role="tablist">
+      <Motion>
+      <Filters on={active} className="program-tabs">
         {programs.map((p) => {
           const n = attempts.filter((a) => programOf(a) === p).length;
           return (
@@ -1811,7 +1817,8 @@ function ResultsBoard({
             </button>
           );
         })}
-      </div>
+      </Filters>
+      </Motion>
       <div className="level-cards">
         {levels.map((l) => {
           const s = summary(inProgram.filter((a) => levelOf(a) === l));
@@ -1859,7 +1866,7 @@ function ResultsBoard({
                 <th>{tx("Score")}</th>
                 <th>{tx("Status")}</th>
                 <th>{tx("Date")}</th>
-                <th></th>
+                <th aria-label={tx("Actions")} />
               </tr>
             </thead>
             <tbody>
@@ -1872,11 +1879,11 @@ function ResultsBoard({
                   return (
                     <tr key={a.id}>
                       <td>
-                        <a href={"#person/" + a.student} target="_blank" rel="noreferrer" dir="auto">
+                        <a href={personLink(a.student)} target="_blank" rel="noreferrer" dir="auto">
                           {name(a.student)}
                         </a>
                       </td>
-                      <td>{t ? <a href={"#person/" + t} target="_blank" rel="noreferrer" dir="auto">{name(t)}</a> : "—"}</td>
+                      <td>{t ? <a href={personLink(t)} target="_blank" rel="noreferrer" dir="auto">{name(t)}</a> : "—"}</td>
                       <td dir="auto">{quizzes.get(a.ref!)?.title || a.title}</td>
                       <td>
                         <span className={"tag " + tone(o.state === "Needs grading" ? null : o.percent)}>
@@ -1913,7 +1920,7 @@ function ResultsBoard({
               const s = summary(inProgram.filter((a) => (courses.get(a.course!)?.teacher || "") === t));
               return (
                 <tr key={t || "none"}>
-                  <td>{t ? <a href={"#person/" + t} target="_blank" rel="noreferrer" dir="auto">{name(t)}</a> : tx("No teacher assigned")}</td>
+                  <td>{t ? <a href={personLink(t)} target="_blank" rel="noreferrer" dir="auto">{name(t)}</a> : tx("No teacher assigned")}</td>
                   <td>{s.learners}</td>
                   <td>{s.attempts}</td>
                   <td>
@@ -2092,7 +2099,7 @@ export function ProctoringManager({
                 <th>{tx("Warnings allowed")}</th>
                 <th>{tx("Violations")}</th>
                 <th>{tx("Status")}</th>
-                <th />
+                <th aria-label={tx("Actions")} />
               </tr>
             </thead>
             <tbody>
@@ -2623,15 +2630,21 @@ export function LevelCards({
             </span>
             <span className="lc-figures">
               <span>
-                <b>{quizzes.length}</b>
+                <b>
+                  <CountUp value={quizzes.length} quick />
+                </b>
                 <small>{tx("exams")}</small>
               </span>
               <span>
-                <b>{learners.length}</b>
+                <b>
+                  <CountUp value={learners.length} quick />
+                </b>
                 <small>{tx("learners took them")}</small>
               </span>
               <span>
-                <b>{average == null ? "—" : average + "%"}</b>
+                <b>
+                  <CountUp value={average == null ? "—" : average + "%"} quick />
+                </b>
                 <small>{tx("Average")}</small>
               </span>
             </span>

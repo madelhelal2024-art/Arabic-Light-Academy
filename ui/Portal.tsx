@@ -1,5 +1,6 @@
 "use client";
 import { Fragment, useContext, useEffect, useRef, useState } from "react";
+import { CountUp, Figure } from "./CountUp";
 import {
   LayoutDashboard,
   PanelLeft,
@@ -45,16 +46,23 @@ import {
 } from "lucide-react";
 import {
   pagedKinds,
+  heavyKinds,
   programs,
   type User,
   type Row,
   type Role,
 } from "../lib/domain";
-import { api } from "./api";
+import { api, skipping } from "./api";
+import Install from "./Install";
+import Needs, { Heavy } from "./Needs";
 import dynamic from "next/dynamic";
+// Small, and empty for many people: loaded with the page so nothing moves.
+import ReadingResults from "./ReadingResults";
+import ScheduleCards from "./ScheduleCards";
 import { useRows, EARLY } from "./shared";
 import type { QuizPage } from "./QuizAdmin";
 import Member from "./Member";
+import { classLink, personLink } from "./links";
 import PersonFile, { MyPayslips, TeacherInvoices } from "./PersonFile";
 import { Payments as PaymentsPage, Subscriptions as SubscriptionsPage } from "./Billing";
 import { ClassFile, CourseAttendance, EnrollmentsBoard, LinkCheck } from "./LiveOps";
@@ -145,10 +153,8 @@ const Builder = later(() => import("./Builder").then((m) => m.default));
 const LessonBoard = later(() => import("../board/ui/Board").then((m) => m.default));
 const Calendar = later(() => import("./Calendar").then((m) => m.default));
 const WeekCalendar = later(() => import("./WeekCalendar").then((m) => m.default));
-const ScheduleCards = later(() => import("./ScheduleCards").then((m) => m.default));
 const ChildReport = later(() => import("./ChildReport").then((m) => m.default));
 const MyShelf = later(() => import("./MyShelf").then((m) => m.default));
-const ReadingResults = later(() => import("./ReadingResults").then((m) => m.default));
 const Permissions = later(() => import("./Permissions").then((m) => m.default));
 type Data = {
   rows: Row[];
@@ -156,12 +162,15 @@ type Data = {
   me: Omit<User, "epoch">;
   version: number;
   blocked: string[];
+  // Groups of large records not loaded yet (administrators).
+  skipped?: string[];
 };
 type Section = [string, any, string[]];
 // Where a notice leads: the page it is about, from its kind of title (so
 // notices sent before this existed lead there too). The first page of the
 // list that the reader's menu has is used.
 const NOTICE_PAGES: [RegExp, string[], string][] = [
+  [/^New class booking/i, ["Class bookings"], "Open the class bookings"],
   [/· (Absent|Late|Present|Excused)$/i, ["Attendance"], "Open the attendance"],
   [/^(Class link|New classes?|Rescheduled|New time|Enrolled|Scheduled|Cancelled)\b/i, ["Class schedule"], "Open the class schedule"],
   [/^Pay statement/i, ["Earnings"], "Open your earnings"],
@@ -190,7 +199,7 @@ const nav: Record<Role, Section[]> = {
     [
       "Site Builder",
       PanelsTopLeft,
-      ["Website Studio", "Design & appearance", "Menus & navigation", "Site settings", "Blog posts", "Announcement bar", "Offer popup", "Placement requests", "Contact inbox"],
+      ["Website Studio", "Design & appearance", "Menus & navigation", "Site settings", "Blog posts", "Announcement bar", "Offer popup", "Placement requests", "Class bookings", "Contact inbox"],
     ],
     [
       "Learning Content",
@@ -403,6 +412,7 @@ const courseViews: Record<string, string> = {
 };
 const kinds: Record<string, string> = {
   "Placement requests": "placement",
+  "Class bookings": "booking",
   "Contact inbox": "contact",
   Courses: "course",
   Curriculum: "lesson",
@@ -430,8 +440,18 @@ const kinds: Record<string, string> = {
   Notes: "note",
   Goals: "goal",
 };
+// A booked time as the clock of the person who booked shows it.
+const inZone = (r: Row) =>
+  r.start
+    ? new Date(r.start).toLocaleString(activeLocale(), {
+        timeZone: r.zone,
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "";
 const statuses: Record<string, string[]> = {
   placement: ["New", "Contacted", "Assessed", "Closed"],
+  booking: ["New", "Contacted", "Confirmed", "Closed"],
   contact: ["New", "Replied", "Closed"],
   course: ["Published", "Draft", "Archived"],
   book: ["Published", "Coming soon", "Draft", "Archived"],
@@ -651,6 +671,7 @@ function Form({
       document.removeEventListener("contextmenu", onMenu);
       document.removeEventListener("fullscreenchange", onScreen);
     };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the rules belong to the proctor record; listening again on every data refresh is not needed
   }, [proctor?.id, agreed]);
   useEffect(() => {
     // Too many warnings end the attempt: it is submitted as it stands.
@@ -663,6 +684,7 @@ function Form({
       formRef.current.noValidate = true;
       formRef.current.requestSubmit();
     }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- checked once for each new warning, so the attempt is submitted once
   }, [warnings]);
   useEffect(
     () => () => {
@@ -726,7 +748,7 @@ function Form({
   if (action === "status") spec.status = opts(statuses[r!.kind]);
   const fields =
     action === "status"
-      ? "status" + (["ticket", "placement"].includes(r!.kind) ? " level?" : "")
+      ? "status" + (["ticket", "placement", "booking"].includes(r!.kind) ? " level?" : "")
       : descriptors[action];
   return (
     <form
@@ -1177,11 +1199,14 @@ export default function Portal({
   initial,
   preview = true,
   lang: startLang = "en",
+  open = "",
 }: {
   initial: Data;
   preview?: boolean;
   // The language the server chose from cookies (see app/lms/[role]/page.tsx).
   lang?: Lang;
+  // The person or class the address asks for (ui/links.ts), drawn at once.
+  open?: string;
 }) {
   useStackedTables();
   useDateFields();
@@ -1210,8 +1235,10 @@ export default function Portal({
   }, []);
   setActiveLang(lang);
   const tr = (text: string) => translate(lang, text);
-  const [d, update] = useState(initial),
-    [page, setPage] = useState("Dashboard"),
+  const [d, setData] = useState(initial),
+    [page, setPage] = useState(
+      open.startsWith("person/") ? "Person file" : open.startsWith("class/") ? "Class file" : "Dashboard",
+    ),
     // An administrator's open course: its details or its unit management.
     [quizView, viewQuiz] = useState<{ id: string; page: QuizPage } | null>(
       null,
@@ -1228,8 +1255,8 @@ export default function Portal({
     [find, search] = useState(""),
     [query, filter] = useState(""),
     [peopleType, peopleFilter] = useState(""),
-    [memberId, selectMember] = useState(""),
-    [classId, selectClass] = useState(""),
+    [memberId, selectMember] = useState(open.startsWith("person/") ? open.slice(7) : ""),
+    [classId, selectClass] = useState(open.startsWith("class/") ? open.slice(6) : ""),
     [status, limit] = useState(""),
     [modal, dialog] = useState(""),
     [item, focus] = useState<Row>(),
@@ -1246,6 +1273,36 @@ export default function Portal({
       total: number;
     }>({ key: "", rows: [], total: 0 }),
     [personRows, setPersonRows] = useState<Row[]>([]);
+  // An answer asked for before a group of large records arrived leaves it
+  // out: the records already here are kept.
+  const update = (next: Data) =>
+    setData((old) => {
+      const late = (next.skipped || []).filter((g) => !(old.skipped || []).includes(g));
+      if (!late.length) return next;
+      const kept = late.flatMap((g) => heavyKinds[g]);
+      return {
+        ...next,
+        skipped: next.skipped!.filter((g) => !late.includes(g)),
+        rows: [...next.rows, ...old.rows.filter((r) => kept.includes(r.kind))],
+      };
+    });
+  useEffect(() => {
+    for (const g of initial.skipped || []) skipping.add(g);
+    return () => skipping.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const heavy = {
+    skipped: d.skipped || [],
+    fetchGroup: async (group: string) => {
+      skipping.delete(group);
+      try {
+        update(await api());
+      } catch (e) {
+        skipping.add(group);
+        throw e;
+      }
+    },
+  };
   const { me, users } = d,
     // Archived history loaded on request; kept apart so refreshes keep it.
     rows = older.length ? [...d.rows, ...older] : d.rows,
@@ -1356,6 +1413,7 @@ export default function Portal({
     .filter((x) => x.status === "Scheduled" && Date.parse(x.end!) >= today)
     .sort((a, b) => a.start!.localeCompare(b.start!));
   const pending = by("placement").filter((r) => r.status === "New");
+  const newBookings = by("booking").filter((r) => r.status === "New");
   // The header's notifications and account menus; one open at a time, closed
   // by a click elsewhere or Escape.
   const [headerMenu, openMenu] = useState<"" | "alerts" | "account">("");
@@ -1548,6 +1606,7 @@ export default function Portal({
       live = false;
       clearTimeout(t);
     };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- pagedKey stands for the list, the search and the status
   }, [pagedMode, pagedKey]);
   // The administrator's dashboard figures, computed on the server.
   const [figures, setFigures] = useState<any>(null);
@@ -1614,14 +1673,20 @@ export default function Portal({
       wait(false);
     }
   }
-  // Each page has its own title in the browser tab (and in history).
+  // The page the address names is drawn now: take the loading sign away.
   useEffect(() => {
+    if (loaded) document.documentElement.removeAttribute("data-opening");
+  }, [loaded]);
+  // Each page has its own title in the browser tab (and in history). While
+  // the page is still opening, the title would name the wrong one.
+  useEffect(() => {
+    if (document.documentElement.hasAttribute("data-opening")) return;
     const name = tx(page) + " · " + tx("Arabic Light Academy");
     document.title = name;
     // On first load the page's own head is applied after this: set it again.
     const later = setTimeout(() => (document.title = name), 300);
     return () => clearTimeout(later);
-  }, [page]);
+  }, [page, loaded]);
   useEffect(() => {
     mount(true);
     function route() {
@@ -1629,6 +1694,9 @@ export default function Portal({
       try {
         label = decodeURIComponent(location.hash.slice(1));
       } catch {}
+      // Moved on from the page the tab was opened for: forget its ?open=.
+      if (location.search && new URLSearchParams(location.search).get("open") !== label)
+        history.replaceState(history.state, "", location.pathname + location.hash);
       // A class's own page (staff), opened in its own tab.
       if (label.startsWith("class/")) {
         selectClass(label.slice(6));
@@ -1847,7 +1915,9 @@ export default function Portal({
           ["Program", r.program],
           ["Country", r.country],
           ["Time zone", r.zone],
-          ["Preferred time", r.period],
+          ["Preferred time", r.kind === "booking" ? inZone(r) : r.period],
+          ["Phone", r.kind === "booking" ? r.phone : ""],
+          ["Who is learning", r.kind === "booking" ? tx(r.audience || "") : ""],
           ["Start", dt(r.start)],
           ["End", dt(r.end)],
           ["Amount", r.amount != null ? "$" + r.amount : ""],
@@ -1895,7 +1965,7 @@ export default function Portal({
           </form>
         )}
         {r.kind === "session" && admin && (
-          <a className="button" href={"#class/" + r.id} target="_blank" rel="noreferrer">
+          <a className="button" href={classLink(r.id)} target="_blank" rel="noreferrer">
             {tx("Open the class page")}
           </a>
         )}
@@ -2094,7 +2164,7 @@ export default function Portal({
           </i>
           <span>
             <small>{tx(label)}</small>
-            <strong suppressHydrationWarning>{v}</strong>
+            <strong suppressHydrationWarning><CountUp value={v} quick={staff} /></strong>
           </span>
           <ArrowUpRight />
         </button>
@@ -2186,6 +2256,7 @@ export default function Portal({
           <button onClick={() => go(staff ? "Reports" : "Progress")}>
             <BarChart3 /> {staff ? tx("Reports") : tx("Progress")}
           </button>
+          <Install lang={lang === "ar" ? "ar" : "en"} />
         </div>
       </section>
       {metrics}
@@ -2434,7 +2505,7 @@ export default function Portal({
                     {admin ? (
                       <a
                         className="button"
-                        href={"#person/" + x.id}
+                        href={personLink(x.id)}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -2469,14 +2540,14 @@ export default function Portal({
           <table>
             <thead>
               <tr>
-                <th>{kind === "placement" ? tx("Learner") : tx("Title")}</th>
+                <th>{["placement", "booking"].includes(kind) ? tx("Learner") : tx("Title")}</th>
                 <th>
-                  {kind === "placement"
+                  {["placement", "booking"].includes(kind)
                     ? tx("Program & local time")
                     : tx("Details")}
                 </th>
                 <th>{tx("Status")}</th>
-                <th>{kind === "session" ? tx("Starts") : tx("Updated")}</th>
+                <th>{["session", "booking"].includes(kind) ? tx("Starts") : tx("Updated")}</th>
                 <th>{tx("Actions")}</th>
               </tr>
             </thead>
@@ -2490,6 +2561,8 @@ export default function Portal({
                   <td>
                     {r.kind === "placement"
                       ? r.program + " · " + r.period + " · " + r.zone
+                      : r.kind === "booking"
+                      ? r.program + " · " + inZone(r) + " · " + r.zone
                       : r.kind === "guardian"
                         ? tx("Parent") + " · " + (name(r.ref) || me.name)
                         : r.amount != null
@@ -2576,11 +2649,19 @@ export default function Portal({
   );
   return (
     <LangContext.Provider value={lang}>
+      <Heavy.Provider value={heavy}>
       <div
         className={"shell " + (hide ? "hide " : "") + (mobile ? "mobile" : "")}
         dir={lang === "ar" ? "rtl" : "ltr"}
         lang={lang}
       >
+        <button
+          type="button"
+          className="skip-link"
+          onClick={() => document.getElementById("content")?.focus()}
+        >
+          {tx("Skip to content")}
+        </button>
         {mobile && (
           <button
             className="scrim"
@@ -2588,7 +2669,7 @@ export default function Portal({
             aria-label={tx("Close menu")}
           />
         )}
-        <aside className="sidebar">
+        <aside className="sidebar" aria-label={tx("Menu")}>
           <a href="/" className="logo" target="_blank" rel="noreferrer">
             <img src="/v18/logo.png" alt={tx("Arabic Light Academy")} />
           </a>
@@ -2602,7 +2683,7 @@ export default function Portal({
             />
             <kbd>⌘ K</kbd>
           </div>
-          <nav>
+          <nav aria-label={tx("Main menu")}>
             <button
               className={page === "Dashboard" ? "active" : ""}
               onClick={() => go("Dashboard")}
@@ -2656,6 +2737,9 @@ export default function Portal({
                         )}
                         {v === "Placement requests" && pending.length > 0 && (
                           <b>{pending.length}</b>
+                        )}
+                        {v === "Class bookings" && newBookings.length > 0 && (
+                          <b>{newBookings.length}</b>
                         )}
                       </button>
                     ))}
@@ -2908,7 +2992,7 @@ export default function Portal({
               </div>
             </div>
           </header>
-          <main className="content">
+          <main className="content" id="content" tabIndex={-1}>
             <div className="crumb">
               <i>
                 <LayoutDashboard />
@@ -3014,7 +3098,9 @@ export default function Portal({
             ) : page === "Integrations" && admin ? (
               <Integrations rows={rows} update={update} />
             ) : page === "Menus & navigation" && admin ? (
-              <MenuEditor rows={rows} update={update} />
+              <Needs group="site">
+                <MenuEditor rows={rows} update={update} />
+              </Needs>
             ) : page === "Site settings" && admin ? (
               <SiteSettings rows={rows} update={update} go={go} />
             ) : page === "Design & appearance" && admin ? (
@@ -3024,12 +3110,14 @@ export default function Portal({
             ) : page === "Announcement bar" && admin ? (
               <SiteBar rows={rows} busy={busy} send={send} />
             ) : page === "Website Studio" || page === "Blog posts" ? (
-              <Builder
-                key={page}
-                posts={page === "Blog posts"}
-                rows={rows}
-                update={update}
-              />
+              <Needs group="site">
+                <Builder
+                  key={page}
+                  posts={page === "Blog posts"}
+                  rows={rows}
+                  update={update}
+                />
+              </Needs>
             ) : page === "Payments" ? (
               <PaymentsPage rows={rows} users={d.users} me={me} busy={busy} send={send} />
             ) : page === "Subscriptions" ? (
@@ -3241,7 +3329,9 @@ export default function Portal({
             ) : page === "Coupons" && admin ? (
               <CouponsAdmin rows={rows} busy={busy} send={send} />
             ) : page === "Question bank" && admin ? (
-              <QuestionBank rows={rows} busy={busy} send={send} />
+              <Needs group="banks">
+                <QuestionBank rows={rows} busy={busy} send={send} />
+              </Needs>
             ) : page === "Quizzes" && admin ? (
               quizView &&
               rows.some((r) => r.kind === "quiz" && r.id === quizView.id) ? (
@@ -3690,6 +3780,7 @@ export default function Portal({
           </div>
         )}
       </div>
+      </Heavy.Provider>
     </LangContext.Provider>
   );
 }
@@ -3740,7 +3831,9 @@ function AdminFigures({ f, go }: { f: any; go: (page: string) => void }) {
         {tiles.map(([k, v, sub, dest]) => (
           <button key={k} onClick={() => go(dest)}>
             <small>{tx(k)}</small>
-            <strong dir="ltr">{v}</strong>
+            <strong dir="ltr">
+              <Figure>{v}</Figure>
+            </strong>
             <span>{sub}</span>
           </button>
         ))}
@@ -3762,7 +3855,7 @@ function AdminFigures({ f, go }: { f: any; go: (page: string) => void }) {
               {f.teachers.map((t: any) => (
                 <tr key={t.id}>
                   <td>
-                    <a href={"#person/" + t.id} target="_blank" rel="noreferrer" dir="auto">
+                    <a href={personLink(t.id)} target="_blank" rel="noreferrer" dir="auto">
                       {t.name}
                     </a>
                   </td>

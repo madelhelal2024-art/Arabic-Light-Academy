@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { CountUp } from "./CountUp";
 import { tx } from "./i18n";
 import {
   BookOpen,
@@ -221,7 +222,9 @@ export default function CourseGallery({
               <Icon />
             </i>
             <span>
-              <b>{n}</b>
+              <b>
+                <CountUp value={n} quick />
+              </b>
               <small>{tx(label)}</small>
             </span>
           </button>

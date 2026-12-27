@@ -1,8 +1,12 @@
+import { breadcrumb } from "../../lib/crumbs";
+import { formMessages } from "../../lib/forms";
 import {
   builtins,
   render,
   published,
   live,
+  initialPage,
+  ASSET_V,
   pageLangs,
   esc,
   programsMenu,
@@ -10,7 +14,7 @@ import {
   promoPopup,
   brandStyle,
   settingsStyle,
-  socialRow,
+  socialRow, installButton,
   themeDefault,
   maintenancePage,
   analyticsTags,
@@ -125,7 +129,7 @@ export async function GET(
     const origin = siteOrigin(req.url);
     const line = (path: string, title: string, about = "") =>
       "- [" + title.replace(/[\[\]]/g, "") + "](" + origin + path + ")" + (about ? ": " + about.replace(/\s+/g, " ").trim().slice(0, 160) : "");
-    const core = ["about", "programs", "arabic", "quran", "tajweed", "islamic", "pricing", "placement", "contact", "blog"]
+    const core = ["about", "programs", "arabic", "quran", "tajweed", "islamic", "pricing", "placement", "book-class", "contact", "blog"]
       .map((n) => [n, published(state, n)] as const)
       .filter(([, p]) => p && !p.noindex)
       .map(([n, p]) => line("/" + n, p!.title, p!.description || p!.blocks[0]?.en.find((x) => x.length > 45) || ""));
@@ -147,6 +151,7 @@ export async function GET(
         "",
         "## Contact",
         "- Free placement test: " + origin + "/placement",
+        "- Book a live class: " + origin + "/book-class",
         "- Contact page: " + origin + "/contact",
         "",
       ].join("\n"),
@@ -161,32 +166,39 @@ export async function GET(
     const urls = Array.from(names).filter(
       (n) =>
         n !== "layout" &&
+        // Closed to search engines in robots.txt.
+        n !== "signup" &&
         published(state, n)?.sitemap &&
         !published(state, n)?.noindex,
     );
+    const origin = siteOrigin(req.url);
+    const entries: { path: string; langs: ("en" | "ar")[]; date?: string }[] = [
+      ...urls.map((n) => ({
+        path: "/" + ({ home: "", bookstore: "library", courses: "library/courses" }[n] ?? n),
+        langs: pageLangs(published(state, n)),
+        date: state.rows.find((r) => r.kind === "publication" && r.slug === n)?.updated,
+      })),
+      ...courseList(state).map((c) => ({ path: "/courses/" + c.id, langs: ["en", "ar"] as ("en" | "ar")[], date: c.updated })),
+      ...bookList(state).map((b) => ({ path: "/library/" + b.id, langs: ["en", "ar"] as ("en" | "ar")[], date: b.updated })),
+    ];
+    const at = (l: string, path: string) => esc(origin + (l !== "ar" ? path : path === "/" ? "/ar" : "/ar" + path));
     return new Response(
-      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-        urls
-          .flatMap((n) =>
-            pageLangs(published(state, n))
-              .map((l) => (l === "ar" ? "/ar" : ""))
-              .map(
-                (lang) =>
-                  "<url><loc>" +
-                  esc(
-                    new URL(
-                      lang +
-                        "/" +
-                        ({
-                          home: "",
-                          bookstore: "library",
-                          courses: "library/courses",
-                        }[n] ?? n),
-                      siteOrigin(req.url),
-                    ).href,
-                  ) +
-                  "</loc></url>",
-              ),
+      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' +
+        entries
+          .flatMap((e) =>
+            e.langs.map(
+              (l) =>
+                "<url><loc>" +
+                at(l, e.path) +
+                "</loc>" +
+                (e.date ? "<lastmod>" + e.date.slice(0, 10) + "</lastmod>" : "") +
+                (e.langs.length > 1
+                  ? [...e.langs.map((x) => [x, x]), ["x-default", "en"]]
+                      .map(([code, x]) => '<xhtml:link rel="alternate" hreflang="' + code + '" href="' + at(x, e.path) + '"/>')
+                      .join("")
+                  : "") +
+                "</url>",
+            ),
           )
           .join("") +
         "</urlset>",
@@ -196,7 +208,7 @@ export async function GET(
   // Store pages under /bookstore/…: product, cart and order status.
   let store = "";
   let reading = false;
-  let storePage: { title: string; description: string; share: string } | null =
+  let storePage: { title: string; description: string; share: string; schema?: object } | null =
     null;
   if (slug.startsWith("bookstore/")) {
     const rest = slug.slice("bookstore/".length);
@@ -312,18 +324,37 @@ export async function GET(
       canonical: "",
     };
   }
-  if (!page || slug === "layout")
-    return new Response('<a href="/">Arabic Light Academy · Home</a>', {
-      status: 404,
-      headers: { "Content-Type": "text/html" },
-    });
+  // No such page: the site's own page says so, with a real 404 status.
+  const missing = !page || slug === "layout";
+  if (!page || missing)
+    page = {
+      ...initialPage("home"),
+      slug: "not-found",
+      title: "Page not found",
+      arTitle: "الصفحة غير موجودة",
+      description: "",
+      arDescription: "",
+      noindex: true,
+      sitemap: false,
+      blocks: [],
+    };
   // A post written in one language: the other language's address leads to it.
   if (page.post && !pageLangs(page).includes(lang))
     return new Response(null, {
       status: 301,
       headers: { Location: (ar ? "" : "/ar") + "/" + slug },
     });
-  let extra = "";
+  let extra = missing
+    ? '<div class="wrap not-found"><h1>' +
+      (ar ? "الصفحة غير موجودة" : "Page not found") +
+      '</h1><p class="lead">' +
+      (ar ? "ربما كان الرابط قديمًا أو مكتوبًا بشكل خاطئ." : "The link may be old or mistyped.") +
+      '</p><div class="actions"><a class="btn" href="' + (ar ? "/ar" : "/") + '">' +
+      (ar ? "الصفحة الرئيسية" : "Go to the home page") +
+      '</a><a class="btn secondary" href="' + base + '/programs">' +
+      (ar ? "البرامج" : "See the programs") +
+      "</a></div></div>"
+    : "";
   const versions = page.post
     ? state.rows.filter(
         (r) => r.slug === slug && r.status === "Published" && r.page?.post,
@@ -387,14 +418,27 @@ export async function GET(
   // The page's address in each language it is published in.
   const tail = parts.join("/");
   const paths: Partial<Record<"en" | "ar", string>> = {};
-  for (const l of pageLangs(page)) paths[l] = l === "ar" ? "/ar/" + tail : "/" + tail;
+  for (const l of pageLangs(page)) paths[l] = l !== "ar" ? "/" + tail : tail ? "/ar/" + tail : "/ar";
+  const markup = fillDynamic(render(page, layout, lang, member, false, extra + notice, dates), state, lang, user || undefined);
+  // The visible breadcrumb, and the same trail for search engines.
+  const drawn = missing
+    ? { html: markup, trail: [] }
+    : breadcrumb(markup, {
+        lang,
+        self: paths[lang] || base + "/" + tail,
+        name: (ar && page.arTitle) || page.title,
+        parents: page.post
+          ? [{ name: ar ? "المدونة" : "Blog", path: base + "/blog" }]
+          : tail.startsWith("library/")
+            ? [{ name: ar ? "المكتبة" : "Library", path: base + "/library" }]
+            : [],
+      });
   const seo = (p: NonNullable<typeof page>, html: string) =>
     seoHead(
       {
         origin,
         lang,
         paths,
-        name: (ar && p.arTitle) || p.title,
         // The same title the page shows in its tab.
         title: (/<title>([^<]*)<\/title>/.exec(html)?.[1] || (ar && p.arTitle) || p.title)
           .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"),
@@ -417,13 +461,7 @@ export async function GET(
               image: settings.shareImage,
             }
           : undefined,
-        crumbs: p.post
-          ? [{ name: ar ? "المدونة" : "Blog", path: (ar ? "/ar" : "") + "/blog" }]
-          : course
-            ? [{ name: ar ? "الدورات" : "Courses", path: (ar ? "/ar" : "") + "/library/courses" }]
-            : storePage
-              ? [{ name: ar ? "المكتبة" : "Library", path: (ar ? "/ar" : "") + "/library" }]
-              : [],
+        trail: drawn.trail,
         extra: p.post
           ? [
               {
@@ -442,10 +480,10 @@ export async function GET(
                 ...(dates ? { datePublished: dates.published, dateModified: dates.updated } : {}),
               },
             ]
-          : course
+          : course || storePage?.schema
           ? [
               JSON.parse(
-                JSON.stringify(course.schema)
+                JSON.stringify(course ? course.schema : storePage!.schema)
                   .replaceAll("__ORIGIN__", origin)
                   .replace(/"image":"\/api\//, '"image":"' + origin + "/api/"),
               ),
@@ -474,10 +512,10 @@ export async function GET(
               "</nav></header>",
           )
           .replace(/<footer\b[\s\S]*?<\/footer>/, "")
-          .replace(/<script src="\/assistant\.js"[^>]*><\/script>/, "")
+          .replace(/<script src="\/assistant\.js[^>]*><\/script>/, "")
           .replace(/<body\b/, '<body data-reader-app');
   return new Response(
-    appMode(withNonce(themeDefault(sizeImages(fillDynamic(render(page, layout, lang, member, false, extra + notice, dates), state, lang, user || undefined)), settings))
+    appMode(withNonce(themeDefault(sizeImages(drawn.html), settings))
       // The language switch opens this same address in the other language.
       // Light / dark switch beside the language switch.
       .replace(
@@ -493,18 +531,35 @@ export async function GET(
         /(<a class="switch" href=")[^"]*(" id="locale">)/,
         (_, a, b) =>
           a +
-          esc((lang === "ar" ? "" : "/ar") + "/" + (parts.join("/") || "")) +
+          esc(lang === "ar" ? "/" + parts.join("/") : ["/ar", ...parts].join("/")) +
           b,
       )
       .replace(/<nav aria-label="Main navigation"[\s\S]*?<\/nav>/, (nav) =>
         programsMenu(nav, lang),
+      )
+      .replace('<p role="status"></p></div></form>', () => {
+        const kind = slug === "book-class" ? "booking" : "other";
+        const text = url.searchParams.has("sent")
+          ? formMessages.sent[kind]
+          : url.searchParams.has("error")
+            ? formMessages.error
+            : null;
+        return '<p role="status">' + (text ? text[ar ? 1 : 0] : "") + "</p></div></form>";
+      })
+      .replace(/aria-label="(Main navigation|Open navigation|Arabic Light Academy home)"/g, (all, label) =>
+        !ar
+          ? all
+          : 'aria-label="' +
+            { "Main navigation": "القائمة الرئيسية", "Open navigation": "فتح القائمة", "Arabic Light Academy home": "أكاديمية نور العربية، الصفحة الرئيسية" }[label as string] +
+            '"',
       )
       // The announcement bar sits right under the header.
       .replace("</header>", () => "</header>" + (reading ? "" : announcementBar(state, lang)))
       // Canonical, hreflang, sharing cards, icons and the JSON-LD graph.
       .replace("</head>", (_m: string, _at: number, whole: string) => seo(page!, whole) + brandStyle(state, lang) + settingsStyle(settings) + analyticsTags({ ga: secret("GA_ID"), pixel: secret("PIXEL_ID"), adsense: secret("ADSENSE_ID") }, nonce) + "</head>")
       // The footer's social links and the help button's WhatsApp number.
-      .replace('<div class="copyright">', () => socialRow(settings, lang) + '<div class="copyright">')
+      .replace('<div class="copyright">', () => socialRow(settings, lang) + installButton(lang) + '<div class="copyright">')
+      .replace(/(<nav\b[^>]*\bid="nav"[^>]*>[\s\S]*?)<\/nav>/, (_: string, menu: string) => menu + installButton(lang) + "</nav>")
       .replace(/<body\b/, () => '<body data-wa="' + (settings?.whatsapp || "") + '"')
       // The offer popup (?promo=1 shows it at once to an administrator).
       // (Before the page's scripts, which look for it when they run.)
@@ -512,10 +567,11 @@ export async function GET(
       .replace(
         "</body>",
         ["bookstore", "courses", "signup"].includes(slug)
-          ? '<script' + (nonce ? ' nonce="' + nonce + '"' : "") + ' src="/store.js"></script></body>'
+          ? '<script' + (nonce ? ' nonce="' + nonce + '"' : "") + ' src="/store.js' + ASSET_V + '"></script></body>'
           : "</body>",
       )),
     {
+      status: missing ? 404 : 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Server-Timing": (clock.mark("render"), clock.header()),
@@ -566,8 +622,8 @@ function signupForm(lang: "en" | "ar", user: User | undefined, course: string) {
       : "") +
     "<small>" +
     (ar
-      ? 'لديك حساب؟ <a href="/login">سجّل الدخول</a>. بإنشاء الحساب توافق على <a href="/ar/policies">السياسات والشروط</a>.'
-      : 'Already have an account? <a href="/login">Sign in</a>. By creating an account you accept the <a href="/policies">policies and terms</a>.') +
+      ? 'لديك حساب؟ <a href="/login">سجّل الدخول</a>. بإنشاء الحساب توافق على <a href="/ar/policies">السياسات والشروط</a> و<a href="/ar/privacy">سياسة الخصوصية</a>.'
+      : 'Already have an account? <a href="/login">Sign in</a>. By creating an account you accept the <a href="/policies">policies and terms</a> and the <a href="/privacy">Privacy Policy</a>.') +
     "</small></form>" +
     '<aside class="signup-steps"><h2>' +
     (ar ? "ماذا يحدث بعد التسجيل؟" : "What happens next?") +

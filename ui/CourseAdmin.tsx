@@ -32,6 +32,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { tx } from "./i18n";
+import { Figure } from "./CountUp";
 import { api } from "./api";
 import type { Row, User } from "../lib/domain";
 import { organize } from "./CourseBuilder";
@@ -173,7 +174,9 @@ function Stat({
     <div className={"kpi tone-" + tone}>
       <span>
         <small>{tx(label)}</small>
-        <b>{value}</b>
+        <b>
+            <Figure>{value}</Figure>
+          </b>
         {note && <em>{note}</em>}
       </span>
       <i>
@@ -1087,7 +1090,7 @@ export function LessonsManager({
   send: Send;
   openCourse: (c: Row) => void;
 }) {
-  const courses = rows.filter((r) => r.kind === "course");
+  const courses = useMemo(() => rows.filter((r) => r.kind === "course"), [rows]);
   const all = useMemo(
     () =>
       courses.flatMap((c) =>
@@ -1095,7 +1098,7 @@ export function LessonsManager({
           u.lessons.map((l, li) => ({ c, u, ui, l, li })),
         ),
       ),
-    [rows],
+    [courses, rows],
   );
   const quizzes = rows.filter((r) => r.kind === "quiz" && r.ref);
   const [query, search] = useState("");
@@ -1521,7 +1524,7 @@ function Roster({
               <th>{tx("Email")}</th>
               <th>{tx("Enrolled")}</th>
               <th>{tx("Progress")}</th>
-              <th />
+              <th aria-label={tx("Actions")} />
             </tr>
           </thead>
           <tbody>

@@ -18,6 +18,7 @@ const pages = [
   "quran-tajweed",
   "pricing",
   "placement",
+  "book-class",
   "contact",
 ];
 const plain = (v: unknown) =>
@@ -99,7 +100,7 @@ export function knowledge(s: State) {
         faq.map((f) => `Q: ${plain(f.title)}\nA: ${plain(f.body)}`).join("\n"),
     );
   out.push(
-    `## Contact\nWhatsApp: +${WHATSAPP} · Contact page: /contact · Free placement test: /placement · Sign up: /signup`,
+    `## Contact\nWhatsApp: +${WHATSAPP} · Contact page: /contact · Free placement test: /placement · Book a live class: /book-class · Sign up: /signup`,
   );
   return out.join("\n\n").slice(0, 60000);
 }

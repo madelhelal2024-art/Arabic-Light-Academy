@@ -1,1 +1,7 @@
 /* Hand-written dark-theme rules for the website (appended to public/dark-site.css). */
+
+/* Home hero across the whole section: the light side turns dark under the words. */
+@media (min-width: 1280px) {
+  html[data-theme="dark"] .ala-hero-art:has(img[src^="/v18/family-wide"])::after { display: block; transform: none; background: linear-gradient(270deg, #1d1814 0 35%, #1d1814e0 40%, #1d181400 47%); }
+  html[data-theme="dark"][dir="ltr"] .ala-hero-art:has(img[src^="/v18/family-wide"])::after { background: linear-gradient(90deg, #1d1814 0 35%, #1d1814e0 40%, #1d181400 47%); }
+}

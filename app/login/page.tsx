@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { api } from "../../ui/api";
+import Install from "../../ui/Install";
 export default function Login() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -150,6 +151,7 @@ export default function Login() {
               "تفتح لوحتك تلقائيًا بعد الدخول.",
             )}
           </small>
+          <Install lang={ar ? "ar" : "en"} />
           <p className="signup-link">
             {t("No account yet?", "ليس لديك حساب؟")}{" "}
             <a href={ar ? "/ar/signup" : "/signup"}>

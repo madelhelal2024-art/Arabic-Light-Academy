@@ -24,6 +24,7 @@ export default function Integrations({ rows, update }: { rows: Row[]; update: (d
   const [msg, setMsg] = useState("");
   const [checks, setChecks] = useState<Record<string, { ok: boolean; detail: string } | "…">>({});
   const recKey = JSON.stringify(rec?.public || {});
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- recKey stands for the saved values
   useEffect(() => setPub({ ...(rec?.public || {}) }), [recKey]);
   const refresh = () =>
     api({ action: "integrationStatus" })

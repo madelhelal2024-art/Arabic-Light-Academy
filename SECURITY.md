@@ -20,3 +20,9 @@ Before rollout test concurrent approvals, expired sessions, revoked roster acces
 # Email and password links · 17 December 2026
 - Password links are HMAC-signed with `ACADEMY_SESSION_SECRET`, expire (60 minutes, or 7 days for new accounts) and work once because they carry the account epoch. Forgot-password answers the same for every address. Links are never logged on Vercel; `ACADEMY_MAIL_LOG_BODY=1` prints bodies only outside Vercel for local testing.
 - Set `ACADEMY_SITE_URL` in production so links always use the public address.
+
+# Workframe 2027 review · 25 December 2026
+- Kept on purpose: the session cookie is `SameSite=Lax`, not `Strict`, so links in e-mails open signed in; every change also needs the same origin and the `X-Academy` header. A form sent without scripts is accepted for public requests only, from the same origin. `X-Frame-Options` is `SAMEORIGIN` because the site builder previews pages in a frame.
+- Imported PDFs (`/api/files/remote`) follow a redirect only while it stays on the original site.
+- Server and browser errors are logged without messages' e-mail addresses or long numbers; visitors never see details.
+- Open, for the owner: enforce the strict policy in production (`CSP_ENFORCE=1`) after a week without `[csp]` lines; two-step sign-in for administrators; `includeSubDomains; preload` on HSTS once every subdomain is on HTTPS.

@@ -720,7 +720,7 @@ export function layoutComponents(
       render: ({ value, onChange }: any) => (
         <div className="pk-icons" role="radiogroup" aria-label={name("الأيقونة", "Icon")}>
           {ICON_NAMES.map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={value === k} title={k} className={value === k ? "on" : ""} onClick={() => onChange(k)} dangerouslySetInnerHTML={{ __html: iconSvg(k, 22) }} />
+            <button key={k} type="button" role="radio" aria-checked={value === k} aria-label={k} title={k} className={value === k ? "on" : ""} onClick={() => onChange(k)} dangerouslySetInnerHTML={{ __html: iconSvg(k, 22) }} />
           ))}
         </div>
       ),

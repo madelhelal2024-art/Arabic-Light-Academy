@@ -638,7 +638,6 @@ export function coursePage(s: State, lang: Lang, id: string, user?: User) {
     '/library/courses">' +
     (ar ? "الدورات" : "Courses") +
     "</a> › " +
-    (c.program ? esc(pick(ar, programs, c.program)) + " › " : "") +
     '<span dir="auto">' +
     esc(c.title) +
     '</span> <a class="cart-link" href="' +

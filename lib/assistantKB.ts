@@ -223,8 +223,8 @@ function entries(s: State, rates: number[]): Entry[] {
         "start",
         "account",
       ],
-      ar: "للبدء: اطلب تحديد المستوى مجانًا من /placement، أو أنشئ حسابك من /signup واختر دورة من /library/courses. فريقنا يرتب معك خطة التعلم.",
-      en: "To start: request a free placement test on /placement, or create your account on /signup and choose a course on /library/courses. Our team will arrange your learning plan with you.",
+      ar: "للبدء: 1) اعرف المستوى الأقرب لك من /programs. 2) احجز اختبار تحديد المستوى المجاني من /placement. 3) احضر حصتك المجانية، واطلبها من /book-class. 4) سجّل من /signup وابدأ حصصك.",
+      en: "To start: 1) find the level closest to you on /programs. 2) Book your free placement test on /placement. 3) Take your free class: ask for it on /book-class. 4) Register on /signup and start your classes.",
     },
     {
       keys: [

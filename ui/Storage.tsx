@@ -336,7 +336,7 @@ export function FileStorage({
               />
               <datalist id="storage-levels">
                 {known.map((l) => (
-                  <option key={l} value={l} />
+                  <option key={l} value={l} label={l} />
                 ))}
               </datalist>
             </label>

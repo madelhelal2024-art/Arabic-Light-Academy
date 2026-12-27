@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Wallet, Users, GraduationCap, BookOpen, FileDown, FileSpreadsheet, AlertTriangle, RefreshCw } from "lucide-react";
 import { activeLocale, tx } from "./i18n";
+import { Figure } from "./CountUp";
+import { Filters, Motion } from "./Motion";
 import { api } from "./api";
 import { A4, a4Sheet, esc, pdfFromPages, saveBlob } from "./payslip";
 import type { Reports as Data, Money } from "../lib/reports";
@@ -191,13 +193,15 @@ export default function Reports({ initial = "overview" }: { initial?: ReportTab 
   const o = d?.overview;
   return (
     <div className="stack reports">
-      <div className="rep-tabs" role="tablist">
+      <Motion>
+      <Filters on={tab} className="rep-tabs">
         {tabs.map(([k, label, Icon]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
             <Icon /> {tx(label)}
           </button>
         ))}
-      </div>
+      </Filters>
+      </Motion>
       <section className="panel rep-period">
         <div className="row">
           {([[7, "7 days"], [30, "30 days"], [90, "90 days"], ["year", "This year"]] as const).map(([v, l]) => (
@@ -224,18 +228,18 @@ export default function Reports({ initial = "overview" }: { initial?: ReportTab 
       ) : tab === "overview" ? (
         <>
           <div className="rep-tiles">
-            <div><small>{tx("Income in period")}</small><b dir="ltr">{money(o!.revenue)}</b></div>
+            <div><small>{tx("Income in period")}</small><b dir="ltr"><Figure>{money(o!.revenue)}</Figure></b></div>
             <div><small>{tx("Active learners")}</small><b>{o!.active} / {o!.learners}</b></div>
-            <div><small>{tx("New learners")}</small><b>{o!.newLearners}</b></div>
-            <div className={o!.atRisk ? "warn" : ""}><small>{tx("Need attention")}</small><b>{o!.atRisk}</b></div>
-            <div><small>{tx("Classes held")}</small><b>{o!.classes}</b></div>
-            <div><small>{tx("Attendance")}</small><b>{dash(o!.attendance, "%")}</b></div>
-            <div><small>{tx("Quiz attempts")}</small><b>{o!.attempts}</b></div>
-            <div><small>{tx("Average mark")}</small><b>{dash(o!.score, "%")}</b></div>
-            <div><small>{tx("Published courses")}</small><b>{o!.courses}</b></div>
-            <div><small>{tx("Teachers")}</small><b>{o!.teachers}</b></div>
-            <div><small>{tx("Waiting for confirmation")}</small><b dir="ltr">{money(o!.pending)}</b></div>
-            <div><small>{tx("Refunds")}</small><b dir="ltr">{money(o!.refunds)}</b></div>
+            <div><small>{tx("New learners")}</small><b><Figure>{o!.newLearners}</Figure></b></div>
+            <div className={o!.atRisk ? "warn" : ""}><small>{tx("Need attention")}</small><b><Figure>{o!.atRisk}</Figure></b></div>
+            <div><small>{tx("Classes held")}</small><b><Figure>{o!.classes}</Figure></b></div>
+            <div><small>{tx("Attendance")}</small><b><Figure>{dash(o!.attendance, "%")}</Figure></b></div>
+            <div><small>{tx("Quiz attempts")}</small><b><Figure>{o!.attempts}</Figure></b></div>
+            <div><small>{tx("Average mark")}</small><b><Figure>{dash(o!.score, "%")}</Figure></b></div>
+            <div><small>{tx("Published courses")}</small><b><Figure>{o!.courses}</Figure></b></div>
+            <div><small>{tx("Teachers")}</small><b><Figure>{o!.teachers}</Figure></b></div>
+            <div><small>{tx("Waiting for confirmation")}</small><b dir="ltr"><Figure>{money(o!.pending)}</Figure></b></div>
+            <div><small>{tx("Refunds")}</small><b dir="ltr"><Figure>{money(o!.refunds)}</Figure></b></div>
           </div>
           <section className="panel stack">
             <div className="row between">

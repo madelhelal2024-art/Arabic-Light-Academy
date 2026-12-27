@@ -917,8 +917,9 @@ export default function Board({
         .catch(() => {});
     }, 1500);
     return () => clearTimeout(id);
+    // The page counts too: both pages of a spread share the same verses.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verses, student]);
+  }, [verses, page, student]);
 
   // Recitation errors (Q3): tap a word with the error tool, choose the type.
   const [errMenu, setErrMenu] = useState<{ k: string; x: number; y: number; word: string } | null>(null);

@@ -389,19 +389,45 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
       ],
     ] as [string, string][]
   ).filter(([, v]) => v);
+  // What the page shows about the book, for search engines. A book that comes
+  // only with the library plan has no price of its own, so it has no offer.
+  const planOnly = b.mode === "Included" && !b.amount;
+  const schema = {
+    "@type": planOnly ? "Book" : ["Product", "Book"],
+    name: b.title,
+    ...(b.body ? { description: b.body.slice(0, 500) } : {}),
+    ...(b.cover ? { image: img(b.cover) } : {}),
+    bookFormat: "https://schema.org/EBook",
+    publisher: { "@id": "__ORIGIN__/#organization" },
+    ...(planOnly
+      ? {}
+      : {
+          sku: b.id,
+          brand: { "@type": "Brand", name: "Arabic Light Academy" },
+          offers: {
+            "@type": "Offer",
+            url: "__ORIGIN__" + base + "/library/" + b.id,
+            price: priceOf(b).toFixed(2),
+            priceCurrency: b.currency || "USD",
+            availability: "https://schema.org/InStock",
+            seller: { "@id": "__ORIGIN__/#organization" },
+          },
+        }),
+  };
   return {
     title: b.title,
     description: (b.body || "").slice(0, 155),
     share: img(b.cover),
+    schema,
     html:
       '<section class="wrap store product" data-store="product">' +
       '<p class="crumbs"><a href="' +
       base +
       '/library">' +
       (ar ? "المكتبة" : "Library") +
-      "</a> · " +
+      '</a> › <span dir="auto">' +
       esc(b.title) +
-      ' <a class="cart-link" href="' +
+      '</span> <a class="cart-link" href="' +
       base +
       '/library/cart">' +
       (ar ? "السلة" : "Cart") +
@@ -469,7 +495,7 @@ export function product(s: State, lang: Lang, id: string, owned: Set<string>) {
       related(s, b, ar, base, owned) +
       '<dialog id="page-view"><button type="button" class="close" aria-label="' +
       (ar ? "إغلاق" : "Close") +
-      '">×</button><img alt=""/></dialog>' +
+      '">×</button></dialog>' +
       "</section>",
   };
 }

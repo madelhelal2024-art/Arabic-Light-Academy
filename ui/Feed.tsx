@@ -115,7 +115,7 @@ export default function Feed({ rows, users, me, busy, send }: Props) {
           <input list="feed-levels" value={level} placeholder={tx("All levels")} onChange={(e) => setLevel(e.target.value)} />
           <datalist id="feed-levels">
             {levels.map((v) => (
-              <option key={v} value={v} />
+              <option key={v} value={v} label={v} />
             ))}
           </datalist>
         </label>

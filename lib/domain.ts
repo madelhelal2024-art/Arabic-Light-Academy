@@ -861,17 +861,27 @@ export function catalog(s: State, u: User): Row[] {
 }
 // Administrator view without the paged kinds. Quizzes carry `answered` so
 // the portal still knows which ones can no longer be edited.
-export function compactView(s: State, u: User) {
+// Large records an administrator's dashboard asks for only when a page that
+// uses them opens: the website's pages with their versions, and the question
+// banks. A request names the groups it does not hold yet ("skip").
+export const heavyKinds: Record<string, string[]> = {
+  site: ["publication", "draft", "revision", "removed"],
+  banks: ["bank"],
+};
+export function compactView(s: State, u: User, skip: string[] = []) {
   const v = view(s, u);
   if (u.role === "student") return { ...v, rows: [...v.rows, ...catalog(s, u)] };
   if (u.role !== "admin") return v;
   const answered = new Set(
     s.rows.filter((r) => r.kind === "submission").map((r) => r.ref),
   );
+  const skipped = Object.keys(heavyKinds).filter((g) => skip.includes(g)),
+    left = [...pagedKinds, ...skipped.flatMap((g) => heavyKinds[g])];
   return {
     ...v,
+    skipped,
     rows: v.rows
-      .filter((r) => !pagedKinds.includes(r.kind))
+      .filter((r) => !left.includes(r.kind))
       .map((r) =>
         r.kind === "quiz" && answered.has(r.id) ? { ...r, answered: true } : r,
       ),
@@ -1292,8 +1302,45 @@ export function record(
     ...props,
   };
 }
+// The moment a clock in the given time zone shows this date and time.
+export function zonedInstant(date: string, time: string, zone: string) {
+  check(
+    /^\d{4}-\d{2}-\d{2}$/.test(date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(time),
+    "Choose a day and a time",
+    400,
+  );
+  const wall = Date.parse(date + "T" + time + ":00Z");
+  check(
+    Number.isFinite(wall) && new Date(wall).toISOString().startsWith(date),
+    "Choose a day and a time",
+    400,
+  );
+  let format: Intl.DateTimeFormat;
+  try {
+    format = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+  } catch {
+    throw new Failure("Invalid time zone");
+  }
+  const offset = (at: number) => {
+    const v = Object.fromEntries(
+      format.formatToParts(at).map((x) => [x.type, Number(x.value)]),
+    );
+    return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute, v.second) - at;
+  };
+  // Twice, so a day when the clocks change comes out right.
+  return new Date(wall - offset(wall - offset(wall)));
+}
 export function publicRequest(s: State, p: any) {
-  choice(p.kind, ["contact", "placement"]);
+  choice(p.kind, ["contact", "placement", "booking"]);
   const email = mail(p.email),
     title = str(p.name, 100, true),
     program = choice(p.program, programs);
@@ -1316,7 +1363,36 @@ export function publicRequest(s: State, p: any) {
         body: str(p.body, 3000, true),
       }),
     );
-  else {
+  else if (p.kind === "booking") {
+    // A live class at a day and time the visitor chose, in their time zone.
+    const zone = str(p.zone, 80, true),
+      start = zonedInstant(str(p.date, 10, true), str(p.time, 5, true), zone),
+      wait = start.getTime() - Date.now(),
+      phone = str(p.phone, 30);
+    check(wait > 0, "Choose a time in the future", 400);
+    check(wait < 91 * 86400000, "Choose a day within the next 90 days", 400);
+    check(!phone || /^\+?[\d\s()-]{7,30}$/.test(phone), "Check the phone number", 400);
+    const owner = placementOwner(s);
+    s.rows.unshift(
+      record("booking", title, "New", "visitor", {
+        email,
+        program,
+        zone,
+        start: start.toISOString(),
+        audience: choice(p.learner, ["Child", "Adult"]),
+        ...(phone ? { phone } : {}),
+        body: str(p.body, 1000),
+        ...(owner ? { teacher: owner.id } : {}),
+      }),
+    );
+    if (owner)
+      s.rows.unshift(
+        record("notice", "New class booking · " + title, "Unread", "visitor", {
+          ref: owner.id,
+          body: program + " · " + zone,
+        }),
+      );
+  } else {
     const zone = str(p.zone, 80, true);
     try {
       new Intl.DateTimeFormat("en", { timeZone: zone });
@@ -3475,6 +3551,7 @@ export function operate(s: State, u: User, p: any) {
     let r = find(p.id);
     const choices: Record<string, string[]> = {
       placement: ["New", "Contacted", "Assessed", "Closed"],
+      booking: ["New", "Contacted", "Confirmed", "Closed"],
       contact: ["New", "Replied", "Closed"],
       course: ["Published", "Draft", "Archived"],
       quiz: ["Published", "Draft"],
@@ -3488,7 +3565,7 @@ export function operate(s: State, u: User, p: any) {
     };
     check(r.mode !== "Schedule request");
     const status = choice(p.status, choices[r.kind] || []);
-    if (r.kind === "placement" || r.kind === "ticket")
+    if (["placement", "booking", "ticket"].includes(r.kind))
       r.level = str(p.level, 1200);
     if (r.kind === "session" && status !== "Cancelled") conflicts(s, r, r.id);
     if (r.kind === "enrollment" && status === "Active") {

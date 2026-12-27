@@ -44,6 +44,7 @@ import type { Row, User as FullUser } from "../lib/domain";
 type User = Omit<FullUser, "epoch">;
 import { embedUrl } from "../lib/embed";
 import { tx } from "./i18n";
+import { Celebrate, Fill, Filters, Fold, Motion, Rise, m } from "./Motion";
 import { ExamRunner } from "./ExamRunner";
 import { LessonBody, organize } from "./CourseBuilder";
 import type { Lesson } from "./LessonStudio";
@@ -410,9 +411,10 @@ export function MyCourses({
       />
     );
   return (
+    <Motion>
     <div className="learn stack">
       <div className="learn-bar">
-        <div className="learn-filters" role="tablist">
+        <Filters on={filter}>
           {FILTERS.map(([f, I]) => (
             <button
               key={f}
@@ -425,7 +427,7 @@ export function MyCourses({
               <I /> {tx(f)} <b>{count(f)}</b>
             </button>
           ))}
-        </div>
+        </Filters>
         <div className="learn-tools">
           <div className="search">
             <Search />
@@ -445,11 +447,12 @@ export function MyCourses({
         {/* The list's heading, for screen readers: course titles sit under it. */}
         <h2 className="sr-only">{tx("My courses")}</h2>
         <div className="learn-grid">
-          {shown.map(({ c, p, since }) => {
+          {shown.map(({ c, p, since }, i) => {
             const next =
               p.lessons.find((l) => !p.done.has(l.id) && !l.locked) || p.lessons[0];
             return (
-              <article className="learn-card" key={c.id}>
+              <Rise at={i} key={c.id}>
+              <article className="learn-card">
                 <button
                   type="button"
                   className="learn-cover"
@@ -503,7 +506,7 @@ export function MyCourses({
                       aria-valuemin={0}
                       aria-valuemax={100}
                     >
-                      <span style={{ width: p.pct + "%" }} />
+                      <Fill pct={p.pct} />
                     </div>
                     <div className="row between">
                       <small>
@@ -554,6 +557,7 @@ export function MyCourses({
                   </div>
                 </div>
               </article>
+              </Rise>
             );
           })}
         </div>
@@ -590,6 +594,7 @@ export function MyCourses({
         </section>
       )}
     </div>
+    </Motion>
   );
 }
 
@@ -646,7 +651,7 @@ function Embedded({ src, title, locked, more = [] }: { src: string; title: strin
           {more.map((m, i) => (
             <div className={"embed-slot " + (m.audio ? "audio" : "doc")} key={i}>
               {locked && /^https:\/\/drive\.google\.com\//.test(m.url) && <span className="embed-shield" aria-hidden />}
-              <iframe key={n} src={m.url} title={title + " " + (i + 2)} allow={m.audio ? "autoplay; encrypted-media" : "fullscreen"} allowFullScreen={!m.audio} sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms" />
+              <iframe key={n} src={m.url} title={`${title} ${i + 2}`} allow={m.audio ? "autoplay; encrypted-media" : "fullscreen"} allowFullScreen={!m.audio} sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms" />
             </div>
           ))}
         </div>
@@ -806,6 +811,7 @@ export function CoursePlayer({
   const [drawer, setDrawer] = useState(false);
   // The lesson's exam, taken here instead of the lesson body.
   const [exam, setExam] = useState<Row | null>(null);
+  const [cheer, setCheer] = useState<"lesson" | "course" | null>(null);
   const phone = () => typeof matchMedia === "function" && matchMedia("(max-width: 900px)").matches;
   const fold = (show: boolean) => {
     showPanel(show);
@@ -831,6 +837,8 @@ export function CoursePlayer({
   const quiz = l && rows.find((r) => r.kind === "quiz" && r.ref === l.id);
   const task = l && rows.find((r) => r.kind === "assignment" && r.ref === l.id);
   return (
+    <Motion>
+    <Celebrate of={cheer} done={() => setCheer(null)} />
     <div className={"study" + (panel ? "" : " no-panel") + (drawer ? " drawer-open" : "") + (preview ? " preview" : "")}>
       <aside className="study-panel" aria-label={tx("Course content")}>
           <div className="study-panel-head">
@@ -854,7 +862,7 @@ export function CoursePlayer({
               <small>{p.pct}%</small>
             </div>
             <div className="bar" role="progressbar" aria-label={tx("Completed")} aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100}>
-              <span style={{ width: p.pct + "%" }} />
+              <Fill pct={p.pct} />
             </div>
           </div>
           <div className="study-units">
@@ -887,7 +895,7 @@ export function CoursePlayer({
                   </small>
                   <ChevronDown />
                 </button>
-                {isOpen && (
+                <Fold open={isOpen}>
                   <ol>
                     {u.lessons.map((x, j) => {
                       const here = x.id === l?.id;
@@ -916,14 +924,20 @@ export function CoursePlayer({
                               title={tx(shut ? "Locked" : fin ? "Completed" : "Not started")}
                               aria-label={tx(shut ? "Locked" : fin ? "Completed" : "Not started")}
                             >
-                              {shut ? <Lock /> : fin ? <CheckCircle2 /> : <Circle />}
+                              {shut ? (
+                                <Lock />
+                              ) : (
+                                <m.span initial={false} animate={{ scale: fin ? [1, 1.6, 1] : 1 }} transition={{ duration: 0.5 }}>
+                                  {fin ? <CheckCircle2 /> : <Circle />}
+                                </m.span>
+                              )}
                             </span>
                           </button>
                         </li>
                       );
                     })}
                   </ol>
-                )}
+                </Fold>
               </section>
             );
           })}
@@ -1030,6 +1044,7 @@ export function CoursePlayer({
                   disabled={busy}
                   onClick={async () => {
                     const ok = await send({ action: "lessonDone", id: l.id, done: !isDone });
+                    if (ok && !isDone) setCheer(p.lessons.every((x) => x.id === l.id || p.done.has(x.id)) ? "course" : "lesson");
                     if (ok && !isDone && next?.id && !next.locked) open(next.id);
                   }}
                 >
@@ -1053,5 +1068,6 @@ export function CoursePlayer({
         )}
       </main>
     </div>
+    </Motion>
   );
 }

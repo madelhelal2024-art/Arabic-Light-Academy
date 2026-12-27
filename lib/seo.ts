@@ -5,19 +5,27 @@
 import sizes from "./imagesizes.json";
 import { WHATSAPP } from "./assistant";
 
-export type Crumb = { name: string; path: string };
+import type { Crumb } from "./crumbs";
+const FAMILY = "/v18/family.webp";
+const FAMILY_SET =
+  'srcset="/v18/family-800.webp 800w, /v18/family.webp 1600w" sizes="(max-width: 650px) 92vw, 58vw"';
+// The home hero picture spans the whole section on wide screens; smaller ones
+// take the plain photo, above or below the words.
+const WIDE = "/v18/family-wide.webp";
+const WIDE_SET = 'srcset="/v18/family-wide-1500.webp 1500w, /v18/family-wide.webp 2400w" sizes="100vw"';
+const NARROW_SET = 'srcset="/v18/family-800.webp 800w, /v18/family.webp 1600w" sizes="100vw"';
+const NARROW = "(max-width: 1279px)";
+const preloadSet = (set: string) => set && " " + set.replace("srcset=", "imagesrcset=").replace("sizes=", "imagesizes=");
 export type SeoInput = {
   origin: string; // https://example.com, no trailing slash
   lang: "en" | "ar";
   // The page's path in each language it exists in, e.g. { en: "/about", ar: "/ar/about" }.
   paths: Partial<Record<"en" | "ar", string>>;
   title: string;
-  // The page's short name, for the breadcrumb trail.
-  name?: string;
   description: string;
   image?: string; // absolute or site-relative
   type: "website" | "article";
-  crumbs: Crumb[]; // without Home; Home is added
+  trail: Crumb[]; // the breadcrumb visitors see (lib/crumbs.ts)
   canonical?: string; // an address set by the editor, which wins
   extra?: object[]; // more schema.org nodes, e.g. a Course
   indexable: boolean;
@@ -43,9 +51,7 @@ export function seoHead(p: SeoInput, html: string) {
   const org = p.origin + "/#organization";
   const site = p.origin + "/#website";
   const pageId = url + "#webpage";
-  const home = { name: p.lang === "ar" ? "الرئيسية" : "Home", path: p.lang === "ar" ? "/ar/" : "/" };
-  const trail = [home, ...p.crumbs.filter((c) => c.path !== self)];
-  if (self !== home.path) trail.push({ name: p.name || p.title, path: self });
+  const trail = p.trail;
   // Social profiles: only those the page itself links to.
   const sameAs = [
     ...new Set(
@@ -78,6 +84,11 @@ export function seoHead(p: SeoInput, html: string) {
       name: "Arabic Light Academy",
       inLanguage: ["en", "ar"],
       publisher: { "@id": org },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: { "@type": "EntryPoint", urlTemplate: p.origin + (p.lang === "ar" ? "/ar" : "") + "/library?q={search_term_string}" },
+        "query-input": "required name=search_term_string",
+      },
     },
     {
       "@type": "WebPage",
@@ -100,11 +111,12 @@ export function seoHead(p: SeoInput, html: string) {
               "@type": "ListItem",
               position: i + 1,
               name: c.name,
-              item: p.origin + c.path,
+              item: abs(p.origin, c.path),
             })),
           },
         ]
       : []),
+    ...faq(html, url, p.lang),
     ...(p.extra || []).map((n) => ({ ...n, mainEntityOfPage: { "@id": pageId } })),
   ];
   const alt = (["en", "ar"] as const).filter((l) => p.paths[l]);
@@ -141,18 +153,82 @@ export function seoHead(p: SeoInput, html: string) {
   // The main picture of the page is fetched first.
   const lcp = /<img\b[^>]*\bfetchpriority="high"[^>]*>/.exec(html)?.[0];
   const lcpSrc = lcp && /\bsrc="([^"]+)"/.exec(lcp)?.[1];
-  if (lcpSrc) tags.push('<link rel="preload" as="image" href="' + lcpSrc + '" fetchpriority="high">');
+  if (lcpSrc === WIDE)
+    tags.push(
+      '<link rel="preload" as="image" media="' + NARROW + '" href="' + FAMILY + '"' + preloadSet(NARROW_SET) + ' fetchpriority="high">',
+      '<link rel="preload" as="image" media="(min-width: 1280px)" href="' + WIDE + '"' + preloadSet(WIDE_SET) + ' fetchpriority="high">',
+    );
+  else if (lcpSrc)
+    tags.push(
+      '<link rel="preload" as="image" href="' + lcpSrc + '"' +
+        preloadSet(/\bsrcset="[^"]*" sizes="[^"]*"/.exec(lcp!)?.[0] || "") +
+        ' fetchpriority="high">',
+    );
   return tags.join("");
+}
+
+// The design's photos that have a small copy (name-640.webp) offer both. The
+// large file kept its name when the photos were replaced (December 2026), so
+// its address carries a version: browsers hold pictures for a month.
+const PHOTOS = "?v=2";
+function photoSet(src: string, w: number, main: boolean) {
+  // The sunset strip beside "Are you ready to start?".
+  if (/^\/v18\/(6|16|68|80)\.webp$/.test(src)) return ' srcset="' + src + PHOTOS + " " + w + 'w" sizes="25vw"';
+  const small = src.replace(".webp", "-640.webp");
+  return Object.hasOwn(sizes, small)
+    ? ' srcset="' + small + " 640w, " + src + PHOTOS + " " + w + 'w" sizes="(max-width: 650px) 92vw, ' + (main ? "58vw" : "40vw") + '"'
+    : "";
 }
 
 // Width and height on the site's own pictures, so the page does not jump
 // while they load.
 export function sizeImages(html: string) {
-  return html.replace(/<img\b(?![^>]*\bwidth=)[^>]*>/g, (tag) => {
+  // The page's first picture loads at once; the rest wait until they are near.
+  const at = html.indexOf("<main");
+  let first = !/<img\b[^>]*fetchpriority="high"/.test(html);
+  const ready =
+    at < 0
+      ? html
+      : html.slice(0, at) +
+        html.slice(at).replace(/<img\b(?![^>]*\b(?:loading|fetchpriority)=)/g, () => {
+          if (!first) return '<img loading="lazy"';
+          first = false;
+          return '<img fetchpriority="high"';
+        });
+  return ready.replace(/<img\b(?![^>]*\bwidth=)[^>]*>/g, (tag) => {
     const src = /\bsrc="([^"?#]+)/.exec(tag)?.[1];
     const wh = src && (sizes as Record<string, number[]>)[src];
-    return wh ? tag.replace(/^<img\b/, '<img width="' + wh[0] + '" height="' + wh[1] + '"') : tag;
+    // Phones take the smaller copy of the large family picture.
+    const set = src === FAMILY ? " " + FAMILY_SET : src === WIDE ? " " + WIDE_SET : wh ? photoSet(src!, wh[0], /fetchpriority="high"/.test(tag)) : "";
+    const img = wh ? tag.replace(/^<img\b/, '<img width="' + wh[0] + '" height="' + wh[1] + '"' + set) : tag;
+    return src === WIDE
+      ? '<picture><source media="' + NARROW + '" width="1600" height="900" ' + NARROW_SET + ">" + img + "</picture>"
+      : img;
   });
+}
+
+// The questions and answers the page shows, as an FAQPage.
+function faq(html: string, url: string, lang: string) {
+  const plain = (v: string) =>
+    v
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ")
+      .trim();
+  const main = html.slice(Math.max(0, html.indexOf("<main")));
+  const items = [...main.matchAll(/<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g)]
+    .map((m) => [plain(m[1]), plain(m[2])])
+    .filter(([q, a]) => /[?؟]$/.test(q) && a);
+  return items.length > 1
+    ? [
+        {
+          "@type": "FAQPage",
+          "@id": url + "#faq",
+          inLanguage: lang,
+          mainEntity: items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+        },
+      ]
+    : [];
 }
 
 function verification(site?: SeoInput["site"]) {

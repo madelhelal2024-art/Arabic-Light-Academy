@@ -3,6 +3,8 @@ import dictionary from "./ar.json";
 import { formatArticle } from "./rich.ts";
 import { THEME_BOOT } from "./theme.ts";
 import { embedUrl } from "./embed.ts";
+import { describe } from "./alts.ts";
+import { requestForm } from "./forms.ts";
 import { checkTree, cleanTree, layoutHtml, type Node as LayoutNode } from "./layout.ts";
 import {
   check,
@@ -103,6 +105,9 @@ export const builtins: Record<string, { cls: string; layers: string[] }> = {
   },
 };
 export const templates: Record<string, Template> = model.templates;
+// The styles' and scripts' version (next.config.mjs), so browsers keep them
+// for a year and still fetch each new release.
+export const ASSET_V = process.env.ASSET_V ? "?v=" + process.env.ASSET_V : "";
 export const extras: Record<string, string> = {
   layout: "Section",
   text: "Text",
@@ -136,6 +141,7 @@ const initialMenu = [
   ["Library", "المكتبة", "/library"],
   ["Blog", "المدونة", "/blog"],
   ["Pricing", "الأسعار", "/pricing"],
+  ["Book a Class", "احجز حصة", "/book-class"],
   ["Contact Us", "تواصل معنا", "/contact"],
 ];
 // Menus saved before the order changed follow the new default; a menu the
@@ -306,7 +312,9 @@ const descriptions: Record<string, [string, string]> = {
   "quranic-arabic": ["Understand the language of the Qur'an: study Quranic vocabulary, grammar and sentence structure in the verses where they appear, with guided practice.", "افهم لغة القرآن: ادرس مفردات القرآن ونحوه وتراكيب جمله في الآيات التي وردت فيها، مع تدريبات موجّهة وأسئلة مراجعة لكل درس."],
   "pricing": ["Compare Arabic Light Academy plans: one-to-one or small-group live classes, monthly hours from 5 to 40, and a flexible option that fits your goals and schedule.", "قارن باقات أكاديمية نور العربية: حصص مباشرة فردية أو في مجموعات صغيرة، وساعات شهرية من 5 إلى 40، مع خيار مرن يناسب أهدافك وجدولك."],
   "placement": ["Request a free placement test: tell us your learning preferences and our team will arrange an assessment and recommend the right level and program for you.", "اطلب تحديد المستوى مجانًا: أخبرنا بتفضيلاتك الدراسية وسيتواصل معك فريقنا لترتيب التقييم واقتراح المستوى والبرنامج المناسبين لك."],
+  "book-class": ["Book a live online class in Arabic, the Qur'an, Tajweed or Islamic studies: choose the program, day and time that suit you, and our team will confirm with you.", "احجز حصة مباشرة أونلاين في اللغة العربية أو القرآن والتجويد أو الدراسات الإسلامية: اختر البرنامج واليوم والوقت المناسب لك، وسيتواصل معك فريقنا لتأكيد الموعد."],
   "contact": ["Contact Arabic Light Academy: send us a message or reach us on WhatsApp with questions about classes, programs, schedules and placement. We're here to help.", "تواصل مع أكاديمية نور العربية: أرسل رسالتك أو راسلنا على واتساب لأي سؤال عن الحصص والبرامج والمواعيد وتحديد المستوى. نحن هنا لمساعدتك."],
+  "privacy": ["How Arabic Light Academy collects, uses and protects your information and your child's, who can see it, how long we keep it and how to ask us to delete it.", "كيف تجمع أكاديمية نور العربية بياناتك وبيانات طفلك وتستخدمها وتحميها، ومن يطّلع عليها، ومدة حفظها، وكيف تطلب تصحيحها أو حذفها في أي وقت."],
   "faq": ["Answers to common questions about Arabic Light Academy: class duration and scheduling, monthly plans and hours, plan changes and arranging a trial or placement.", "إجابات الأسئلة الشائعة عن أكاديمية نور العربية: مدة الحصص ومواعيدها، والباقات والساعات الشهرية، وتغيير الباقة، وترتيب حصة تجريبية أو تحديد المستوى."],
   "blog": ["Articles and learning resources from Arabic Light Academy about learning Arabic, reading the Qur'an, Tajweed and Islamic studies for children and adults.", "مقالات وموارد تعليمية من أكاديمية نور العربية عن تعلّم اللغة العربية وقراءة القرآن الكريم والتجويد والدراسات الإسلامية للأطفال والكبار."],
   "bookstore": ["The Arabic Light Academy library: PDF and interactive books for learning Arabic and the Qur'an, read inside the platform with your account, with free lessons.", "مكتبة أكاديمية نور العربية: كتب PDF وكتب تفاعلية لتعلّم العربية والقرآن، تقرؤها داخل المنصة بحسابك، ومنها دروس مجانية تبدأ بها الآن."],
@@ -333,7 +341,9 @@ export const searchTitles: Record<string, [string, string]> = {
   "quranic-arabic": ["Quranic Arabic: Understand the Quran | Arabic Light Academy", "عربية القرآن: افهم لغة القرآن | أكاديمية نور العربية"],
   "pricing": ["Arabic & Quran Class Plans and Prices | Arabic Light Academy", "أسعار وباقات حصص العربية والقرآن | أكاديمية نور العربية"],
   "placement": ["Free Arabic & Quran Placement Test | Arabic Light Academy", "اختبار تحديد المستوى مجانًا | أكاديمية نور العربية"],
+  "book-class": ["Book a Live Arabic or Quran Class | Arabic Light Academy", "احجز حصة مباشرة في العربية أو القرآن | أكاديمية نور العربية"],
   "contact": ["Contact Us: Arabic & Quran Classes | Arabic Light Academy", "تواصل معنا: حصص العربية والقرآن | أكاديمية نور العربية"],
+  "privacy": ["Privacy Policy | Arabic Light Academy", "سياسة الخصوصية | أكاديمية نور العربية"],
   "faq": ["Frequently Asked Questions | Arabic Light Academy", "الأسئلة الشائعة | أكاديمية نور العربية"],
   "blog": ["Arabic & Quran Learning Blog | Arabic Light Academy", "مدونة تعلّم العربية والقرآن | أكاديمية نور العربية"],
   "bookstore": ["Arabic & Quran Books Library | Arabic Light Academy", "مكتبة كتب العربية والقرآن | أكاديمية نور العربية"],
@@ -344,6 +354,10 @@ export function initialPage(slug: string, post = false): Page {
   const title =
     slug === "home"
       ? "Arabic Light Academy"
+      : slug === "book-class"
+      ? "Book a Live Class"
+      : slug === "privacy"
+      ? "Privacy Policy"
       : slug.replaceAll("-", " ").replace(/\b[a-z]/g, (c) => c.toUpperCase());
   const spec = Object.hasOwn(builtins, slug) ? builtins[slug] : null;
   return {
@@ -356,6 +370,8 @@ export function initialPage(slug: string, post = false): Page {
           "quranic-arabic": "عربية القرآن",
           islamic: "الدراسات الإسلامية",
           placement: "تحديد المستوى",
+          "book-class": "احجز حصة مباشرة",
+          privacy: "سياسة الخصوصية",
           bookstore: "المكتبة",
           courses: "الدورات",
           signup: "إنشاء حساب",
@@ -384,10 +400,29 @@ export function initialPage(slug: string, post = false): Page {
 export function live(p?: Page, now = Date.now()) {
   return !!p && (!p.publishAt || Date.parse(p.publishAt) <= now);
 }
+// Pages saved before the joining steps changed (level, placement test, free
+// class, registration) hold the former steps' words, which no longer fit the
+// section: they get the new ones, and the home page its new picture. A
+// section already saved with the new steps is left as its editor wrote it.
+export function renewed(page: Page): Page {
+  return {
+    ...page,
+    blocks: page.blocks.map((b) => {
+      if (
+        ["home-5", "arabic-steps", "tajweed-steps", "islamic-steps"].includes(b.type) &&
+        b.en.length !== templates[b.type].texts.length
+      )
+        return { ...block(b.type, b.key), style: b.style };
+      if (b.type === "home-0" && ["/v18/1.webp", "/v18/family.webp"].includes(b.images[0]))
+        return { ...b, images: templates["home-0"].images };
+      return b;
+    }),
+  };
+}
 export function published(s: State, slug: string): Page | undefined {
   const pub = s.rows.find((r) => r.kind === "publication" && r.slug === slug)?.page;
   return (
-    (live(pub) ? pub : undefined) ||
+    (pub && live(pub) ? renewed(pub) : undefined) ||
     (Object.hasOwn(builtins, slug) ? initialPage(slug) : undefined)
   );
 }
@@ -397,6 +432,7 @@ export function slugify(val: unknown) {
     /^[a-z][a-z0-9-]*$/.test(v) &&
       ![
         "login",
+        "start",
         "lms",
         "api",
         "ar",
@@ -549,7 +585,7 @@ export function validatePage(p: Page) {
       if (n != null)
         check(Number.isFinite(n) && n >= 0 && n <= 140, "Invalid size", 400);
   }
-  for (const singleton of ["pricing-3", "placement-1", "contact-1"])
+  for (const singleton of ["pricing-3", "placement-1", "contact-1", "book-class-1"])
     check(
       p.blocks.filter((b) => b.type === singleton).length <= 1,
       "Only one instance of each form or price calculator per page",
@@ -716,7 +752,7 @@ export function blockHtml(
     let t = (i: number) => esc(b[lang][i] ?? b.en[i] ?? ""),
       ln = (i: number) => url(b.links[i], lang),
       img = (i: number) => image(b.images[i]),
-      alt = (i: number) => esc(b.alts[i]);
+      alt = (i: number) => esc(describe(b.images[i] || "", b.alts[i] || "", lang));
     let content = "";
     let menu = siteMenu(layout)
       .map(
@@ -815,6 +851,12 @@ export function blockHtml(
                   : text + (b.images[0] ? visual : "")) +
         "</div>";
     }
+    // The request forms: drawn here, sent in place by public/website.js.
+    content = content.replace(
+      /(<form\b[^>]*\bid="(placement|contact|booking)-form")[^>]*><\/form>/,
+      (_, open, kind) =>
+        open + ' data-request method="post" action="/api/academy">' + requestForm(kind, lang) + "</form>",
+    );
     let id = "b" + i + "-" + (selectable ? "e" : "v") + "-" + b.key;
     let styles = [
       style.pad != null ? "padding-block:" + style.pad + "px!important" : "",
@@ -1046,13 +1088,18 @@ export function render(
     (!noindex && adsenseClient()
       ? '<meta name="google-adsense-account" content="' + adsenseClient() + '">'
       : "") +
-    '<script>' + THEME_BOOT + '</script><link rel="stylesheet" href="/v18/site.css"><link rel="stylesheet" href="/website.css"><link rel="stylesheet" href="/dark-site.css"></head><body data-editor="' +
+    '<script>' + THEME_BOOT + '</script>' +
+    ["/v18/site.css", "/website.css", "/dark-site.css", "/install.css"]
+      .map((f) => '<link rel="stylesheet" href="' + f + ASSET_V + '">')
+      .join("") +
+    '</head><body data-editor="' +
     editing +
     '" data-rates="' +
     esc(page.rates.join(",")) +
     '">' +
+    (editing ? "" : '<a class="skip-link" href="#main">' + (rtl ? "انتقل إلى المحتوى" : "Skip to content") + "</a>") +
     prefix +
-    '<main id="main"><section class="' +
+    '<main id="main" tabindex="-1"><section class="' +
     (builtins[detail.slug]?.cls || "page") +
     ' active" id="' +
     esc(detail.slug) +
@@ -1062,9 +1109,17 @@ export function render(
     more +
     "</section></main>" +
     footer +
-    '<script src="/website.js"></script>' +
-    (editing ? "" : '<script src="/assistant.js" defer></script>') +
-    (!editing ? '<script src="/v18/motion.js"></script>' : "") +
+    '<script src="/website.js' + ASSET_V + '"></script>' +
+    (editing ? "" : '<script src="/install.js' + ASSET_V + '" defer></script><script src="/web-vitals.js' + ASSET_V + '" defer></script><script src="/assistant.js' + ASSET_V + '" defer></script>') +
+    // The home title's entrance (GSAP), used by motion.js.
+    (!editing && detail.slug === "home"
+      ? '<script src="/gsap/gsap.min.js' + ASSET_V + '"></script><script src="/gsap/SplitText.min.js' + ASSET_V + '"></script>'
+      : "") +
+    (!editing ? '<script src="/v18/motion.js' + ASSET_V + '"></script>' : "") +
+    // The library's book cards and surah cards.
+    (/class="(volume-books|surah-grid)"/.test(more)
+      ? '<script src="/effects.js' + ASSET_V + '"></script>'
+      : "") +
     "</body></html>"
   );
 }
@@ -1220,6 +1275,10 @@ export function socialRow(st: SiteSettings | undefined, lang: Locale) {
     "</nav>"
   );
 }
+// "Install the app", in the small-screen menu and the footer. Hidden until
+// public/install.js finds that this device can install it.
+export const installButton = (lang: Locale) =>
+  '<button type="button" class="install-btn" data-install hidden>' + (lang === "ar" ? "ثبّت التطبيق" : "Install the app") + "</button>";
 // The visitors' default mode when they have not chosen one.
 export function themeDefault(html: string, st?: SiteSettings) {
   if (!st || st.mode === "device" || !st.mode) return html;

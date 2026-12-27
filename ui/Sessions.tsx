@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { tx } from "./i18n";
+import { Figure } from "./CountUp";
 import type { Row } from "../lib/domain";
 
 type Person = { id: string; name: string; role: string };
@@ -140,7 +141,9 @@ export function LiveSessions({
             <small>
               <Icon /> {tx(label)}
             </small>
-            <b>{value}</b>
+            <b>
+                <Figure>{value as any}</Figure>
+              </b>
           </div>
         ))}
       </div>

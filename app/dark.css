@@ -663,4 +663,12 @@ html[data-theme="dark"]{color-scheme:dark}
 :where(html[data-theme="dark"]) .folder-bar .folder-link{color:#d99670}
 :where(html[data-theme="dark"]) .folder-bar .folder-link:hover{background:#2f2217}
 :where(html[data-theme="dark"]) .figures-wait .figures button{background:linear-gradient(90deg, #261d14 25%, #2d2218 50%, #261d14 75%)}
+:where(html[data-theme="dark"]) .learn-filters.moving button.on b{background:#191d23}
+:where(html[data-theme="dark"]) .celebrate-card{border:1px solid #305a3d;background:#1e2127;color:#72d492}
+:where(html[data-theme="dark"]) .celebrate-card.course{border-color:#5a4531;color:#e18b66}
+:where(html[data-theme="dark"]) .celebrate-card.course svg{color:#efceb4}
+:where(html[data-theme="dark"]) .profile-tabs .filter-light{background:#2b2115}
+:where(html[data-theme="dark"]) .rep-tabs.moving button.on{color:#b4b6be}
+:where(html[data-theme="dark"]) .program-tabs.moving button.on{border-color:#333641}
+:where(html[data-theme="dark"]) .program-tabs.moving button.on .tag{background:#191d23}
 /* Hand-written dark-theme rules for the platform (appended to app/dark.css). */

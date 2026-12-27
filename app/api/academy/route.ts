@@ -1,3 +1,4 @@
+import { requestPages, type RequestKind } from "../../../lib/forms";
 import {
   load,
   save,
@@ -24,6 +25,7 @@ import {
   resetMail,
   welcomeMail,
   placementConfirmation,
+  bookingConfirmation,
   academyAlert,
   storeReceipt,
 } from "../../../lib/mail";
@@ -53,7 +55,9 @@ import { SECRET_NAMES, PUBLIC_NAMES, canStoreSecrets, fromPage, seal, secret } f
 import { reports } from "../../../lib/reports";
 import { NextRequest, after } from "next/server";
 export const dynamic = "force-dynamic";
-export async function GET() {
+// The groups of large records the dashboard says it does not need.
+const skips = (req: NextRequest) => (req.headers.get("x-skip") || "").split(",");
+export async function GET(req: NextRequest) {
   try {
     const clock = stopwatch();
     const snapshot = await load(),
@@ -64,7 +68,7 @@ export async function GET() {
     check(u, "Please sign in", 401);
     await personal(snapshot, u);
     clock.mark("personal");
-    const body = compactView(state, u);
+    const body = compactView(state, u, skips(req));
     clock.mark("view");
     // The day this account last opened the platform (once a day; a failed
     // save is only a missed mark).
@@ -81,11 +85,15 @@ export async function GET() {
 }
 export async function POST(req: NextRequest) {
   try {
+    // A website form sent without the page's script (see lib/forms.ts).
+    const formPost = (req.headers.get("content-type") || "").startsWith(
+      "application/x-www-form-urlencoded",
+    );
     const origin = req.headers.get("origin");
     check(
       origin &&
         new URL(origin).host === req.headers.get("host") &&
-        req.headers.get("x-academy") === "1",
+        (formPost || req.headers.get("x-academy") === "1"),
       "Origin denied",
     );
     const ip = req.headers.get("x-real-ip") || "local";
@@ -97,11 +105,26 @@ export async function POST(req: NextRequest) {
     );
     const fileMode = mime.startsWith("multipart/form-data");
     check(
-      fileMode || mime.startsWith("application/json"),
+      fileMode || formPost || mime.startsWith("application/json"),
       "JSON required",
       415,
     );
-    const p = fileMode ? { action: "file" } : await req.json();
+    const p: any = fileMode
+      ? { action: "file" }
+      : formPost
+        ? Object.fromEntries(await req.formData())
+        : await req.json();
+    check(!formPost || p.action === "request");
+    const back = (result: "sent" | "error") =>
+      new Response(null, {
+        status: 303,
+        headers: {
+          Location:
+            (p.lang === "ar" ? "/ar" : "") +
+            (requestPages[p.kind as RequestKind] || "/contact") +
+            "?" + result + "=1#main",
+        },
+      });
     if (p.action === "logout") {
       await logout();
       return Response.json({ ok: true });
@@ -145,11 +168,25 @@ export async function POST(req: NextRequest) {
       return Response.json({ role, joined });
     }
     if (p.action === "request") {
-      publicRequest(s, p);
+      try {
+        publicRequest(s, p);
+      } catch (e) {
+        if (formPost && e instanceof Failure) return back("error");
+        throw e;
+      }
       await save(snapshot);
       const r = s.rows.find((x) => x.kind === p.kind)!,
-        owner = r.kind === "placement" ? placementOwner(s) : undefined,
-        // The academy inbox, and the director for placement requests.
+        owner = r.kind === "contact" ? undefined : placementOwner(s),
+        // The chosen time as the visitor's own clock shows it.
+        when = (l: "ar" | "en") =>
+          r.start
+            ? new Date(r.start).toLocaleString(l === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+                timeZone: r.zone,
+                dateStyle: "full",
+                timeStyle: "short",
+              })
+            : undefined,
+        // The academy inbox, and the director for placement and booking.
         inboxes = [
           ...new Set(
             [process.env.ADMIN_NOTIFICATION_EMAIL, owner?.email].filter(
@@ -160,15 +197,28 @@ export async function POST(req: NextRequest) {
       after(async () => {
         for (const inbox of inboxes)
           await sendMail(
-            academyAlert(inbox, r.kind as "placement" | "contact", [
+            academyAlert(inbox, r.kind as "placement" | "contact" | "booking", [
               ["Name", r.title],
               ["Email", r.email],
+              ["Phone", r.phone],
+              ["Learner", r.audience],
               ["Program", r.program],
+              ["Requested time", when("en")],
               ["Country", r.country],
               ["Time zone", r.zone],
               ["Preferred time", r.period],
               ["Message", r.body],
             ]),
+          );
+        if (r.kind === "booking")
+          await sendMail(
+            bookingConfirmation(
+              r.email!,
+              r.title,
+              r.program!,
+              { ar: when("ar")!, en: when("en")!, zone: r.zone! },
+              p.lang === "ar" ? "ar" : "en",
+            ),
           );
         if (r.kind === "placement")
           await sendMail(
@@ -180,7 +230,7 @@ export async function POST(req: NextRequest) {
             ),
           );
       });
-      return Response.json({ ok: true });
+      return formPost ? back("sent") : Response.json({ ok: true });
     }
     if (p.action === "forgot") {
       // Same answer whether or not the address has an account.
@@ -676,7 +726,7 @@ export async function POST(req: NextRequest) {
     if (["recite", "unrecite", "recitePlace"].includes(p.action))
       return Response.json(boardRecord(s, u, str(p.student, 64)));
     return Response.json({
-      ...compactView(s, u),
+      ...compactView(s, u, skips(req)),
       fileId,
       uploadUrl,
       uploadType,

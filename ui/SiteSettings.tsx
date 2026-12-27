@@ -55,6 +55,7 @@ export default function SiteSettings({ rows, update, go }: { rows: Row[]; update
   const key = JSON.stringify(saved || null);
   useEffect(() => {
     if (!touched) setV({ ...empty, ...saved });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when the saved settings change, never over edits here
   }, [key]);
   const put = (patch: Partial<Settings_>) => {
     touch(true);

@@ -2,6 +2,7 @@
 // Live teaching for the administration: live courses grouped by teacher with
 // their state, meeting links before classes, a class's own page (who was
 // expected, present, absent), attendance per course, and enrolments.
+import { classLink, personLink } from "./links";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import {
@@ -33,8 +34,8 @@ const when = (v?: string) =>
     : "—";
 const day = (v?: string) =>
   v ? new Date(v).toLocaleDateString(activeLocale(), { day: "numeric", month: "short", year: "numeric" }) : "—";
-const fileOf = (id?: string) => "#person/" + id;
-const classOf = (id: string) => "#class/" + id;
+const fileOf = personLink;
+const classOf = classLink;
 
 // A live course's state from its classes.
 export type CourseState = "Running" | "Starting soon" | "Not started" | "Finished" | "No classes";

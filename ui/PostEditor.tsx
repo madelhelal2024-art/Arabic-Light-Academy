@@ -356,7 +356,7 @@ export default function PostEditor({
               />
               <datalist id="post-categories">
                 {categories.map((c) => (
-                  <option key={c} value={c} />
+                  <option key={c} value={c} label={c} />
                 ))}
               </datalist>
             </label>

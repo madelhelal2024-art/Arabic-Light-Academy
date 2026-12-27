@@ -3,6 +3,7 @@
 // are, how to reach them, and, by role, their learning record and payments
 // (students), their children and follow-up (parents), or their classes,
 // hours and pay statements (teachers). Managing courses stays in Member.
+import { personLink } from "./links";
 import { useEffect, useMemo, useState } from "react";
 import {
   Mail,
@@ -32,7 +33,7 @@ const day = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString(activeLocale(), { day: "numeric", month: "short", year: "numeric" }) : "—";
 const money = (n: number, c = "USD") => n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " " + c;
 // Link to another person's file, in a new tab.
-const fileLink = (id: string) => "#person/" + id;
+const fileLink = personLink;
 
 export default function PersonFile({
   person,
@@ -517,7 +518,7 @@ function TeacherFile({
               <table className="pay-table">
                 <thead>
                   <tr>
-                    <th></th>
+                    <th aria-label={tx("Count this class")} />
                     <th>{tx("Date")}</th>
                     <th>{tx("Course")}</th>
                     <th>{tx("Minutes")}</th>
@@ -590,7 +591,7 @@ function TeacherFile({
                   <th>{tx("Hours")}</th>
                   <th>{tx("Amount")}</th>
                   <th>{tx("Status")}</th>
-                  <th></th>
+                  <th aria-label={tx("Actions")} />
                 </tr>
               </thead>
               <tbody>

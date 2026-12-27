@@ -4,6 +4,7 @@
 // numbers the receipt and opens the class hours), downloads or sends the
 // receipt as a PDF, and refunds. Learners and parents see their own payments
 // and download receipts.
+import { personLink } from "./links";
 import { useMemo, useState } from "react";
 import { FileDown, Send, Plus, Receipt, X, CheckCircle } from "lucide-react";
 import { activeLocale, tx } from "./i18n";
@@ -174,7 +175,7 @@ export function Payments({
                   <th>{tx("Method")}</th>
                   <th>{tx("Date")}</th>
                   <th>{tx("Status")}</th>
-                  <th></th>
+                  <th aria-label={tx("Actions")} />
                 </tr>
               </thead>
               <tbody>
@@ -184,7 +185,7 @@ export function Payments({
                     {me.role !== "student" && (
                       <td>
                         {admin ? (
-                          <a href={"#person/" + r.student} target="_blank" rel="noreferrer" dir="auto">
+                          <a href={personLink(r.student)} target="_blank" rel="noreferrer" dir="auto">
                             {name(r.student)}
                           </a>
                         ) : (
@@ -321,7 +322,7 @@ function PaymentForm({ users, busy, send, done }: { users: Person[]; busy: boole
           <input list="pay-levels" value={f.level} onChange={up("level")} placeholder={tx("e.g. Level 2")} />
           <datalist id="pay-levels">
             {LEVELS.map((x) => (
-              <option key={x} value={x} />
+              <option key={x} value={x} label={x} />
             ))}
           </datalist>
         </label>
@@ -462,7 +463,7 @@ export function Subscriptions({ rows, users, me }: { rows: Row[]; users: Person[
                     {me.role !== "student" && (
                       <td>
                         {me.role === "admin" ? (
-                          <a href={"#person/" + r.student} target="_blank" rel="noreferrer" dir="auto">
+                          <a href={personLink(r.student)} target="_blank" rel="noreferrer" dir="auto">
                             {name(r.student)}
                           </a>
                         ) : (

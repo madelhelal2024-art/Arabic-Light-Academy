@@ -46,6 +46,7 @@ export default function BrandStudio({ rows, update }: { rows: Row[]; update: (d:
   const savedKey = JSON.stringify(saved || null);
   useEffect(() => {
     if (!touched) setB(saved || BRAND_DEFAULT);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when the saved identity changes, never over edits here
   }, [savedKey]);
   const [lang, setLang] = useState<"ar" | "en">("ar");
   const [page, setPage] = useState("");

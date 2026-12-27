@@ -12,6 +12,7 @@ import {
   Globe,
 } from "lucide-react";
 import { tx } from "./i18n";
+import { Filters, Motion } from "./Motion";
 import { api } from "./api";
 import RichText, { RichView } from "./RichText";
 import { payoutMethods, type Row } from "../lib/domain";
@@ -139,7 +140,8 @@ export function Profile({ rows, me, busy, send, go }: Props) {
           </button>
         </div>
       </section>
-      <div className="tabs row" role="tablist">
+      <Motion>
+      <Filters on={tab} className="tabs row profile-tabs">
         {tabs.map((t) => (
           <button
             key={t}
@@ -151,7 +153,8 @@ export function Profile({ rows, me, busy, send, go }: Props) {
             {tx(t)}
           </button>
         ))}
-      </div>
+      </Filters>
+      </Motion>
       {tab === "Overview" && (
         <div className="details-grid reverse">
           <div className="stack">

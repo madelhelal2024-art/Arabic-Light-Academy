@@ -22,8 +22,9 @@
    // The hero's text arrives line by line, the picture after it.
    const copy=hero.firstElementChild, parts=copy&&copy.children.length>1?Array.from(copy.children):[];
    const lines=[...parts,...Array.from(hero.children).slice(parts.length?1:0)];
-   lines.forEach((e,i)=>{e.classList.add('ala-enter');e.style.setProperty('--ala-delay',Math.min(i*120,600)+'ms')});
-   typeAccent(hero);
+   const title=riseTitle(active,hero);
+   lines.forEach((e,i)=>{if(e===title)return;e.classList.add('ala-enter');e.style.setProperty('--ala-delay',Math.min(i*120,600)+'ms')});
+   if(!title)typeAccent(hero);
   }
   floatIcons(active);
   // The bar under a title follows the title: centred or at the start.
@@ -38,6 +39,18 @@
    targets.forEach((e,i)=>{if(e.getBoundingClientRect().top<window.innerHeight-20)return;e.classList.add('ala-reveal');e.style.setProperty('--ala-delay',Math.min(i%4*65,195)+'ms');observer.observe(e)})
   });
   onScroll();
+ }
+ // The home title rises line by line from behind a mask (GSAP SplitText).
+ // Split into lines and words only: letters would break Arabic joining.
+ // Screen readers get the whole title; it goes back to plain text at the end.
+ function riseTitle(active,hero){
+  const h=hero.querySelector('h1');
+  if(active.id!=='home'||!h||!window.gsap||!window.SplitText)return null;
+  if(h.dataset.risen)return h;h.dataset.risen='1';
+  gsap.registerPlugin(SplitText);
+  SplitText.create(h,{type:'lines,words',mask:'lines',linesClass:'ala-line',autoSplit:true,
+   onSplit:self=>gsap.from(self.words,{yPercent:115,duration:.95,stagger:.07,delay:.1,ease:'power4.out',onComplete:()=>self.revert()})});
+  return h;
  }
  // The highlighted words of the hero title are typed once, with a blinking
  // caret; screen readers get the whole title at once. The untyped letters

@@ -181,11 +181,26 @@
         "policies-1"
       ]
     },
+    "privacy": {
+      "cls": "page",
+      "layers": [
+        "privacy-0",
+        "privacy-1"
+      ]
+    },
     "placement": {
       "cls": "page",
       "layers": [
         "placement-0",
         "placement-1"
+      ]
+    },
+    "book-class": {
+      "cls": "page",
+      "layers": [
+        "book-class-0",
+        "book-class-1",
+        "book-class-2"
       ]
     },
     "bookstore": {
@@ -245,7 +260,7 @@
         "/programs"
       ],
       "images": [
-        "/v18/1.webp"
+        "/v18/family-wide.webp"
       ],
       "alts": [
         "academy learning scene"
@@ -340,24 +355,28 @@
       "label": "Flexible Learning Options"
     },
     "home-5": {
-      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2><p>__T1__</p></div><div class=\"grid three\"><article class=\"card\"><span class=\"step\">01</span><h3>__T2__</h3><p>__T3__</p><a class=\"btn secondary small\" target=\"_blank\" rel=\"noopener\" href=\"__L0__\">__T8__</a></article><article class=\"card\"><span class=\"step\">02</span><h3>__T4__</h3><p>__T5__</p><a class=\"btn secondary small\" target=\"_blank\" rel=\"noopener\" href=\"__L1__\">__T9__</a></article><article class=\"card\"><span class=\"step\">03</span><h3>__T6__</h3><p>__T7__</p><a class=\"btn secondary small\" target=\"_blank\" rel=\"noopener\" href=\"__L2__\">__T10__</a></article></div></div></div>",
+      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2><p>__T1__</p></div><div class=\"grid four\"><article class=\"card\"><span class=\"step\">01</span><h3>__T2__</h3><p>__T3__</p><a class=\"btn secondary small\" target=\"_blank\" rel=\"noopener\" href=\"__L0__\">__T10__</a></article><article class=\"card\"><span class=\"step\">02</span><h3>__T4__</h3><p>__T5__</p><a class=\"btn secondary small\" target=\"_blank\" rel=\"noopener\" href=\"__L1__\">__T11__</a></article><article class=\"card\"><span class=\"step\">03</span><h3>__T6__</h3><p>__T7__</p><a class=\"btn secondary small\" target=\"_blank\" rel=\"noopener\" href=\"__L2__\">__T12__</a></article><article class=\"card\"><span class=\"step\">04</span><h3>__T8__</h3><p>__T9__</p><a class=\"btn secondary small\" target=\"_blank\" rel=\"noopener\" href=\"__L3__\">__T13__</a></article></div></div></div>",
       "texts": [
         "Your Learning Journey",
-        "Three simple steps to get started.",
-        "Create your account",
-        "One free account for your courses, live classes, books and progress.",
-        "Choose your course",
-        "Join a course from the catalogue, or request a free placement test and we suggest the right level.",
-        "Study in your platform",
-        "Lessons, live classes in your schedule, quizzes and your books — all in one place.",
-        "Create an account →",
-        "Browse courses →",
-        "Sign in →"
+        "Four simple steps to get started.",
+        "Find the right level for you",
+        "See our programs and their levels, and choose the one closest to you or your child.",
+        "Book your placement test",
+        "Send your details and we arrange a time with you. The test is free and confirms your level.",
+        "Take your free class",
+        "Meet your teacher in a free live class and see how we teach.",
+        "Register and start",
+        "Create your account, choose your plan and start your live classes.",
+        "Explore the programs →",
+        "Book the test →",
+        "Book your free class →",
+        "Create an account →"
       ],
       "links": [
-        "/signup",
-        "/library/courses",
-        "/login"
+        "/programs",
+        "/placement",
+        "/book-class",
+        "/signup"
       ],
       "images": [],
       "alts": [],
@@ -1657,7 +1676,7 @@
         "/pricing"
       ],
       "images": [
-        "/v18/60.webp"
+        "/v18/islamic-studies.webp"
       ],
       "alts": [
         "academy learning scene"
@@ -2041,7 +2060,7 @@
       ],
       "images": [
         "/v18/76.webp",
-        "/v18/77.webp"
+        "/v18/small-group.webp"
       ],
       "alts": [
         "individual learning",
@@ -2402,18 +2421,159 @@
       "label": "Policies &"
     },
     "policies-1": {
-      "html": "<div class=\"section\"><div class=\"wrap\"><div class=\"note\">__T0__</div><div class=\"grid two\"><article class=\"card\"><h3>__T1__</h3><p>__T2__</p></article><article class=\"card\"><h3>__T3__</h3><p>__T4__</p></article></div></div></div>",
+      "html": "<div class=\"section\"><div class=\"wrap\"><p class=\"lead\">__T0__</p><div class=\"grid two\"><article class=\"card\"><h2>__T1__</h2><p>__T2__</p><p><a class=\"btn secondary\" href=\"__L0__\">__T5__</a></p></article><article class=\"card\"><h2>__T3__</h2><p>__T4__</p><p><a class=\"btn secondary\" href=\"__L1__\">__T6__</a></p></article></div></div></div>",
       "texts": [
-        "Policy placeholders for academy approval. This preview does not establish binding subscription, refund or privacy terms. Only use fictional test data in this preview.",
+        "These terms apply to our website, learning platform and live classes.",
         "Privacy and child safeguarding",
-        "Publish approved privacy, parental consent and safeguarding policies before collecting learner information.",
+        "Our Privacy Policy explains what information we collect, how we protect children’s information, and how to ask for it to be corrected or deleted.",
         "Payment, cancellation and refund",
-        "Publish approved terms, including renewal, cancellation and refund conditions, before enabling transactions."
+        "The price is shown before you pay. Ask us about renewal, cancellation and refund before subscribing, and we will confirm the conditions to you in writing.",
+        "Read the Privacy Policy",
+        "Contact us"
+      ],
+      "links": [
+        "/privacy",
+        "/contact"
+      ],
+      "images": [],
+      "alts": [],
+      "label": "Policies & terms",
+      "ar": [
+        "تسري هذه الشروط على موقعنا ومنصتنا التعليمية وحصصنا المباشرة.",
+        "الخصوصية وحماية الأطفال",
+        "توضّح سياسة الخصوصية البيانات التي نجمعها، وكيف نحمي بيانات الأطفال، وكيف تطلب تصحيحها أو حذفها.",
+        "الدفع والإلغاء والاسترداد",
+        "يظهر لك السعر قبل الدفع. اسألنا عن التجديد والإلغاء والاسترداد قبل الاشتراك، وسنؤكد لك الشروط كتابةً.",
+        "اقرأ سياسة الخصوصية",
+        "تواصل معنا"
+      ]
+    },
+    "privacy-0": {
+      "html": "<div class=\"page-title\"><div class=\"wrap\"><h1>__T0__ <span class=\"accent\">__T1__</span></h1></div></div>",
+      "texts": [
+        "Privacy",
+        "Policy"
+      ],
+      "ar": [
+        "سياسة",
+        "الخصوصية"
       ],
       "links": [],
       "images": [],
       "alts": [],
-      "label": "Policy placeholders for academy approval. This preview does "
+      "label": "Privacy Policy"
+    },
+    "privacy-1": {
+      "html": "<div class=\"section\"><article class=\"wrap ala-policy\"><p class=\"muted\">__T0__</p><h2>__T1__</h2><p>__T2__</p><h2>__T3__</h2><p>__T4__</p><ul><li>__T5__</li><li>__T6__</li><li>__T7__</li><li>__T8__</li><li>__T9__</li><li>__T10__</li></ul><h2>__T11__</h2><p>__T12__</p><ul><li>__T13__</li><li>__T14__</li><li>__T15__</li><li>__T16__</li><li>__T17__</li></ul><h2>__T18__</h2><p>__T19__</p><ul><li>__T20__</li><li>__T21__</li><li>__T22__</li><li>__T23__</li></ul><h2>__T24__</h2><p>__T25__</p><h2>__T26__</h2><p>__T27__</p><ul><li>__T28__</li><li>__T29__</li><li>__T30__</li><li>__T31__</li></ul><h2>__T32__</h2><p>__T33__</p><h2>__T34__</h2><p>__T35__</p><h2>__T36__</h2><p>__T37__</p><h2>__T38__</h2><p>__T39__</p><ul><li>__T40__</li><li>__T41__</li><li>__T42__</li></ul><h2>__T43__</h2><p>__T44__</p><h2>__T45__</h2><p>__T46__</p><div class=\"actions\"><a class=\"btn\" href=\"__L0__\">__T47__</a><a class=\"btn secondary\" href=\"__L1__\">__T48__</a></div></article></div>",
+      "texts": [
+        "Last updated: 26 December 2026",
+        "Who we are",
+        "Arabic Light Academy teaches Arabic, the Qur’an, Tajweed and Islamic Studies in live online classes and recorded courses. This policy explains what information we collect when you use our website and learning platform, why we need it, and the choices you have.",
+        "Information we collect",
+        "We ask only for what we need to teach you and to answer you:",
+        "Requests: your name, email, chosen program, time zone and preferred time; your country for a placement test; and a phone or WhatsApp number and notes if you choose to add them.",
+        "Your account: name, email, account type (learner or parent) and a password, which we never see in readable form.",
+        "Learning: courses, class times, attendance, assignments, quiz answers, results, teachers’ feedback and certificates.",
+        "What you share: messages, community posts and files you upload.",
+        "Purchases: what you bought, the amount and the payment status. Card details are entered with the payment company; we do not receive or keep your card number.",
+        "Technical information: your internet address, used to protect the site from misuse, and page speed and error reports that do not name you.",
+        "How we use it",
+        "We use this information to:",
+        "arrange placement tests and classes, and contact you about them;",
+        "run your account, courses, exams and certificates, and follow your progress;",
+        "show parents the progress of the children linked to their account;",
+        "handle payments and answer your questions;",
+        "keep the platform secure and fix faults.",
+        "Children’s privacy",
+        "Many of our learners are children, and we take extra care with them:",
+        "A parent or guardian should make the request, create the account of a learner under 18 or approve it, and agree to this policy on the child’s behalf.",
+        "We ask only for the information needed for the child’s learning, and we do not use it for advertising.",
+        "A parent or guardian may ask to see, correct or delete the child’s information, or withdraw consent, at any time.",
+        "If we learn that a child’s information reached us without a parent’s or guardian’s consent, we will delete it.",
+        "Live classes and recordings",
+        "Live classes may take place on a video service such as Zoom or Google Meet, which has its own privacy policy. If a class is to be recorded, we tell the participants beforehand, and we ask a parent or guardian when the learner is a child. Recordings are for the learners of that class to review; we do not publish them or use them in advertising without separate written permission. Please do not record or share a class without the academy’s permission.",
+        "Who can see your information",
+        "We do not sell your information. It is seen only by those who need it:",
+        "your teachers and the academy’s team, and the parent or guardian linked to a learner; community posts are seen by other members of the community;",
+        "the companies that run our services for us: website hosting (Vercel), database and file storage (Supabase), email delivery, and the payment company you choose at checkout;",
+        "an artificial intelligence service, when our website assistant needs it to answer your question; please do not write private details in the assistant;",
+        "the authorities, only when the law requires it.",
+        "Cookies and similar storage",
+        "We use only what the site needs to work: keeping you signed in, remembering your language, light or dark appearance and shopping cart, keeping the assistant’s conversation while the tab is open, and remembering for 30 days the referral link you came from. We do not use advertising or visitor-tracking cookies at present, and we will update this page before that changes. Videos and activities from other sites, such as YouTube, may use their own cookies when you open them.",
+        "How we protect it",
+        "The connection to our site is encrypted, passwords are stored in a protected form, and each person sees only what their role allows. No online service can promise complete security, so please use a strong password and do not share it.",
+        "Where it is kept and for how long",
+        "Our database is in Frankfurt, Germany, and some of our service providers may process information in other countries. We keep your information while your account is active or while we need it to serve you. When you ask us to delete it, we do so within 30 days, except for records the law requires us to keep, such as payment records; backup copies are replaced over time.",
+        "Your rights",
+        "You may ask us at any time to:",
+        "show you the information we hold about you or your child;",
+        "correct it or delete it;",
+        "stop contacting you, or withdraw a consent you gave.",
+        "Changes to this policy",
+        "If we change this policy, we will publish the new version on this page with its date, and we will tell account holders about important changes.",
+        "Contact us",
+        "For any question or request about your privacy, or your child’s, write to us by email or WhatsApp. We may ask you to confirm who you are before we act on a request.",
+        "Email us",
+        "WhatsApp"
+      ],
+      "ar": [
+        "آخر تحديث: 26 ديسمبر 2026",
+        "من نحن",
+        "أكاديمية نور العربية تعلّم اللغة العربية والقرآن والتجويد والدراسات الإسلامية في حصص مباشرة أونلاين ودورات مسجّلة. توضّح هذه السياسة البيانات التي نجمعها عند استخدامك موقعنا ومنصتنا التعليمية، وسبب حاجتنا إليها، والخيارات المتاحة لك.",
+        "البيانات التي نجمعها",
+        "لا نطلب إلا ما نحتاجه لتعليمك والرد عليك:",
+        "الطلبات: الاسم والبريد الإلكتروني والبرنامج المختار والمنطقة الزمنية والوقت المفضل، والبلد عند طلب اختبار تحديد المستوى، ورقم الهاتف أو واتساب والملاحظات إن اخترت إضافتها.",
+        "الحساب: الاسم والبريد الإلكتروني ونوع الحساب (طالب أو ولي أمر) وكلمة المرور، ولا نراها أبدًا بصورة مقروءة.",
+        "التعلّم: الدورات ومواعيد الحصص والحضور والواجبات وإجابات الاختبارات والنتائج وملاحظات المعلّمين والشهادات.",
+        "ما تشاركه: الرسائل ومنشورات المجتمع والملفات التي ترفعها.",
+        "المشتريات: ما اشتريته والمبلغ وحالة الدفع. تُدخَل بيانات البطاقة لدى شركة الدفع، ولا يصلنا رقم بطاقتك ولا نحتفظ به.",
+        "بيانات تقنية: عنوان الإنترنت الخاص بك لحماية الموقع من إساءة الاستخدام، وتقارير عن سرعة الصفحات وأعطالها لا تذكر اسمك.",
+        "كيف نستخدمها",
+        "نستخدم هذه البيانات من أجل:",
+        "ترتيب اختبارات تحديد المستوى والحصص والتواصل معك بشأنها.",
+        "تشغيل حسابك ودوراتك واختباراتك وشهاداتك ومتابعة تقدّمك.",
+        "عرض تقدّم الأبناء لأولياء أمورهم المرتبطين بهم.",
+        "إتمام المدفوعات والرد على أسئلتك.",
+        "حماية المنصة وإصلاح الأعطال.",
+        "خصوصية الأطفال",
+        "كثير من طلابنا أطفال، ولذلك نوليهم عناية خاصة:",
+        "يقدّم ولي الأمر الطلب، وينشئ حساب الطالب الذي لم يبلغ 18 عامًا أو يوافق عليه، ويوافق على هذه السياسة نيابة عنه.",
+        "لا نطلب إلا البيانات اللازمة لتعليم الطفل، ولا نستخدمها في الإعلانات.",
+        "يحق لولي الأمر في أي وقت أن يطلب الاطلاع على بيانات الطفل أو تصحيحها أو حذفها، أو أن يسحب موافقته.",
+        "إذا علمنا أن بيانات طفل وصلتنا دون موافقة ولي أمره فسنحذفها.",
+        "الحصص المباشرة والتسجيلات",
+        "قد تُعقد الحصص المباشرة على خدمة فيديو مثل Zoom أو Google Meet، ولكل منها سياسة خصوصية خاصة بها. إذا كانت الحصة ستُسجَّل فإننا نخبر المشاركين قبلها، ونستأذن ولي الأمر إذا كان الطالب طفلًا. التسجيلات مخصصة لمراجعة طلاب الحصة نفسها، ولا ننشرها ولا نستخدمها في الإعلانات إلا بإذن مكتوب مستقل. ونرجو عدم تسجيل الحصص أو مشاركتها دون إذن الأكاديمية.",
+        "من يطّلع على بياناتك",
+        "لا نبيع بياناتك، ولا يطّلع عليها إلا من يحتاج إليها:",
+        "معلّموك وفريق الأكاديمية، وولي الأمر المرتبط بالطالب. أما منشورات المجتمع فيراها بقية أعضائه.",
+        "الشركات التي تشغّل خدماتنا: استضافة الموقع (Vercel)، وقاعدة البيانات وحفظ الملفات (Supabase)، وإرسال البريد، وشركة الدفع التي تختارها عند الشراء.",
+        "خدمة ذكاء اصطناعي عندما يحتاج إليها مساعد الموقع للإجابة عن سؤالك، ونرجو ألا تكتب للمساعد بيانات خاصة.",
+        "الجهات الرسمية، وفقط عندما يُلزمنا القانون بذلك.",
+        "ملفات تعريف الارتباط (الكوكيز)",
+        "نستخدم ما يحتاجه الموقع ليعمل فقط: إبقاؤك مسجّل الدخول، وتذكّر اللغة والمظهر الفاتح أو الداكن وسلة المشتريات، وحفظ محادثة المساعد ما دامت الصفحة مفتوحة، وتذكّر رابط الإحالة الذي جئت منه لمدة 30 يومًا. لا نستخدم حاليًا ملفات للإعلانات أو لتتبّع الزوار، وسنحدّث هذه الصفحة قبل أي تغيير في ذلك. وقد تستخدم الفيديوهات والأنشطة القادمة من مواقع أخرى مثل YouTube ملفاتها الخاصة عند فتحها.",
+        "كيف نحميها",
+        "الاتصال بموقعنا مشفّر، وكلمات المرور محفوظة بصورة محمية، ولا يرى كل شخص إلا ما يسمح به دوره. ولا توجد خدمة على الإنترنت تضمن الأمان الكامل، لذا نرجو استخدام كلمة مرور قوية وعدم مشاركتها.",
+        "مكان الحفظ ومدته",
+        "قاعدة بياناتنا في مدينة فرانكفورت بألمانيا، وقد يعالج بعض مقدّمي الخدمة البيانات في دول أخرى. نحتفظ ببياناتك ما دام حسابك نشطًا أو ما دمنا نحتاجها لخدمتك. وعندما تطلب حذفها ننفّذ ذلك خلال 30 يومًا، ما عدا السجلات التي يُلزمنا القانون بحفظها مثل سجلات الدفع، أما النسخ الاحتياطية فتُستبدل مع الوقت.",
+        "حقوقك",
+        "يمكنك في أي وقت أن تطلب منا:",
+        "الاطلاع على البيانات التي نحتفظ بها عنك أو عن طفلك.",
+        "تصحيحها أو حذفها.",
+        "التوقف عن مراسلتك، أو سحب موافقة سبق أن أعطيتها.",
+        "تعديل هذه السياسة",
+        "إذا عدّلنا هذه السياسة فسننشر النسخة الجديدة في هذه الصفحة مع تاريخها، ونخبر أصحاب الحسابات بالتغييرات المهمة.",
+        "تواصل معنا",
+        "لأي سؤال أو طلب يخص خصوصيتك أو خصوصية طفلك راسلنا بالبريد الإلكتروني أو عبر واتساب. وقد نطلب منك تأكيد هويتك قبل تنفيذ الطلب.",
+        "راسلنا بالبريد",
+        "واتساب"
+      ],
+      "links": [
+        "mailto:info@arabiclightacademy.com",
+        "https://wa.me/201098171277"
+      ],
+      "images": [],
+      "alts": [],
+      "label": "Privacy Policy text"
     },
     "placement-0": {
       "html": "<div class=\"ala-hero\"><div class=\"wrap ala-hero-grid\"><div><span class=\"eyebrow\">__T0__</span><h1>__T1__ <span class=\"accent\">__T2__</span></h1><p class=\"lead\">__T3__</p></div><div class=\"ala-hero-art\"><img alt=\"__A0__\" fetchpriority=\"high\" src=\"__I0__\"/></div></div></div>",
@@ -2425,7 +2585,7 @@
       ],
       "links": [],
       "images": [
-        "/v18/1.webp"
+        "/v18/placement.webp"
       ],
       "alts": [
         "academy learning scene"
@@ -2442,6 +2602,69 @@
       "images": [],
       "alts": [],
       "label": "Request a placement assessment"
+    },
+    "book-class-0": {
+      "html": "<div class=\"ala-hero\"><div class=\"wrap ala-hero-grid\"><div><span class=\"eyebrow\">__T0__</span><h1>__T1__ <span class=\"accent\">__T2__</span></h1><p class=\"lead\">__T3__</p></div><div class=\"ala-hero-art\"><img alt=\"__A0__\" fetchpriority=\"high\" src=\"__I0__\"/></div></div></div>",
+      "texts": [
+        "LIVE ONLINE CLASS",
+        "Book Your",
+        "Live Class",
+        "Choose the program, day and time that suit you or your child. Our team will contact you to confirm."
+      ],
+      "ar": [
+        "حصة مباشرة أونلاين",
+        "احجز",
+        "حصتك المباشرة",
+        "اختر البرنامج واليوم والوقت المناسب لك أو لطفلك، وسيتواصل معك فريقنا لتأكيد الموعد."
+      ],
+      "links": [],
+      "images": [
+        "/v18/9.webp"
+      ],
+      "alts": [
+        "online classroom with a teacher and learners in a video call"
+      ],
+      "label": "Live class booking: heading"
+    },
+    "book-class-1": {
+      "html": "<div class=\"wrap ala-placement-wrap\"><div class=\"card\"><h2>__T0__</h2><p>__T1__</p><form class=\"ala-form-grid\" id=\"booking-form\"></form></div></div>",
+      "texts": [
+        "Choose your day and time",
+        "Times are in the time zone you select."
+      ],
+      "ar": [
+        "اختر اليوم والوقت",
+        "المواعيد بحسب المنطقة الزمنية التي تختارها."
+      ],
+      "links": [],
+      "images": [],
+      "alts": [],
+      "label": "Live class booking: form"
+    },
+    "book-class-2": {
+      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2></div><div class=\"grid three\"><article class=\"card\"><span class=\"step\">01</span><h3>__T1__</h3><p>__T2__</p></article><article class=\"card\"><span class=\"step\">02</span><h3>__T3__</h3><p>__T4__</p></article><article class=\"card\"><span class=\"step\">03</span><h3>__T5__</h3><p>__T6__</p></article></div></div></div>",
+      "texts": [
+        "What happens next?",
+        "Send your request",
+        "Tell us who is learning and when.",
+        "We confirm the time",
+        "Our team contacts you to agree on the class.",
+        "Join your teacher",
+        "Your class is live and online."
+      ],
+      "ar": [
+        "ماذا بعد الحجز؟",
+        "أرسل طلبك",
+        "أخبرنا من سيتعلّم ومتى.",
+        "نؤكد الموعد",
+        "يتواصل معك فريقنا للاتفاق على الحصة.",
+        "التقِ معلّمك",
+        "حصتك مباشرة عبر الإنترنت."
+      ],
+      "links": [],
+      "images": [],
+      "alts": [],
+      "label": "Live class booking: next steps"
     },
     "bookstore-0": {
       "html": "<div class=\"page-title\"><div class=\"wrap\"><span class=\"eyebrow\">__T0__</span><h1>__T1__ <span class=\"accent\">__T2__</span></h1><p class=\"lead\">__T3__</p></div></div>",
@@ -2482,10 +2705,10 @@
         "/pricing"
       ],
       "images": [
-        "/v18/3.webp"
+        "/v18/quranic-arabic.webp"
       ],
       "alts": [
-        "Qur’anic Arabic lesson"
+        "teacher and learner"
       ],
       "label": "Home",
       "ar": [
@@ -2529,7 +2752,7 @@
       "label": "Login"
     },
     "footer": {
-      "html": "<footer><div class=\"wrap\"><div class=\"footer-grid\"><div><div class=\"brand footer-brand\"><img alt=\"__A0__\" src=\"__I0__\"/></div><p>__T0__</p></div><div><h3>__T1__</h3><a href=\"__L0__\">__T2__</a><a href=\"__L1__\">__T3__</a><a href=\"__L2__\">__T4__</a><a href=\"__L3__\">__T5__</a><a href=\"__L4__\">__T6__</a></div><div><h3>__T7__</h3><a href=\"__L5__\">__T8__</a><a href=\"__L6__\">__T9__</a><a href=\"__L7__\">__T10__</a><a href=\"__L8__\">__T11__</a><a href=\"__L14__\">__T19__</a></div><div><h3>__T12__</h3><a href=\"__L9__\">__T13__</a><a href=\"__L10__\">__T14__</a><a href=\"__L11__\">__T15__</a><a href=\"__L12__\">__T16__</a><a href=\"__L13__\">__T17__</a></div></div><div class=\"copyright\">__T18__</div></div></footer>",
+      "html": "<footer><div class=\"wrap\"><div class=\"footer-grid\"><div><div class=\"brand footer-brand\"><img alt=\"__A0__\" src=\"__I0__\"/></div><p>__T0__</p></div><div><h2>__T1__</h2><a href=\"__L0__\">__T2__</a><a href=\"__L1__\">__T3__</a><a href=\"__L2__\">__T4__</a><a href=\"__L3__\">__T5__</a><a href=\"__L4__\">__T6__</a></div><div><h2>__T7__</h2><a href=\"__L5__\">__T8__</a><a href=\"__L6__\">__T9__</a><a href=\"__L7__\">__T10__</a><a href=\"__L8__\">__T11__</a><a href=\"__L14__\">__T19__</a></div><div><h2>__T12__</h2><a href=\"__L9__\">__T13__</a><a href=\"__L10__\">__T14__</a><a href=\"__L11__\">__T15__</a><a href=\"__L12__\">__T16__</a><a href=\"__L15__\">__T20__</a><a href=\"__L13__\">__T17__</a></div></div><div class=\"copyright\">__T18__</div></div></footer>",
       "texts": [
         "Learn Arabic, the Qur’an and Islamic Studies in a supportive learning environment.",
         "Quick links",
@@ -2548,9 +2771,10 @@
         "FAQs",
         "Request a Free Placement Test",
         "Login",
-        "Policies & terms (draft)",
+        "Policies & terms",
         "© 2026 Arabic Light Academy · Website design preview",
-        "Qur’anic Arabic"
+        "Qur’anic Arabic",
+        "Privacy Policy"
       ],
       "links": [
         "/",
@@ -2567,7 +2791,8 @@
         "/placement",
         "/login",
         "/policies",
-        "/quranic-arabic"
+        "/quranic-arabic",
+        "/privacy"
       ],
       "images": [
         "/brand/logo-white-wide.png"
@@ -2594,9 +2819,10 @@
         "الأسئلة الشائعة",
         "اطلب تحديد المستوى مجانًا",
         "دخول",
-        "السياسات والشروط (مسودة)",
+        "السياسات والشروط",
         "© ٢٠٢٦ أكاديمية نور العربية · نسخة للمعاينة",
-        "عربية القرآن"
+        "عربية القرآن",
+        "سياسة الخصوصية"
       ]
     },
     "quranic-arabic-1": {
@@ -2723,16 +2949,18 @@
       "label": "Who is it for?"
     },
     "arabic-steps": {
-      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2><p>__T1__</p></div><div class=\"grid three\"><article class=\"card\"><span class=\"step\">01</span><h3>__T2__</h3><p>__T3__</p></article><article class=\"card\"><span class=\"step\">02</span><h3>__T4__</h3><p>__T5__</p></article><article class=\"card\"><span class=\"step\">03</span><h3>__T6__</h3><p>__T7__</p></article></div><p class=\"ala-steps-cta\"><a class=\"btn\" href=\"__L0__\">__T8__</a></p></div></div>",
+      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2><p>__T1__</p></div><div class=\"grid four\"><article class=\"card\"><span class=\"step\">01</span><h3>__T2__</h3><p>__T3__</p></article><article class=\"card\"><span class=\"step\">02</span><h3>__T4__</h3><p>__T5__</p></article><article class=\"card\"><span class=\"step\">03</span><h3>__T6__</h3><p>__T7__</p></article><article class=\"card\"><span class=\"step\">04</span><h3>__T8__</h3><p>__T9__</p></article></div><p class=\"ala-steps-cta\"><a class=\"btn\" href=\"__L0__\">__T10__</a></p></div></div>",
       "texts": [
         "How do you start?",
-        "Start in three simple steps",
+        "Start in four simple steps",
+        "Find the right level for you",
+        "See the program's stages and levels, and choose the one closest to you or your child.",
         "Book a placement test",
         "Send your details and choose a suitable time for the test.",
-        "Find your stage and level",
-        "We assess your skills and set the right stage and level for you.",
-        "Start your live classes",
-        "Join your teacher and start learning with a clear, organised plan.",
+        "Take your free class",
+        "Meet your teacher in a free live class and see how we teach.",
+        "Register and start",
+        "Create your account and start your live classes with a clear, organised plan.",
         "Book a free placement test →"
       ],
       "links": [
@@ -2816,7 +3044,7 @@
         "/v18/66.webp",
         "/v18/72.webp",
         "/v18/77.webp",
-        "/v18/1.webp",
+        "/v18/western-family.webp",
         "/v18/28.webp"
       ],
       "alts": [
@@ -2846,16 +3074,18 @@
       ]
     },
     "islamic-steps": {
-      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2><p>__T1__</p></div><div class=\"grid three\"><article class=\"card\"><span class=\"step\">01</span><h3>__T2__</h3><p>__T3__</p></article><article class=\"card\"><span class=\"step\">02</span><h3>__T4__</h3><p>__T5__</p></article><article class=\"card\"><span class=\"step\">03</span><h3>__T6__</h3><p>__T7__</p></article></div><p class=\"ala-steps-cta\"><a class=\"btn\" href=\"__L0__\">__T8__</a></p></div></div>",
+      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2><p>__T1__</p></div><div class=\"grid four\"><article class=\"card\"><span class=\"step\">01</span><h3>__T2__</h3><p>__T3__</p></article><article class=\"card\"><span class=\"step\">02</span><h3>__T4__</h3><p>__T5__</p></article><article class=\"card\"><span class=\"step\">03</span><h3>__T6__</h3><p>__T7__</p></article><article class=\"card\"><span class=\"step\">04</span><h3>__T8__</h3><p>__T9__</p></article></div><p class=\"ala-steps-cta\"><a class=\"btn\" href=\"__L0__\">__T10__</a></p></div></div>",
       "texts": [
         "How do you start?",
-        "Start in three simple steps",
+        "Start in four simple steps",
         "Choose your track",
         "Choose creed, fiqh, Seerah or hadith, or combine more than one track.",
         "Book a learning consultation",
         "We set the student's level and learning goals.",
-        "Start your own plan",
-        "Start your classes with a plan that fits your needs.",
+        "Take your free class",
+        "Meet your teacher in a free live class and see how we teach.",
+        "Register and start",
+        "Create your account and start your live classes with a clear, organised plan.",
         "Book a free learning consultation →"
       ],
       "links": [
@@ -3069,16 +3299,18 @@
       "label": "What will the student learn?"
     },
     "tajweed-steps": {
-      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2><p>__T1__</p></div><div class=\"grid three\"><article class=\"card\"><span class=\"step\">01</span><h3>__T2__</h3><p>__T3__</p></article><article class=\"card\"><span class=\"step\">02</span><h3>__T4__</h3><p>__T5__</p></article><article class=\"card\"><span class=\"step\">03</span><h3>__T6__</h3><p>__T7__</p></article></div><p class=\"ala-steps-cta\"><a class=\"btn\" href=\"__L0__\">__T8__</a></p></div></div>",
+      "html": "<div class=\"ref-section ala-steps\"><div class=\"wrap\"><div class=\"heading\"><h2>__T0__</h2><p>__T1__</p></div><div class=\"grid four\"><article class=\"card\"><span class=\"step\">01</span><h3>__T2__</h3><p>__T3__</p></article><article class=\"card\"><span class=\"step\">02</span><h3>__T4__</h3><p>__T5__</p></article><article class=\"card\"><span class=\"step\">03</span><h3>__T6__</h3><p>__T7__</p></article><article class=\"card\"><span class=\"step\">04</span><h3>__T8__</h3><p>__T9__</p></article></div><p class=\"ala-steps-cta\"><a class=\"btn\" href=\"__L0__\">__T10__</a></p></div></div>",
       "texts": [
         "How do you start?",
-        "Start in three steps",
+        "Start in four simple steps",
+        "Find the right level for you",
+        "See the program's stages and levels, and choose the one closest to you or your child.",
         "Book a placement test",
-        "Send the student's details and choose a suitable time.",
-        "Read to the teacher",
         "The teacher listens to the recitation and assesses the reading, articulation and the rules the student already knows.",
-        "Start at the right level",
-        "The first, second, third or fourth level is recommended according to the assessment.",
+        "Take your free class",
+        "Meet your teacher in a free live class and see how we teach.",
+        "Register and start",
+        "Create your account and start your live classes with a clear, organised plan.",
         "Book a free placement test →"
       ],
       "links": [

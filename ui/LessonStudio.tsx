@@ -27,6 +27,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 import { tx } from "./i18n";
+import Needs from "./Needs";
 import RichText from "./RichText";
 import { embedUrl, linkFromEmbed } from "../lib/embed";
 import type { Row } from "../lib/domain";
@@ -1117,15 +1118,17 @@ export function LessonDrawer(props: DrawerProps) {
         </div>
       )}
       {tab === "Questions" && (
-        <QuizTab
-          lesson={l}
-          course={course}
-          rows={rows}
-          busy={busy}
-          send={props.send}
-          saveFirst={() => props.onSaveNow(l)}
-          linked={linked}
-        />
+        <Needs group="banks">
+          <QuizTab
+            lesson={l}
+            course={course}
+            rows={rows}
+            busy={busy}
+            send={props.send}
+            saveFirst={() => props.onSaveNow(l)}
+            linked={linked}
+          />
+        </Needs>
       )}
       {tab === "Assignment" && (
         <AssignmentTab

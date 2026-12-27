@@ -24,88 +24,57 @@
       },
       true,
     );
-  const codes = [
-      "Arabic Language",
-      "Islamic Studies",
-      "Qur’anic Arabic",
-      "Qur’an & Tajweed",
-    ],
-    names = ar
-      ? [
-          "اللغة العربية",
-          "الدراسات الإسلامية",
-          "عربية القرآن",
-          "القرآن والتجويد",
-        ]
-      : codes;
-  for (let f of document.forms) {
-    // Store forms run their own script.
-    if (f.hasAttribute("data-own")) continue;
-    const contact = f.id === "contact-form";
-    const field = (name, title, type = "text") =>
-      "<label>" +
-      title +
-      '<input required maxlength="100" type="' +
-      type +
-      '" name="' +
-      name +
-      '"></label>';
-    const options = (name, title, items, labels) =>
-      "<label>" +
-      title +
-      '<select required name="' +
-      name +
-      '">' +
-      items
-        .map((k, i) => '<option value="' + k + '">' + labels[i] + "</option>")
-        .join("") +
-      "</select></label>";
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const zones = [
-      ...new Set([
-        zone,
-        "UTC",
-        ...(Intl.supportedValuesOf?.("timeZone") || [
-          "Africa/Cairo",
-          "Europe/London",
-          "America/New_York",
-        ]),
-      ]),
-    ];
-    f.innerHTML =
-      field("name", t("Learner or guardian name", "اسم الطالب أو ولي الأمر")) +
-      field("email", t("Email", "البريد الإلكتروني"), "email") +
-      (contact
-        ? ""
-        : field("country", t("Country", "البلد")) +
-          options("zone", t("Time zone", "المنطقة الزمنية"), zones, zones)) +
-      options("program", t("Program", "البرنامج"), codes, names) +
-      (contact
-        ? "<label>" +
-          t("Message", "الرسالة") +
-          '<textarea required maxlength="3000" name="body"></textarea></label>'
-        : options(
-            "period",
-            t("Preferred time", "الفترة المفضلة"),
-            ["Morning", "Evening"],
-            ar ? ["صباحًا", "مساءً"] : ["Morning", "Evening"],
-          )) +
-      '<input type="hidden" name="website"><div class="ala-span"><p class="muted">' +
-      t(
-        "Preview · use test details only.",
-        "معاينة تجريبية. استخدم بيانات اختبار فقط.",
-      ) +
-      '</p><button class="btn" type="submit">' +
-      t("Send request", "إرسال الطلب") +
-      '</button><p role="status"></p></div>';
-    let code = new URLSearchParams(location.search).get("program");
-    if (code)
-      f.elements.program.value =
-        codes[
-          { arabic: 0, islamic: 1, "quranic-arabic": 2, quran: 3, tajweed: 3 }[
-            code
-          ] || 0
-        ];
+  // A script that failed here is reported once (app/api/client-error).
+  addEventListener(
+    "error",
+    (e) =>
+      e.message &&
+      navigator.sendBeacon?.(
+        "/api/client-error",
+        JSON.stringify({ message: e.message, source: e.filename + ":" + e.lineno + ":" + e.colno, page: location.pathname }),
+      ),
+    { once: true },
+  );
+  // How fast the page was for this visit (app/api/vitals); nothing personal.
+  addEventListener("load", () => {
+    const v = window.webVitals;
+    if (!v || !navigator.sendBeacon) return;
+    const report = (m) =>
+      navigator.sendBeacon(
+        "/api/vitals",
+        JSON.stringify({ name: m.name, value: m.value, rating: m.rating, page: location.pathname }),
+      );
+    for (const on of [v.onLCP, v.onINP, v.onCLS, v.onFCP, v.onTTFB]) on(report);
+  });
+  // The request forms come from the server (lib/forms.ts); here they get the
+  // visitor's time zone, the program in the address, and are sent in place.
+  for (let f of document.querySelectorAll("form[data-request]")) {
+    const booking = f.id === "booking-form",
+      { program, zone, date } = f.elements;
+    if (zone) {
+      const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (own) {
+        if (![...zone.options].some((o) => o.value === own)) zone.add(new Option(own, own));
+        zone.value = own;
+        for (const o of zone.options) o.defaultSelected = o.value === own;
+      }
+    }
+    if (date) {
+      // Days offered for a live class: today and the next 90 days.
+      const day = (n) => {
+        const d = new Date();
+        d.setDate(d.getDate() + n);
+        return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+          .map((v) => String(v).padStart(2, "0"))
+          .join("-");
+      };
+      date.min = day(0);
+      date.max = day(90);
+    }
+    const code = new URLSearchParams(location.search).get("program");
+    if (code && program)
+      program.selectedIndex =
+        { arabic: 0, islamic: 1, "quranic-arabic": 2, quran: 3, tajweed: 3 }[code] || 0;
     f.onsubmit = async (e) => {
       e.preventDefault();
       if (edit) return;
@@ -117,23 +86,29 @@
         const res = await fetch("/api/academy", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Academy": "1" },
-          body: JSON.stringify({
-            action: "request",
-            kind: contact ? "contact" : "placement",
-            lang: ar ? "ar" : "en",
-            ...Object.fromEntries(new FormData(f)),
-          }),
+          body: JSON.stringify(Object.fromEntries(new FormData(f))),
         });
         let data = await res.json();
         if (!res.ok) throw Error(data.error);
-        status.textContent = t(
-          "Request saved in the academy inbox.",
-          "تم استلام الطلب في لوحة الإدارة.",
-        );
+        status.textContent = booking
+          ? t(
+              "We received your request. Our team will contact you to confirm the time.",
+              "استلمنا طلبك، وسيتواصل معك فريقنا لتأكيد الموعد.",
+            )
+          : t(
+              "Request saved in the academy inbox.",
+              "تم استلام الطلب في لوحة الإدارة.",
+            );
         f.reset();
       } catch (err) {
         status.textContent = ar
-          ? "تعذر الإرسال. راجع البيانات وحاول لاحقًا."
+          ? {
+              "Choose a time in the future": "اختر وقتًا لم يمضِ بعد.",
+              "Choose a day within the next 90 days": "اختر يومًا خلال 90 يومًا من الآن.",
+              "Check the phone number": "راجع رقم الهاتف.",
+              "Please wait a minute before sending another request.":
+                "انتظر دقيقة قبل إرسال طلب آخر.",
+            }[err.message] || "تعذر الإرسال. راجع البيانات وحاول لاحقًا."
           : err.message;
       } finally {
         button.disabled = false;

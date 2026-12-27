@@ -30,6 +30,7 @@ const PuckStudio = dynamic(() => import("./PuckStudio"), { ssr: false, loading: 
 import {
   builtins,
   initialPage,
+  renewed,
   extras,
   render,
   block,
@@ -102,6 +103,7 @@ export default function Builder({ rows, update, posts }: Props) {
       window.removeEventListener("beforeunload", unload);
     };
   }, [changed]);
+  const pageOpen = !!p;
   useEffect(() => {
     if (!canvas.current) return;
     const el = canvas.current;
@@ -110,10 +112,10 @@ export default function Builder({ rows, update, posts }: Props) {
     );
     ro.observe(el);
     return () => ro.disconnect();
-  }, [width, !!p, full]);
+  }, [width, pageOpen, full]);
   function open(k: string, newPage?: Page) {
     let row = latest(k);
-    const opened = newPage || row?.page || initialPage(k);
+    const opened = renewed(newPage || row?.page || initialPage(k));
     set({ ...opened, menu: siteMenu(opened) });
     if (innerWidth < 760) resize(390);
     select(0);
@@ -834,7 +836,7 @@ export default function Builder({ rows, update, posts }: Props) {
                       </small>
                       <button
                         onClick={() => {
-                          edit(r.page);
+                          edit(renewed(r.page));
                           select(0);
                           choose("Content");
                         }}
@@ -931,7 +933,7 @@ export default function Builder({ rows, update, posts }: Props) {
                     </select>
                   </label>
                   {(b.links.length > 0 ||
-                    ["pricing-3", "placement-1", "contact-1"].includes(
+                    ["pricing-3", "placement-1", "contact-1", "book-class-1"].includes(
                       b.type,
                     )) && (
                     <>

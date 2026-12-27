@@ -23,7 +23,14 @@ export async function GET(req: Request) {
       "Not found",
       404,
     );
-    const res = await fetch(url, { signal: AbortSignal.timeout(25000), redirect: "follow" });
+    // A redirect is followed only while it stays among those addresses.
+    let at = url,
+      res = await fetch(at, { signal: AbortSignal.timeout(25000), redirect: "manual" });
+    for (let hop = 0; hop < 3 && res.status >= 300 && res.status < 400; hop++) {
+      at = new URL(res.headers.get("location") || "", at).href;
+      check(remotePdf(at), "The file is not available", 502);
+      res = await fetch(at, { signal: AbortSignal.timeout(25000), redirect: "manual" });
+    }
     check(res.ok, "The file is not available", 502);
     const size = +(res.headers.get("content-length") || 0);
     check(size <= 60 * 1024 * 1024, "The file is too large", 413);

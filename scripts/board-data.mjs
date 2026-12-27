@@ -1,10 +1,11 @@
 // Builds the board's mushaf pages (public/board/quran/) from the verbatim
 // Tanzil text: one JSON file per Madani page, and an index of surahs.
 // The verse text is copied character for character; nothing is changed.
+import { fileURLToPath } from "node:url";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const raw = readFileSync(root + "board/data/tanzil-quran-uthmani.txt", "utf8");
 const meta = readFileSync(root + "board/data/tanzil-quran-data.js", "utf8");
 const sha = createHash("sha256").update(raw).digest("hex");

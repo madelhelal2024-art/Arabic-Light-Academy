@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { load, identify, personal } from "../../../lib/server";
-import { compactView } from "../../../lib/domain";
+import { compactView, heavyKinds } from "../../../lib/domain";
 import Portal from "../../../ui/Portal";
 export default async function Dashboard({
   params,
+  searchParams,
 }: {
   params: Promise<{ role: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const snapshot = await load(),
     { state } = snapshot,
@@ -26,10 +28,14 @@ export default async function Dashboard({
     ["admin", "teacher"].includes(me.role)
       ? "ar"
       : "en");
+  // One person's or class's page, opened in its own tab (ui/links.ts).
+  const asked = String((await searchParams).open || "");
+  const open = /^(person|class)\/[\w-]{1,64}$/.test(asked) ? asked : "";
   return (
     <Portal
+      open={open}
       lang={lang}
-      initial={compactView(state, me)}
+      initial={compactView(state, me, Object.keys(heavyKinds))}
       preview={process.env.VERCEL_ENV !== "production"}
     />
   );

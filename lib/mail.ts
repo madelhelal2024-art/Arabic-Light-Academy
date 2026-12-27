@@ -20,7 +20,8 @@ export function mailConfigured() {
 
 export async function sendMail(m: Mail): Promise<boolean> {
   if (!mailConfigured()) {
-    console.info("[mail:log]", m.to, "·", m.subject);
+    // No address in the logs: only that this message had no way out.
+    console.info("[mail:log]", m.subject);
     // Local development only: print the body so links can be followed.
     if (env.ACADEMY_MAIL_LOG_BODY === "1" && !env.VERCEL)
       console.info("[mail:body]", m.text);
@@ -176,17 +177,55 @@ export function placementConfirmation(
   };
 }
 
+export function bookingConfirmation(
+  to: string,
+  name: string,
+  program: string,
+  when: { ar: string; en: string; zone: string },
+  lang: "ar" | "en",
+): Mail {
+  const ar = [
+      `مرحبًا ${esc(name)}،`,
+      `استلمنا طلب حجز حصة مباشرة في برنامج «${esc(program)}».`,
+      `الموعد الذي اخترته: ${esc(when.ar)} (${esc(when.zone)}).`,
+      "الموعد غير مؤكد بعد. سيتواصل معك فريق الأكاديمية لتأكيده.",
+    ],
+    en = [
+      `Hello ${esc(name)},`,
+      `We received your request for a live class in ${esc(program)}.`,
+      `The time you chose: ${esc(when.en)} (${esc(when.zone)}).`,
+      "This time is not confirmed yet. Our team will contact you to confirm it.",
+    ];
+  return {
+    to,
+    subject:
+      lang === "ar"
+        ? "استلمنا طلب الحجز · We received your booking request"
+        : "We received your booking request · استلمنا طلب الحجز",
+    html: layout(ar, en),
+    text: plain(ar, en),
+  };
+}
+
 export function academyAlert(
   to: string,
-  kind: "placement" | "contact",
+  kind: "placement" | "contact" | "booking",
   details: [string, unknown][],
 ): Mail {
   const rows = details.filter(([, v]) => v != null && v !== "");
   const lines = rows.map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v)}`);
   const title =
-    kind === "placement" ? "طلب تحديد مستوى جديد" : "رسالة تواصل جديدة";
+    kind === "placement"
+      ? "طلب تحديد مستوى جديد"
+      : kind === "booking"
+        ? "طلب حجز حصة مباشرة"
+        : "رسالة تواصل جديدة";
   const titleEn =
-    kind === "placement" ? "New placement request" : "New contact message";
+    kind === "placement"
+      ? "New placement request"
+      : kind === "booking"
+        ? "New live class booking"
+        : "New contact message";
   return {
     to,
     subject: `${title} · ${titleEn}`,

@@ -82,7 +82,7 @@ export default function WeekCalendar({ rows, users, open, showTeacherFilter = tr
       <p className="muted">
         {week.length} {tx("classes this week")} · {Math.round(busyHours * 10) / 10} {tx("hours")} · {tx("empty squares are free time")}
       </p>
-      <div className="wk-scroll">
+      <div className="wk-scroll" tabIndex={0} role="region" aria-label={tx("Class schedule")}>
         <div className="wk-grid" style={{ gridTemplateColumns: "64px repeat(7, minmax(128px, 1fr))" }}>
           <div className="wk-corner" />
           {days.map((d) => (

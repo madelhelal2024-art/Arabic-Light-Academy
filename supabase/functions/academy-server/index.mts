@@ -1,8 +1,16 @@
 // This endpoint only accepts requests signed by the academy server.
-// The verify key is public. The private signing key lives on Vercel Preview.
+// The verify keys are public, one per website; each private signing key lives
+// only in that website's Vercel settings. Remove a line to cut a website off.
 import {createClient} from 'npm:@supabase/supabase-js@2.120.1'
 const bytes=(v:string)=>Uint8Array.from(atob(v),c=>c.charCodeAt(0))
-const key=await crypto.subtle.importKey('spki',bytes('MCowBQYDK2VwAyEA3Qcse5oVllArRvpb6MkZFx0ILbcJDJd5BWt6OO0UOss='),{name:'Ed25519'},false,['verify'])
+const keys=await Promise.all([
+ 'MCowBQYDK2VwAyEA3Qcse5oVllArRvpb6MkZFx0ILbcJDJd5BWt6OO0UOss=', // arabic-light-academy-studio-preview
+ 'MCowBQYDK2VwAyEAYbWTCWvSOy3oLRG05UolFpiMnOqW6xB1V2NmAPeUyqc=', // arabic-light-academy-new
+].map(k=>crypto.subtle.importKey('spki',bytes(k),{name:'Ed25519'},false,['verify'])))
+const signed=async(auth:string,text:string)=>{
+ for(const key of keys)if(await crypto.subtle.verify({name:'Ed25519'},key,bytes(auth),new TextEncoder().encode(text)))return true
+ return false
+}
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}})
 const deny=(status=403)=>new Response(null,{status})
 Deno.serve(async req=>{
@@ -11,7 +19,7 @@ Deno.serve(async req=>{
   const auth=req.headers.get('x-academy-signature'),at=req.headers.get('x-academy-time')
   if(!auth||!at||!Number.isSafeInteger(Number(at))||Math.abs(Date.now()-Number(at))>45000)return deny()
   const raw=await req.text()
-  if(raw.length>6500000||!await crypto.subtle.verify({name:'Ed25519'},key,bytes(auth),new TextEncoder().encode('academy-server\n'+at+'\n'+raw)))return deny()
+  if(raw.length>6500000||!await signed(auth,'academy-server\n'+at+'\n'+raw))return deny()
   const {action,payload}=JSON.parse(raw)
   if(action==='snapshot'||action==='commit'||action==='apply'){
    const {data,error}=action==='snapshot'?await db.rpc('academy_snapshot'):await db.rpc(action==='apply'?'academy_apply':'academy_commit',{payload})

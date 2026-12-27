@@ -155,7 +155,15 @@ export async function save({ state, base }: Snapshot) {
       // Write a new file and swap it in, so a reader never sees half a file.
       const temp = localPath + "." + process.pid + ".tmp";
       await writeFile(temp, JSON.stringify(state), { mode: 0o600 });
-      await rename(temp, localPath);
+      // Windows refuses the swap while a reader has the file open: try again.
+      for (let n = 1; ; n++)
+        try {
+          await rename(temp, localPath);
+          break;
+        } catch (e: any) {
+          if (n === 60 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e;
+          await new Promise((ok) => setTimeout(ok, 10));
+        }
     });
     saving = write.catch(() => {});
     return write;

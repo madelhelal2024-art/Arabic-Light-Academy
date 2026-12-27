@@ -1389,6 +1389,7 @@ export default function CourseBuilder({
       if (d && d.base === (c?.updated || "")) offer(d);
       else if (d) localStorage.removeItem(key);
     } catch {}
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- offered once, when the course opens
   }, []);
   useEffect(() => {
     if (first.current) {
@@ -1415,6 +1416,7 @@ export default function CourseBuilder({
       } catch {}
     }, 700);
     return () => clearTimeout(id);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only edits to the course start a save
   }, [info, units]);
   const active = users.filter((u) => u.enabled);
   const roster = rows.filter(
@@ -3332,6 +3334,8 @@ export default function CourseBuilder({
                 <button
                   type="button"
                   key={f.id}
+                  aria-label={f.title || tx("Picture")}
+                  aria-pressed={info.cover === f.id}
                   className={info.cover === f.id ? "selected" : ""}
                   onClick={() => {
                     put({ cover: f.id });

@@ -1,10 +1,19 @@
 import { test, expect, type Page } from "@playwright/test";
 const base = "http://127.0.0.1:3215";
 const act = async (page: Page, p: any, expected = 200) => {
-  const r = await page.request.post("/api/academy", {
-    headers: { Origin: base, "X-Academy": "1" },
-    data: p,
-  });
+  const send = () =>
+    page.request.post("/api/academy", {
+      headers: { Origin: base, "X-Academy": "1" },
+      data: p,
+    });
+  let r = await send();
+  // All sign-ins here come from one address, whose limit (25 a minute) is real:
+  // wait it out once instead of failing.
+  if (r.status() === 429 && p.action === "login" && expected !== 429) {
+    test.info().setTimeout(test.info().timeout + 75000);
+    await page.waitForTimeout(61000);
+    r = await send();
+  }
   const d = await r.json();
   expect(r.status(), JSON.stringify(d.error)).toBe(expected);
   return d;
@@ -34,6 +43,8 @@ const sign = async (page: Page, role: string) => {
   }
   await expect(page).toHaveURL(new RegExp("/lms/" + role + "$"));
   await expect(page.locator("h1")).toHaveText("Dashboard");
+  // Its scripts have started: a changed address now opens its page.
+  await page.waitForLoadState("networkidle");
 };
 // Opens a dashboard page from the sidebar, as a person does.
 const openFromMenu = async (page: Page, group: string, item: string) => {
@@ -80,6 +91,68 @@ test("Public V18 pages, plans, 6 placement fields, Arabic and mobile menu", asyn
   await f.locator("button").click();
   await expect(f.getByRole("status")).toContainText("saved");
   await page.screenshot({ path: "test-results/form.png", fullPage: true });
+});
+test("Live class booking: the page in both languages, the request and the administrator's list", async ({
+  page,
+}) => {
+  await page.goto("/ar/book-class");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("h1")).toContainText("حصتك المباشرة");
+  await expect(page.locator("#booking-form [name=time]")).toBeVisible();
+  await page.screenshot({ path: "test-results/booking-ar.png", fullPage: true });
+  await page.goto("/book-class?program=tajweed");
+  const f = page.locator("#booking-form");
+  await expect(f.locator("[name=program]")).toHaveValue("Qur’an & Tajweed");
+  await f.locator("[name=name]").fill("Live booking");
+  await f.locator("[name=email]").fill("booking@example.test");
+  await f.locator("[name=learner]").selectOption("Adult");
+  await f.locator("[name=zone]").selectOption("Africa/Cairo");
+  await f.locator("[name=date]").fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+  await f.locator("[name=time]").fill("18:00");
+  await f.locator("button").click();
+  await expect(f.getByRole("status")).toContainText("We received your request");
+  await page.screenshot({ path: "test-results/booking.png", fullPage: true });
+  await sign(page, "admin");
+  await page.goto("/lms/admin#Class%20bookings");
+  await expect(page.locator("h1")).toHaveText("Class bookings");
+  const row = page.getByRole("row").filter({ hasText: "Live booking" });
+  await expect(row).toContainText("18:00");
+  await page.screenshot({ path: "test-results/booking-admin.png" });
+  await row.getByRole("button", { name: "View", exact: true }).click();
+  await page.getByText("Update status").click();
+  await page.locator("select[name=status]").selectOption("Confirmed");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(row).toContainText("Confirmed");
+});
+test("Website shell: 404 page, skip link, forms without scripts, sitemap and cached files", async ({
+  page,
+  browser,
+}) => {
+  const lost = await page.goto("/ar/no-such-page");
+  expect(lost!.status()).toBe(404);
+  await expect(page.locator("h1")).toHaveText("الصفحة غير موجودة");
+  await expect(page.locator("#nav")).toBeAttached();
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".skip-link")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main")).toBeFocused();
+  const map = await (await page.request.get("/sitemap.xml")).text();
+  expect(map).toContain("/ar/book-class</loc>");
+  expect(map).toContain('hreflang="x-default"');
+  const html = await (await page.request.get("/")).text();
+  const css = /href="(\/website\.css\?v=[0-9a-f]+)"/.exec(html)![1];
+  expect((await page.request.get(css)).headers()["cache-control"]).toContain("immutable");
+  // The contact form with JavaScript switched off.
+  const plain = await browser.newContext({ javaScriptEnabled: false, baseURL: new URL(page.url()).origin });
+  const p = await plain.newPage();
+  await p.goto("/contact");
+  await p.locator("[name=name]").fill("No script");
+  await p.locator("[name=email]").fill("noscript@example.test");
+  await p.locator("[name=body]").fill("Sent without JavaScript");
+  await p.locator("#contact-form button").click();
+  await expect(p.locator("#contact-form [role=status]")).toContainText("saved");
+  await plain.close();
 });
 test("Admin sign in, builder, draft isolation, publication and history", async ({
   page,
@@ -241,6 +314,8 @@ test("Arabic & English site map, links, images and viewport widths", async ({
   const paths = [...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
     (x) => new URL(x[1]).pathname,
   );
+  // Linked from the pages, but closed to search engines.
+  paths.push("/signup", "/ar/signup");
   expect(paths.length).toBeGreaterThan(34);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -277,9 +352,9 @@ test("Arabic & English site map, links, images and viewport widths", async ({
         !/^(\/ar)?\/courses\/[0-9a-f-]{36}$/.test(url)
       )
         errors.push(path + " → " + url);
-    if (path === "/ar/")
+    if (path === "/ar")
       await expect(page.locator("h1")).toContainText("العربية");
-    if (path === "/ar/" || path === "/ar/placement")
+    if (path === "/ar" || path === "/ar/placement")
       await page.evaluate(() =>
         Promise.all(
           document
@@ -288,9 +363,9 @@ test("Arabic & English site map, links, images and viewport widths", async ({
             .map((a) => a.finished.catch(() => null)),
         ),
       );
-    if (path === "/ar/" || path === "/ar/placement")
+    if (path === "/ar" || path === "/ar/placement")
       await page.screenshot({
-        path: "test-results/" + (path === "/ar/" ? "rtl" : "rtl-form") + ".png",
+        path: "test-results/" + (path === "/ar" ? "rtl" : "rtl-form") + ".png",
       });
   }
   expect(errors).toEqual([]);
@@ -737,7 +812,7 @@ test("Quiz creation, secret key isolation, automatic grading and profile history
 });
 
 test("Every sidebar destination on desktop and mobile", async ({ browser }) => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
   const failures: string[] = [];
   let destinations = 0;
   for (const role of ["admin", "teacher", "student"]) {
@@ -1052,7 +1127,10 @@ test("Admin course wizard: units and lessons in pop-ups, quiz from the bank, pub
   await drawer.getByRole("button", { name: "Save lesson" }).click();
   await expect(drawer).toHaveCount(0);
   await expect(form.locator(".lesson-list li")).toHaveCount(1);
+  // The lesson is on the page before the save ends: reload only after it.
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/academy") && r.request().method() === "POST" && r.request().postData()!.includes("Greetings"));
   await form.getByRole("button", { name: "Save as draft" }).click();
+  expect((await saved).status()).toBe(200);
   await expect(form.locator(".lesson-list li")).toHaveCount(1);
   await page.reload();
   const card = page
@@ -1744,6 +1822,7 @@ test("Website and platform: course catalogue, sign-up, free and paid enrolment",
     "المكتبة",
     "المدونة",
     "الأسعار",
+    "احجز حصة",
     "تواصل معنا",
   ]);
   await expect(nav.locator(":scope > details > summary")).toHaveText([
@@ -3201,6 +3280,7 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   page,
   browser,
 }) => {
+  test.setTimeout(75000);
   await sign(page, "admin");
   const upload = async (name: string, body: string) => {
     const r = await page.request.post("/api/academy", {
@@ -3209,7 +3289,8 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
         file: {
           name,
           mimeType: "text/html",
-          buffer: Buffer.from("<!doctype html><title>" + body + "</title><h1>" + body + "</h1>"),
+          // Like a real lesson: it sends its sections and moves when asked.
+          buffer: Buffer.from("<!doctype html><title>" + body + "</title><h1>" + body + "</h1><p></p><script>let at=0;const S=['Introduction','Verse 1','Verse 2','Verse 3','Final quiz'],tell=()=>{document.querySelector('p').textContent=S[at];parent.postMessage({type:'ala-lesson',sections:S,current:at},'*')};addEventListener('message',e=>{if(e.data.type==='ala-go'){at=e.data.index;tell()}if(e.data.type==='ala-hello')tell()});tell()</script>"),
         },
       },
     });
@@ -3280,6 +3361,19 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   await expect(visitor.locator(".surah-grid li").nth(0)).toContainText("Free");
   await expect(visitor.locator(".surah-grid li").nth(1)).toContainText("Locked");
   await expect(visitor.locator(".surah-grid li").nth(2)).toContainText("Coming soon");
+  // A card opens into a window; Escape puts it back, "Start" goes straight in.
+  const surahWindow = visitor.locator(".surah-window");
+  await visitor.locator(".surah-grid li").nth(0).locator("h3").click();
+  await expect(surahWindow.getByRole("link", { name: "Start the lesson" })).toHaveAttribute("href", "/library/read/" + free.id);
+  await expect(surahWindow.locator(".sw-close")).toBeInViewport();
+  await visitor.waitForTimeout(600);
+  await visitor.keyboard.press("Escape");
+  await expect(surahWindow).toBeHidden();
+  await expect(visitor.locator(".surah-grid li a").nth(0)).toBeFocused();
+  await visitor.locator(".surah-grid li").nth(2).locator("h3").click();
+  await expect(surahWindow).toBeHidden();
+  await visitor.locator(".surah-grid li").nth(0).locator(".go").click();
+  await expect(visitor).toHaveURL(new RegExp("/library/read/" + free.id + "$"));
   await visitor.goto("/library/read/" + free.id);
   await expect(visitor.frameLocator(".reader-frame iframe").locator("h1")).toHaveText("Free lesson body");
   // The drawer: hidden until opened, the same surah in the other books
@@ -3291,8 +3385,46 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   await expect(drawer.locator(".rx-books li")).toHaveCount(4);
   await expect(drawer.locator(".rx-books li").nth(1)).toContainText("Soon");
   await expect(drawer.getByRole("link", { name: "Browse the library" })).toBeVisible();
+  // It stands beside the lesson, covers nothing, and stays there on the
+  // next page until it is closed.
+  const beside = async () => {
+    const a = (await drawer.boundingBox())!,
+      b = (await visitor.locator(".rx-main").boundingBox())!;
+    expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+  };
+  await beside();
+  await visitor.locator(".rx-title").click();
+  await visitor.reload();
+  await expect(drawer).toBeInViewport();
+  await beside();
   await drawer.getByRole("button", { name: "Close" }).click();
   await expect(drawer).not.toBeInViewport();
+  await visitor.reload();
+  await expect(visitor.locator(".rx-toc")).toBeVisible();
+  await expect(drawer).not.toBeInViewport();
+  // The verses: a step at a time, or any of them from the list.
+  const part = visitor.frameLocator(".reader-frame iframe").locator("p"),
+    toc = visitor.locator(".rx-toc");
+  await expect(toc.getByRole("button", { name: "Previous part of the lesson" })).toBeDisabled();
+  await toc.getByRole("button", { name: "Next part of the lesson" }).click();
+  await expect(part).toHaveText("Verse 1");
+  await expect(toc.locator("[data-toc-now]")).toHaveText("Verse 1");
+  await toc.locator(".rx-toc-btn").click();
+  await toc.getByRole("button", { name: "Verse 3", exact: true }).click();
+  await expect(part).toHaveText("Verse 3");
+  await expect(toc.locator(".rx-toc-list")).toBeHidden();
+  await toc.locator(".rx-toc-btn").click();
+  await expect(toc.locator(".rx-toc-list")).toBeVisible();
+  await part.click();
+  await expect(toc.locator(".rx-toc-list")).toBeHidden();
+  // On a phone the menu opens over the lesson; a tap outside closes it.
+  await visitor.setViewportSize({ width: 390, height: 844 });
+  expect(await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await visitor.getByRole("button", { name: "☰" }).click();
+  await expect(drawer).toBeInViewport();
+  await visitor.mouse.click(375, 500);
+  await expect(drawer).not.toBeInViewport();
+  await visitor.setViewportSize({ width: 1280, height: 720 });
   // Book view: the lesson's printed pages.
   await visitor.locator(".rx-bar").getByRole("link", { name: "Book view" }).click();
   await expect(visitor).toHaveURL(new RegExp("/library/read/" + free.id + "/book$"));
@@ -3305,6 +3437,10 @@ test("Series volume: four books, a free lesson, locked lessons and progress", as
   await expect(visitor.locator(".reader-locked")).toContainText("Buy the volume to open");
   await visitor.goto("/ar/library/read/" + free.id);
   await expect(visitor.locator(".rx-title h1")).toHaveText("الدرس 01 · سورة الناس");
+  await expect(visitor.locator(".rx-index li").nth(1)).toHaveText("الآية ١");
+  // The platform's pages carry the same square icon as the website.
+  await visitor.goto("/login");
+  await expect(visitor.locator('link[rel="icon"]').first()).toHaveAttribute("href", "/favicon.ico");
   await visitor.close();
 
   // A learner marks the free lesson complete, then buys the volume.
@@ -3393,6 +3529,9 @@ test("Learner courses: cards with progress, studying lessons, admin enrolment an
   await learner.getByRole("button", { name: "Mark complete and continue" }).click();
   await expect(learner.locator(".study-head h1")).toHaveText("Second reading");
   await expect(learner.locator(".study-unit-head")).toContainText("1/2");
+  // A finished lesson is cheered for a moment, without covering the page.
+  await expect(learner.locator(".celebrate-card.lesson")).toBeVisible();
+  await expect(learner.locator(".celebrate-card")).toHaveCount(0);
   await expect(learner.locator(".study-course")).toContainText("50%");
   // Another learner's lesson cannot be marked from here; a course the learner
   // is not in cannot either.
@@ -3419,7 +3558,12 @@ test("Learner courses: cards with progress, studying lessons, admin enrolment an
   await card.locator(".learn-actions .primary").click();
   await expect(learner.locator(".study-head h1")).toHaveText("Second reading");
   await learner.getByRole("button", { name: "Mark complete and continue" }).click();
+  await expect(learner.locator(".celebrate-card.course")).toBeVisible();
   await expect(learner.locator(".study-course")).toContainText("100%");
+  // A finished course fills its bar to the end.
+  await expect
+    .poll(() => learner.locator(".study-course .bar span").evaluate((e: any) => Math.round((e.offsetWidth * 100) / e.parentElement.offsetWidth)))
+    .toBe(100);
   await learner.locator(".study-top").getByRole("button", { name: "My courses" }).click();
   await learner.getByRole("button", { name: "Completed courses", exact: true }).first().click();
   const doneCard = learner.locator(".learn-card", { hasText: "Study page course" });
@@ -3862,7 +4006,7 @@ test("Search titles: built-in pages have keyword titles; renamed pages and cours
   expect(await titleOf("/")).toBe("Learn Arabic & Quran Online | Arabic Light Academy");
   expect(await titleOf("/ar/quran")).toBe("تعلّم قراءة القرآن أونلاين للأطفال والكبار | أكاديمية نور العربية");
   expect(await titleOf("/library/courses")).toBe("Recorded Arabic & Quran Courses | Arabic Light Academy");
-  for (const p of ["/", "/about", "/quran", "/pricing", "/placement", "/contact"])
+  for (const p of ["/", "/about", "/quran", "/pricing", "/placement", "/book-class", "/contact"])
     expect((await titleOf(p)).length).toBeLessThanOrEqual(60);
   // The page heading stays as written.
   expect(await (await request.get("/quran")).text()).toContain("<h1");
@@ -4212,6 +4356,200 @@ test("Lesson board: a PDF becomes board pages to write on; pictures are the acad
   expect(asked).toContain("google.com/search?tbm=isch&q=%D9%82%D8%B7%D8%A9");
   await page.getByRole("button", { name: "إزالة الصورة من الصفحة" }).click();
   await expect(page.locator(".bd-bgimg")).toHaveCount(0);
+});
+
+test("A dashboard page opened in its own tab never shows the Dashboard first; Book a Class is in the site's menu", async ({ page }) => {
+  await sign(page, "admin");
+  const info = await (await page.request.get("/api/academy")).json();
+  const teacher = info.users.find((u: any) => u.email === "teacher@academy.test");
+  const tab = await page.context().newPage();
+  // Slow scripts, as on a slow connection, so a wrong first page would be seen.
+  await tab.route(/\/_next\/static\/.*\.js/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 700));
+    await r.continue();
+  });
+  await tab.addInitScript(() => {
+    const seen = ((window as any).seen = [] as string[]);
+    const look = () => {
+      const h = document.querySelector<HTMLElement>("#content h1");
+      if (h && getComputedStyle(h).visibility === "visible" && !seen.includes(h.innerText)) seen.push(h.innerText);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await tab.goto("/lms/admin#person/" + teacher.id);
+  await expect(tab.locator("#content")).toContainText("teacher@academy.test");
+  expect(await tab.locator("html").getAttribute("data-opening")).toBeNull();
+  expect(await tab.evaluate(() => (window as any).seen)).toEqual(["Person file"]);
+  // The platform's own links also tell the server, which draws the page itself:
+  // it is there from the first frame, before any script, with no loading sign.
+  const link = "/lms/admin?open=person/" + teacher.id + "#person/" + teacher.id;
+  const problems: string[] = [];
+  tab.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+  tab.on("pageerror", (e) => problems.push(e.message));
+  await tab.goto(link, { waitUntil: "commit" });
+  await expect(tab.locator("#content")).toContainText("teacher@academy.test");
+  expect(await tab.locator("html").getAttribute("data-opening")).toBeNull();
+  await tab.waitForLoadState("networkidle");
+  expect(await tab.evaluate(() => (window as any).seen)).toEqual(["Person file"]);
+  expect(problems).toEqual([]);
+  // Moving on from it forgets the person, so a reload opens the right page.
+  await tab.evaluate(() => void (location.hash = "Users"));
+  await expect(tab).not.toHaveURL(/open=/);
+  // The Dashboard itself still shows at once.
+  await tab.goto("/lms/admin");
+  await expect(tab.locator("#content h1")).toHaveText("Dashboard");
+
+  for (const [home, label, to] of [["/", "Book a Class", "/book-class"], ["/ar", "احجز حصة", "/ar/book-class"]]) {
+    await tab.goto(home);
+    await tab.locator("#nav").getByRole("link", { name: label, exact: true }).click();
+    await expect(tab).toHaveURL(new RegExp(to + "$"));
+    await expect(tab.locator("#nav [aria-current=page]")).toHaveText(label);
+  }
+});
+
+test("Dashboard weight: website pages and question banks load only when their pages open", async ({ page }) => {
+  await sign(page, "admin");
+  const body = "WEIGHT-" + Date.now();
+  await act(page, {
+    action: "saveBank",
+    title: "Weight bank",
+    program: "Arabic Language",
+    items: [{ type: "truefalse", prompt: body, correct: 0 }],
+  });
+  const all = await (await page.request.get("/api/academy")).json();
+  expect(all.rows.some((r: any) => r.kind === "bank" && r.title === "Weight bank")).toBe(true);
+  // The page itself carries neither the bank nor the website's pages.
+  const html = await (await page.request.get("/lms/admin")).text();
+  expect(html).not.toContain(body);
+  const asked: { skip: string; kinds: string[] }[] = [];
+  page.on("response", async (r) => {
+    if (!r.url().endsWith("/api/academy")) return;
+    const skip = r.request().headers()["x-skip"] || "";
+    const data = await r.json().catch(() => ({}));
+    if (data.skipped) asked.push({ skip, kinds: data.rows.map((x: any) => x.kind) });
+  });
+  await page.goto("/lms/admin#Question%20bank");
+  await expect(page.locator("#content")).toContainText("Weight bank");
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0].skip).toBe("site");
+  expect(asked[0].kinds).toContain("bank");
+  // The website editor asks for the pages, once, and keeps the banks.
+  await page.evaluate(() => void (location.hash = encodeURIComponent("Website Studio")));
+  await expect(page.locator("#content h2").first()).toHaveText("Website Studio");
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1].skip).toBe("");
+  await page.evaluate(() => void (location.hash = encodeURIComponent("Question bank")));
+  await expect(page.locator("#content")).toContainText("Weight bank");
+  await page.waitForTimeout(500);
+  expect(asked.length).toBe(2);
+  // A failed load says so and can be tried again.
+  await page.goto("/lms/admin");
+  // Its figures are loaded by the page's script: it is ready to follow links.
+  await expect(page.locator("#content")).toContainText("Quick figures");
+  await page.route("**/api/academy", (r) => (r.request().method() === "GET" ? r.abort() : r.continue()));
+  await page.evaluate(() => void (location.hash = encodeURIComponent("Question bank")));
+  const again = page.locator("#content").getByRole("button", { name: "Try again" });
+  await expect(again).toBeVisible();
+  await page.unroute("**/api/academy");
+  await again.click();
+  await expect(page.locator("#content")).toContainText("Weight bank");
+});
+
+test("Install the app: Android button, iPhone steps, hidden elsewhere, opens in place, no-connection page", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const phone = { baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  // Chrome's offer to install, as the browser sends it.
+  const offer = (p: Page, outcome: string) =>
+    p.evaluate((outcome) => {
+      const e: any = new Event("beforeinstallprompt", { cancelable: true });
+      e.prompt = () => ((window as any).asked = ((window as any).asked || 0) + 1);
+      e.userChoice = Promise.resolve({ outcome });
+      dispatchEvent(e);
+      return e.defaultPrevented;
+    }, outcome);
+  const android = await browser.newContext({
+    ...phone,
+    userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+  });
+  const a = await android.newPage();
+  await a.goto("/ar");
+  const foot = a.locator("footer [data-install]");
+  await expect(foot).toBeHidden();
+  expect(await offer(a, "dismissed")).toBe(true);
+  await expect(foot).toBeVisible();
+  await expect(foot).toHaveText("ثبّت التطبيق");
+  await a.locator("#menu").click();
+  await expect(a.locator("#nav [data-install]")).toBeVisible();
+  await a.locator("#nav [data-install]").click();
+  expect(await a.evaluate(() => (window as any).asked)).toBe(1);
+  // Refused: hidden until Chrome offers again. Accepted: gone.
+  await expect(foot).toBeHidden();
+  await offer(a, "accepted");
+  await foot.click();
+  await expect(foot).toBeHidden();
+  await offer(a, "accepted");
+  await expect(foot).toBeHidden();
+  // The sign-in page and the learner's dashboard.
+  await a.goto("/login");
+  await expect(a.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+  await expect(a.locator("h1")).toHaveText("مرحبًا بعودتك!");
+  await offer(a, "accepted");
+  await expect(a.getByRole("button", { name: "ثبّت التطبيق" })).toBeVisible();
+  await a.evaluate(() => localStorage.setItem("ala-site-lang", "en"));
+  await sign(a, "student");
+  await expect(a.locator(".banner")).toBeVisible();
+  await expect.poll(async () => (await offer(a, "accepted"), await a.locator(".banner .install-btn").count())).toBe(1);
+  await a.locator(".banner .install-btn").click();
+  await expect(a.locator(".banner .install-btn")).toHaveCount(0);
+  // The app opens on the dashboard when signed in.
+  await a.goto("/start");
+  await expect(a).toHaveURL(/\/lms\/student$/);
+  // Without a connection it shows its own page, and only that is stored.
+  await a.evaluate(async () => {
+    await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+  });
+  await expect.poll(() => a.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await a.goto("/ar/about");
+  expect(
+    await a.evaluate(async () => {
+      const kept: string[] = [];
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) kept.push(new URL(r.url).pathname);
+      return kept;
+    }),
+  ).toEqual(["/offline.html"]);
+  await android.setOffline(true);
+  await a.goto("/ar/pricing");
+  await expect(a.locator("h1").first()).toHaveText("لا يوجد اتصال بالإنترنت");
+  await android.setOffline(false);
+  await a.getByRole("link", { name: /حاول مرة أخرى/ }).click();
+  await expect(a).toHaveURL(/\/lms\/student$/);
+  await android.close();
+
+  // An iPhone: the steps, in the page's language.
+  const iphone = await browser.newContext({
+    ...phone,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+  });
+  const i = await iphone.newPage();
+  for (const [path, label, step] of [["/", "Install the app", "Add to Home Screen"], ["/ar", "ثبّت التطبيق", "إضافة إلى الشاشة الرئيسية"]]) {
+    await i.goto(path);
+    await i.locator("footer [data-install]").click();
+    const steps = i.getByRole("dialog", { name: label });
+    await expect(steps).toContainText(step);
+    await steps.getByRole("button").click();
+    await expect(steps).toHaveCount(0);
+  }
+  // Not signed in, the app opens the website in the visitor's language.
+  await i.goto("/start");
+  await expect(i).toHaveURL(/\/ar$/);
+  await iphone.close();
+
+  // A computer: no button, and Chrome's own offer is left alone.
+  await page.goto("/");
+  expect(await offer(page, "accepted")).toBe(false);
+  await expect(page.locator("footer [data-install]")).toBeHidden();
 });
 
 test("Lesson board: the teacher sends a page to a group, less one learner; learners see it in their dashboard", async ({ page, browser }) => {
@@ -4807,10 +5145,15 @@ test("Parent dashboard: a full report per child with PDF, the community, the cla
   const seen = await (await pa.request.get("/api/academy")).json();
   expect(seen.rows.filter((r: any) => r.kind === "session").every((r: any) => !r.url)).toBe(true);
   // The child's report, and its PDF.
+  await pa.waitForLoadState("networkidle");
   await pa.goto("/lms/parent#Children");
   const report = pa.locator(".child-report").first();
   await expect(report).toBeVisible();
   await expect(report.locator(".cr-tiles")).toContainText("Remaining hours");
+  // Figures count up to the value itself, and the progress bar fills to it.
+  await expect(report.locator(".cr-tile").first().locator("b")).toHaveText(
+    String(seen.rows.filter((r: any) => r.kind === "attendance" && r.student === child.id && r.status === "Present" && !r.archived).length),
+  );
   const dl = pa.waitForEvent("download");
   await report.getByRole("button", { name: /Download the report/ }).click();
   expect((await dl).suggestedFilename()).toMatch(/^report-.*\.pdf$/);
@@ -4959,7 +5302,7 @@ test("Offer popup: shown to visitors with its code and countdown, closed once, p
   await expect(page.getByRole("dialog", { name: "خصم 30% على كل الباقات" })).toBeVisible();
   // It comes before the page's scripts, which open it.
   const html = await (await page.request.get("/ar?promo=1")).text();
-  expect(html.indexOf("ala-promo")).toBeLessThan(html.indexOf('src="/website.js"'));
+  expect(html.indexOf("ala-promo")).toBeLessThan(html.indexOf('src="/website.js'));
 });
 
 test("Site settings: contact, social links, search codes, footer, mode and maintenance", async ({ page, playwright }) => {
@@ -5088,4 +5431,105 @@ test("Reports & analytics: period, tabs, CSV and PDF exports", async ({ page }) 
   expect(pdf.suggestedFilename()).toMatch(/^report-full-.*\.pdf$/);
   // Others may not read them.
   await act(page, { action: "reports" });
+});
+test("Breadcrumbs say the same to visitors and search engines; speed reports are accepted", async ({ request }) => {
+  const plain = (s: string) => s.replace(/<a class="cart-link"[\s\S]*$/, "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/[›‹⌂\s]+/g, " ").trim();
+  const map = await (await request.get("/sitemap.xml")).text();
+  // Pages closed in robots.txt are not offered to search engines.
+  expect(map).not.toContain("/signup<");
+  let books = 0;
+  for (const [, url] of map.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+    const path = new URL(url).pathname;
+    const html = await (await request.get(path)).text();
+    const graph = JSON.parse(/<script type="application\/ld\+json">(\{"@context":"https:\/\/schema.org","@graph".*?)<\/script>/.exec(html)![1])["@graph"];
+    const list = graph.find((n: any) => n["@type"] === "BreadcrumbList");
+    const book = /^(\/ar)?\/library\/[0-9a-f-]{36}$/.test(path) && graph.find((n: any) => [n["@type"]].flat().includes("Book"));
+    if (book) {
+      expect(html, path).toContain(book.name.replace(/&/g, "&amp;"));
+      if (book.offers) expect(book.offers.price, path).toMatch(/^\d+\.\d\d$/);
+      books++;
+    }
+    // The home page, and a page built without a heading, have no trail.
+    if (path === "/" || path === "/ar" || !/<h1\b/.test(html)) {
+      expect(list, path).toBeUndefined();
+      continue;
+    }
+    const shown = /<(div|p) class="crumbs?(?: [^"]*)?" role="navigation"[^>]*>([\s\S]*?)<\/\1>/.exec(html);
+    expect(shown, path).toBeTruthy();
+    expect(plain(shown![2]), path).toBe(list.itemListElement.map((i: any) => i.name).join(" "));
+  }
+  // Every published book is described for search engines.
+  expect(books).toBe([...map.matchAll(/<loc>[^<]*\/library\/[0-9a-f-]{36}<\/loc>/g)].length);
+  for (const data of ['{"name":"LCP","value":1200,"rating":"good","page":"/"}', '{"message":"x is not defined","page":"/"}', "not json", "null"])
+    for (const to of ["/api/vitals", "/api/client-error"])
+      expect((await request.post(to, { data, headers: { "Content-Type": "text/plain" } })).status()).toBe(204);
+});
+test("Library search from an address", async ({ page }) => {
+  await page.goto("/library?q=zzz-no-such-book");
+  await expect(page.locator("#store-search")).toHaveValue("zzz-no-such-book");
+  await expect(page.locator(".book-card:visible")).toHaveCount(0);
+});
+
+test("the joining steps: level, placement test, free class, then registration", async ({ page }) => {
+  for (const [path, last] of [["/", "Register and start"], ["/ar", "سجّل وابدأ"], ["/arabic", "Register and start"], ["/tajweed", "Register and start"], ["/islamic", "Register and start"]]) {
+    await page.goto(path);
+    const steps = page.locator(".ala-steps h3");
+    await expect(steps).toHaveCount(4);
+    await expect(steps.last()).toHaveText(last);
+  }
+  await page.goto("/");
+  const hrefs = await page.locator(".ala-steps .card a").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+  expect(hrefs).toEqual(["/programs", "/placement", "/book-class", "/signup"]);
+});
+
+test("the home hero picture spans the whole section, clear of the words", async ({ page }) => {
+  for (const [path, width] of [["/", 1366], ["/ar", 1366], ["/", 1280], ["/", 820], ["/ar", 390]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(path);
+    // The words slide into place first.
+    await page.waitForTimeout(1500);
+    const seen = await page.evaluate(() => {
+      const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+      const hero = box(".ala-hero"), art = box(".ala-hero-art"), last = box(".ala-hero .actions a:last-child");
+      return {
+        view: document.documentElement.clientWidth,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        left: art.left,
+        width: art.width,
+        whole: last.bottom <= hero.bottom,
+        photo: document.querySelector<HTMLImageElement>(".ala-hero-art img")!.currentSrc,
+      };
+    });
+    expect(seen).toMatchObject({ overflow: 0, left: 0, width: seen.view, whole: true });
+    expect(seen.photo).toContain(width >= 1280 ? "/v18/family-wide" : "/v18/family");
+    if (width < 1280) expect(seen.photo).not.toContain("wide");
+  }
+});
+
+test("the privacy policy is published in both languages and linked where details are given", async ({ page }) => {
+  for (const [at, title, children] of [["/privacy", "Privacy Policy", "Children’s privacy"], ["/ar/privacy", "سياسة الخصوصية", "خصوصية الأطفال"]] as const) {
+    expect((await page.goto(at))!.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByRole("heading", { name: children })).toBeVisible();
+    await expect(page.locator(".ala-policy")).not.toContainText("__");
+    for (const from of ["/", "/signup", "/book-class", "/placement", "/contact"]) {
+      const html = await (await page.request.get(at.startsWith("/ar") ? ("/ar" + from).replace(/\/$/, "") : from)).text();
+      expect(html, from).toContain('href="' + at + '"');
+    }
+  }
+  const terms = await (await page.request.get("/policies")).text();
+  expect(terms).not.toContain("placeholder");
+});
+
+test("the design’s photos load, in their own shape, with a small copy for phones", async ({ page }) => {
+  for (const [path, picture] of [["/tajweed", ".ala-intro > img"], ["/contact", ".v7-map img"], ["/ar/islamic", ".ala-hero-art img"]] as const) {
+    await page.goto(path);
+    const img = page.locator(picture).first();
+    // The hero picture keeps moving gently, so it is never "stable".
+    await img.evaluate((i) => i.scrollIntoView());
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
+    const box = (await img.boundingBox())!;
+    expect(box.width / box.height, path).toBeGreaterThan(1.2);
+    expect(await img.getAttribute("srcset")).toMatch(/-640\.webp 640w, \S+\.webp\?v=2 \d+w/);
+  }
 });

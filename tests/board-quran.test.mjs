@@ -1,11 +1,12 @@
 // The board's Quran text must be Tanzil's, verbatim (see board/data/SOURCES.md).
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const hash = (f) => createHash("sha256").update(readFileSync(root + f)).digest("hex");
 
 test("the Tanzil files are the reviewed versions", () => {

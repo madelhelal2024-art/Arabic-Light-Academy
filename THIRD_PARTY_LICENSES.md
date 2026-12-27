@@ -11,3 +11,16 @@ Repository metadata and selected files only. No third-party reference code, logo
 | [Farrukh](https://github.com/farrukh-ali-khan/lms) | MIT | Admin page |
 
 Only public landing responses sampled for [Acadify](https://acadify-platform.vercel.app/) and [Cooachly](https://cooachly.vercel.app/). Authenticated reference workflows remain unverified.
+
+## Website effects
+| Work | License | Used for |
+|---|---|---|
+| [GSAP](https://github.com/greensock/GSAP) 3.15.1 with SplitText (`public/gsap`, unmodified) | [GSAP standard license](https://gsap.com/standard-license), free for commercial sites | Home title entrance |
+| [React Bits](https://github.com/DavidHDev/react-bits) SpotlightCard, adapted in `public/effects.js` | MIT + Commons Clause: may be used in the site, may not be sold as a component | Light on the book cards |
+| [Motion Primitives](https://github.com/ibelick/motion-primitives) Morphing Dialog, the idea rebuilt in `public/effects.js` | MIT | Surah card opening into a window |
+
+## Dashboard effects
+| Work | License | Used for |
+|---|---|---|
+| [Motion](https://github.com/motiondivision/motion) 15.0.3 | MIT | The movement itself |
+| [Animate UI](https://github.com/imskyleen/animate-ui) Counting Number, Progress, Highlight, Particles, Auto Height, adapted in `ui/Motion.tsx` and `ui/CountUp.tsx` | MIT + Commons Clause: may be used in the platform, may not be sold as components | Figures, progress bars, filters, units, celebration |

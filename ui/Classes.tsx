@@ -6,6 +6,7 @@
 //   opening shortly before each class;
 // - an administrator watches the classes running now and those coming up,
 //   per teacher, and can join any of them.
+import { personLink } from "./links";
 import { useEffect, useState } from "react";
 import {
   CalendarClock,
@@ -434,7 +435,7 @@ export function TeacherMonitor({
             .filter(Boolean)
             .slice(0, 12)
             .map((u) => (
-              <a key={u!.id} href={"#person/" + u!.id} target="_blank" rel="noreferrer" dir="auto">
+              <a key={u!.id} href={personLink(u!.id)} target="_blank" rel="noreferrer" dir="auto">
                 {u!.name}
               </a>
             ))}

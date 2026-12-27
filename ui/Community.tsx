@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { tx } from "./i18n";
+import { Figure } from "./CountUp";
 import { faqCategories, type Row } from "../lib/domain";
 
 type Person = { id: string; name: string; role: string };
@@ -40,7 +41,9 @@ function Kpis({ items }: { items: [string, string | number, string?][] }) {
       {items.map(([label, value, tone]) => (
         <div className={"kpi " + (tone || "")} key={label}>
           <small>{tx(label)}</small>
-          <b>{value}</b>
+          <b>
+            <Figure>{value}</Figure>
+          </b>
         </div>
       ))}
     </div>

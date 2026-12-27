@@ -1,5 +1,7 @@
-import { check, view, canRead } from "../../../../lib/domain";
+import { unstable_cache } from "next/cache";
+import { check, view, canRead, type Row, type State } from "../../../../lib/domain";
 import {
+  hosted,
   load,
   identify,
   errorResponse,
@@ -8,36 +10,89 @@ import {
   local,
 } from "../../../../lib/server";
 import { writeFile, access } from "node:fs/promises";
+
+// Pictures on published pages, and covers and preview pages of books on
+// sale, are public. The books themselves are not.
+function shown(state: State, file: Row) {
+  const id = file.id;
+  return (
+    file.mode?.startsWith("image/") &&
+    state.rows.some(
+      (r) =>
+        (r.kind === "publication" &&
+          JSON.stringify(r.page).includes("/api/files/" + id)) ||
+        (r.kind === "book" &&
+          (r.status === "Published" || r.status === "Coming soon") &&
+          (r.cover === id || r.previews?.includes(id))) ||
+        // The picture of a lesson in a series volume's list.
+        (r.kind === "readlesson" && r.status !== "Draft" && r.cover === id) ||
+        // Covers of published courses, bundles and learning paths show
+        // in the public catalogue.
+        (r.kind === "course" && r.status === "Published" && r.file === id) ||
+        (r.kind === "bundle" &&
+          r.status === "Published" &&
+          (r.cover === id || r.banner === id)),
+    )
+  );
+}
+
+// A page of a book shows dozens of covers at once, and each one read the whole
+// database: together they ran out of time. A public picture is now kept after
+// its first reading (a file never changes once uploaded) and checked again
+// every hour. What is not public is never kept.
+class NotKept extends Error {}
+// Covers asked for at the same moment share one reading of the database.
+let reading: ReturnType<typeof load> | undefined;
+const loadOnce = () =>
+  (reading ??= load().finally(() => {
+    reading = undefined;
+  }));
+async function publicPicture(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  try {
+    return await unstable_cache(
+      async () => {
+        const { state } = await loadOnce(),
+          file = state.rows.find((r) => r.id === id && r.kind === "file");
+        if (!file || file.direct || !shown(state, file)) throw new NotKept();
+        const bytes = Buffer.from(await new Response(await fetchFile(id)).arrayBuffer());
+        // One entry of the cache holds up to 2 MB.
+        if (bytes.length > 1_400_000) throw new NotKept();
+        return { type: file.mode!, data: bytes.toString("base64") };
+      },
+      ["public-picture", id],
+      { revalidate: 3600 },
+    )();
+  } catch (e) {
+    if (e instanceof NotKept) return null;
+    throw e;
+  }
+}
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { id } = await params,
-      { state } = await load(),
+    const { id } = await params;
+    if (hosted && req.headers.get("sec-fetch-dest") === "image") {
+      const kept = await publicPicture(id);
+      if (kept)
+        return new Response(Buffer.from(kept.data, "base64"), {
+          headers: {
+            "Content-Type": kept.type,
+            "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'",
+          },
+        });
+    }
+    const { state } = await load(),
       u = await identify(state),
       file = state.rows.find((r) => r.id === id && r.kind === "file");
     check(file, "No such file", 404);
-    // Pictures on published pages, and covers and preview pages of books on
-    // sale, are public. The books themselves are not.
-    const isPublished =
-      file.mode?.startsWith("image/") &&
-      state.rows.some(
-        (r) =>
-          (r.kind === "publication" &&
-            JSON.stringify(r.page).includes("/api/files/" + id)) ||
-          (r.kind === "book" &&
-            (r.status === "Published" || r.status === "Coming soon") &&
-            (r.cover === id || r.previews?.includes(id))) ||
-          // The picture of a lesson in a series volume's list.
-          (r.kind === "readlesson" && r.status !== "Draft" && r.cover === id) ||
-          // Covers of published courses, bundles and learning paths show
-          // in the public catalogue.
-          (r.kind === "course" && r.status === "Published" && r.file === id) ||
-          (r.kind === "bundle" &&
-            r.status === "Published" &&
-            (r.cover === id || r.banner === id)),
-      );
+    const isPublished = shown(state, file);
     // A lesson of a series volume: free lessons are public, the others open
     // for the volume's owners.
     const lessonOpen = state.rows.some(
